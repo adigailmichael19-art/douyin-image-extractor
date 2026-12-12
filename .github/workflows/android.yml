@@ -10,8 +10,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# 默认只读；只有发布任务需要写入 Release。
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -24,6 +25,9 @@ jobs:
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+    outputs:
+      version_name: ${{ steps.apk.outputs.version_name }}
+      version_code: ${{ steps.apk.outputs.version_code }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,13 +38,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Gradle 8.7
-        run: |
-          mkdir -p "$HOME/.gradle-dist"
-          curl -fsSL -o "$HOME/.gradle-dist/gradle-8.7-bin.zip" \
-            https://services.gradle.org/distributions/gradle-8.7-bin.zip
-          unzip -q "$HOME/.gradle-dist/gradle-8.7-bin.zip" -d "$HOME/.gradle-dist"
-          echo "$HOME/.gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
       - name: Run unit tests
         working-directory: android
@@ -79,14 +80,28 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+  publish:
+    needs: build
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: douyin-extractor-debug-apk
+          path: dist
+
       - name: Publish APK to debug Release
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        working-directory: android
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
         run: |
-          APK=app/build/outputs/apk/debug/app-debug.apk
-          NOTES=$(printf 'Android 调试版自动构建（main 分支）。\n\n- 版本：%s（versionCode %s）\n- 提交：%s\n- 使用 Android debug 密钥签名，仅供个人学习与真机测试。' "${{ steps.apk.outputs.version_name }}" "${{ steps.apk.outputs.version_code }}" "$GITHUB_SHA")
+          APK=dist/app-debug.apk
+          NOTES=$(printf 'Android 调试版自动构建（main 分支）。\n\n- 版本：%s（versionCode %s）\n- 提交：%s\n- 使用 Android debug 密钥签名，仅供个人学习与真机测试。' "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA")
           if gh release view android-debug >/dev/null 2>&1; then
             gh release edit android-debug --title "Android 调试版 APK" --notes "$NOTES"
           else

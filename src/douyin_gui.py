@@ -110,9 +110,28 @@ def find_aweme_obj(obj):
 
 
 def safe_name(name, limit=60):
-    name = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", name or "").strip()
-    return (name[:limit] or "douyin").rstrip(".")
+    """生成跨平台安全的文件名，兼容 Windows 保留设备名与尾随点/空格。"""
+    try:
+        limit = max(1, int(limit))
+    except (TypeError, ValueError):
+        limit = 60
 
+    name = re.sub(r'[\\/:*?"<>|\r\n\t]', "_", str(name or ""))
+    name = name.strip().rstrip(". ")
+    if not name:
+        return "douyin"
+
+    name = name[:limit].rstrip(". ")
+    if not name:
+        return "douyin"
+
+    stem = name.split(".", 1)[0].upper()
+    reserved = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    reserved.update(f"{prefix}{number}" for prefix in ("COM", "LPT") for number in range(1, 10))
+    if stem in reserved:
+        name = "_" + name
+
+    return name or "douyin"
 
 def is_antibot(html):
     low = html.lower()
