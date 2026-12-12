@@ -164,7 +164,7 @@ gradle :app:testDebugUnitTest --no-daemon
 - 图片同时导出到系统相册 `Pictures/DouyinExtractor`，应用私有目录保留 `001.jpg`、`002.jpg`、`info.json`、`caption.txt`。
 - 另有 DSH 独立 Node 22 fetch 复现同一公开 HTTP 链路，3/3 轮成功，2 张图尺寸一致，2 页 PDF 215,058 字节；未使用浏览器、mock 或第三方解析站。
 
-Android CI 位于 `.github/workflows/android.yml`，推送到 `main` 后依次执行 `testDebugUnitTest`、`lintDebug` 和 `assembleDebug`，并将 APK 上传到预发布版本 `android-debug`。纯文档提交不会触发重复构建。
+Android CI 位于 `.github/workflows/android.yml`，推送到 `main` 后依次执行 `testDebugUnitTest`、`lintDebug` 和 `assembleDebug`，并将 APK 上传到预发布版本 `android-debug`。构建任务保持只读权限，只有独立发布任务获得 Release 写入权限。Python CI 位于 `.github/workflows/python.yml`，会在桌面版代码或测试变更时安装依赖、检查语法并在虚拟显示环境中运行桌面版测试。纯文档提交不会触发 Python CI。
 
 ## 已知限制
 
