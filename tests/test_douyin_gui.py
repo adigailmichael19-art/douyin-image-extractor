@@ -52,6 +52,10 @@ def test_safe_name():
           dg.safe_name('a/b:c*d?e"f<g>h|i') == "a_b_c_d_e_f_g_h_i")
     check("safe_name 空名兜底", dg.safe_name("") == "douyin")
     check("safe_name 截断", len(dg.safe_name("x" * 100, limit=50)) == 50)
+    check("safe_name 清理尾随点和空格", dg.safe_name("report... ") == "report")
+    check("safe_name 点号输入兜底", dg.safe_name("...") == "douyin")
+    check("safe_name Windows 保留名", dg.safe_name("CON") == "_CON")
+    check("safe_name 保留名带扩展名", dg.safe_name("nul.txt") == "_nul.txt")
 
 
 def test_id_regex():
