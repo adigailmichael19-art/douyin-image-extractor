@@ -1,4 +1,11 @@
-# 更新记录
+## CI 与桌面版质量门禁 - 2026-12-12
+
+### 改进
+- 新增 Python GitHub Actions 工作流：安装 Python 3.12 依赖、执行语法编译检查，并通过 Xvfb 运行现有桌面版自动化测试。
+- Android 工作流改用 Gradle 官方 setup action 管理 Gradle 8.7。
+- 将 Android 构建与 Release 发布拆分为两个 Job：构建任务仅有 `contents: read`，发布任务才获得 `contents: write`。
+- 加固 Windows 文件名清洗：处理尾随点和空格，并规避 CON、NUL、COM1 等保留设备名。
+- 扩展文件名清洗测试，覆盖空名称、非法字符、截断、尾随点和 Windows 保留名称。
 
 ## 1.7 - 2026-11-21
 
