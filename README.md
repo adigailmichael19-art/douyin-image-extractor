@@ -1,17 +1,70 @@
+<div align="center">
+
 # 抖音图文提取器
+
+**一个面向个人学习与内容整理的跨平台作品保存工具**
+
+Windows 桌面端 · Android 原生端 · 批量处理 · 原图保存 · PDF 导出
 
 <p>
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Android-475569">
   <img alt="Python" src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white">
   <img alt="Android" src="https://img.shields.io/badge/Android-1.7-3DDC84?logo=android&logoColor=white">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-2EA44F">
+  <img alt="Python CI" src="https://github.com/adigailmichael19-art/douyin-image-extractor/actions/workflows/python.yml/badge.svg">
+  <img alt="Android CI" src="https://github.com/adigailmichael19-art/douyin-image-extractor/actions/workflows/android.yml/badge.svg">
 </p>
 
-一个面向个人学习与技术研究的抖音内容保存工具，包含 **Windows 桌面版** 和 **原生 Android 版**。支持批量解析公开作品页面，保存图文原图、作品文案、作者信息和可选 MP4 视频；图文作品优先读取公开分享页内嵌数据，失败时用隐藏 WebView 兜底；提取成功后可自动按顺序合成独立 PDF、自动导出系统相册，也能把本地多张图片手动合并为 A4 PDF。
+[获取 Android APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug) · [查看更新记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [报告问题](https://github.com/adigailmichael19-art/douyin-image-extractor/issues)
 
-[下载 Android APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/android-debug/app-debug.apk) · [更新记录](CHANGELOG.md) · [Android 构建说明](android/README.md) · [贡献指南](CONTRIBUTING.md)
+</div>
 
-> 仅供个人学习与技术研究。请遵守平台规则与适用法律，尊重原创作者版权，不要将下载内容用于未经授权的传播或商业用途。
+---
+
+## 项目简介
+
+抖音图文提取器是一款使用 **Python/Tkinter** 与 **原生 Android** 开发的跨平台工具，用于整理可正常公开访问的抖音作品内容。支持输入作品链接或分享口令，批量保存图文原图、作品文案及作者信息，并可按作品生成 PDF；也提供可选的视频文件保存和本地图片转 PDF 功能。
+
+项目包含两个客户端：
+
+- **Windows 桌面版**：提供批量任务、实时日志、进度显示、任务停止和本地 PDF 转换。
+- **Android 版**：支持系统分享面板导入内容、原图导出到系统相册，以及自动生成 PDF。
+
+## 核心功能
+
+| 功能 | 说明 |
+| --- | --- |
+| 批量解析 | 支持短链接、完整作品链接和分享口令，每行处理一个任务 |
+| 图文保存 | 下载公开可访问作品的原图，并保存文案、作者及来源信息 |
+| PDF 导出 | 图文下载完成后按原始顺序生成 PDF；支持多张本地图片合并为 A4 PDF |
+| 视频保存 | 可选保存公开可访问作品的视频文件 |
+| Android 分享 | 可从系统分享面板直接将分享内容发送到 App |
+| 任务管理 | 显示实时进度与日志，支持停止任务并区分常见失败原因 |
+
+## 快速开始
+
+**Windows**
+
+```powershell
+python -m pip install -r requirements.txt
+python src/douyin_gui.py
+```
+
+**Android**
+
+从 [GitHub Releases](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug) 获取调试版 APK。该 APK 使用 debug 证书签名，适用于个人学习与测试。
+
+## 文档导航
+
+- [Windows 桌面版使用说明](#windows-桌面版)
+- [Android 版使用说明](#android-版)
+- [项目结构](#项目结构)
+- [测试与 CI](#测试与-ci)
+- [贡献指南](CONTRIBUTING.md)
+- [安全政策](SECURITY.md)
+- [更新记录](CHANGELOG.md)
+
+> **使用边界：** 本项目仅供个人学习与技术研究。请遵守平台规则及适用法律，尊重原创作者版权。工具不会绕过登录、付费、验证码或其他访问控制；请勿将下载内容用于未经授权的传播或商业用途。
 
 ## 下载与版本
 
