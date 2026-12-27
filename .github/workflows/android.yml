@@ -147,16 +147,15 @@ jobs:
           fi
           gh release upload android-debug "$APK" --clobber
 
-          if [ "$VERSION_NAME" = "2.0" ]; then
-            RELEASE_APK="douyin-image-extractor-${VERSION_NAME}.apk"
-            cp "$APK" "$RELEASE_APK"
-            V2_NOTES=$(printf '%s\n\n### 升级说明\n- 2.0 与 1.7 的签名不同，手机升级前需先卸载 1.7。' "$NOTES")
-            if gh release view v2.0 >/dev/null 2>&1; then
-              gh release edit v2.0 --title "抖音图文提取器 2.0" --notes "$V2_NOTES" --draft=false --prerelease=false
-            else
-              gh release create v2.0 --target "$GITHUB_SHA" --title "抖音图文提取器 2.0" --notes "$V2_NOTES"
-            fi
-            gh release upload v2.0 "$RELEASE_APK" --clobber
+          TAG="v${VERSION_NAME}"
+          RELEASE_APK="douyin-image-extractor-${VERSION_NAME}.apk"
+          cp "$APK" "$RELEASE_APK"
+          UPGRADE_NOTE="- 使用 Android debug 密钥签名；若与已安装版本的签名不同，请先卸载旧版再安装。"
+          RELEASE_NOTES=$(printf '%s\n\n### 升级说明\n%s' "$NOTES" "$UPGRADE_NOTE")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "抖音图文提取器 ${VERSION_NAME}" --notes "$RELEASE_NOTES" --draft=false --prerelease=false
           else
-            echo "::notice::版本号不是 2.0（当前 ${VERSION_NAME}），跳过 v2.0 发行版。"
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "抖音图文提取器 ${VERSION_NAME}" --notes "$RELEASE_NOTES"
           fi
+          gh release upload "$TAG" "$RELEASE_APK" --clobber
+          echo "已发布发行版 ${TAG}（${RELEASE_APK}）"
