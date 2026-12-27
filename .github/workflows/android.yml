@@ -6,6 +6,9 @@ on:
     paths-ignore:
       - '**.md'
       - 'LICENSE'
+      # The app pushes extracted works to this path; content-only pushes must
+      # not trigger a rebuild.
+      - 'exports/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -42,6 +45,31 @@ jobs:
           unzip -q "$HOME/.gradle-dist/gradle-8.7-bin.zip" -d "$HOME/.gradle-dist"
           echo "$HOME/.gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
 
+      - name: Decode signing keystore
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] \
+             && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/douyin-extractor-release.keystore"
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+            {
+              echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+              echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+              echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::未配置固定签名密钥，使用 debug 密钥签名并跳过正式版发布。"
+          fi
+
       - name: Run unit tests
         working-directory: android
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
@@ -72,6 +100,20 @@ jobs:
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
+      - name: Verify APK signature
+        id: signature
+        working-directory: android
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          if [ ! -x "$APKSIGNER" ]; then
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          fi
+          "$APKSIGNER" verify --print-certs "$APK" > /tmp/apk-certs.txt
+          DIGEST=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' /tmp/apk-certs.txt | head -n 1)
+          echo "sha256=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "APK 签名证书 SHA-256: $DIGEST"
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -79,17 +121,41 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      - name: Publish APK to debug Release
+      - name: Publish APK to Releases
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         working-directory: android
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
-          NOTES=$(printf 'Android 调试版自动构建（main 分支）。\n\n- 版本：%s（versionCode %s）\n- 提交：%s\n- 使用 Android debug 密钥签名，仅供个人学习与真机测试。' "${{ steps.apk.outputs.version_name }}" "${{ steps.apk.outputs.version_code }}" "$GITHUB_SHA")
+          VERSION_NAME="${{ steps.apk.outputs.version_name }}"
+          VERSION_CODE="${{ steps.apk.outputs.version_code }}"
+          SIGNED="${{ steps.signing.outputs.signed }}"
+          SHA="${{ steps.signature.outputs.sha256 }}"
+          if [ "$SIGNED" = "true" ]; then
+            KEY_NOTE="使用固定发布密钥签名（证书 SHA-256：${SHA}）。"
+          else
+            KEY_NOTE="使用 Android debug 密钥签名，仅供个人学习与真机测试。"
+          fi
+          NOTES=$(printf 'Android 自动构建（main 分支）。\n\n- 版本：%s（versionCode %s）\n- 提交：%s\n- %s' \
+            "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA" "$KEY_NOTE")
+
           if gh release view android-debug >/dev/null 2>&1; then
             gh release edit android-debug --title "Android 调试版 APK" --notes "$NOTES"
           else
             gh release create android-debug --prerelease --title "Android 调试版 APK" --notes "$NOTES"
           fi
           gh release upload android-debug "$APK" --clobber
+
+          if [ "$SIGNED" = "true" ] && [ "$VERSION_NAME" = "2.0" ]; then
+            RELEASE_APK="douyin-image-extractor-${VERSION_NAME}.apk"
+            cp "$APK" "$RELEASE_APK"
+            if gh release view v2.0 >/dev/null 2>&1; then
+              gh release edit v2.0 --title "抖音图文提取器 2.0" --notes "$NOTES" --draft=false --prerelease=false
+            else
+              gh release create v2.0 --title "抖音图文提取器 2.0" --notes "$NOTES"
+            fi
+            gh release upload v2.0 "$RELEASE_APK" --clobber
+          else
+            echo "::notice::未满足正式版发布条件（signed=${SIGNED}, version=${VERSION_NAME}），跳过 v2.0。"
+          fi
