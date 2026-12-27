@@ -82,9 +82,77 @@ jobs:
           path: android/app/build/reports/tests/testDebugUnitTest
           if-no-files-found: ignore
 
-      - name: Lint and build debug APK
+      - name: Lint
         working-directory: android
-        run: gradle :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          if gradle :app:lintDebug --no-daemon --stacktrace > /tmp/lint.log 2>&1; then
+            tail -n 15 /tmp/lint.log
+          else
+            status=$?
+            {
+              echo "### lint 失败（退出码 $status）"
+              echo '```'
+              tail -n 80 /tmp/lint.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tail -n 40 /tmp/lint.log
+            exit $status
+          fi
+
+      - name: Build debug APK
+        id: build
+        working-directory: android
+        env:
+          SIGNED: ${{ steps.signing.outputs.signed }}
+        run: |
+          build_apk() {
+            gradle :app:assembleDebug --no-daemon --stacktrace > /tmp/build.log 2>&1
+          }
+          signed="$SIGNED"
+          if [ "$signed" = "true" ]; then
+            if build_apk; then
+              echo "固定密钥签名构建成功。"
+            else
+              status=$?
+              {
+                echo "### 固定密钥签名构建失败（退出码 $status），已回退到 debug 密钥"
+                echo '```'
+                tail -n 60 /tmp/build.log
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::固定密钥签名失败，已回退到 debug 密钥；请检查 ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_PASSWORD / ANDROID_KEY_ALIAS 是否与密钥库一致。"
+              unset ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
+              signed=false
+              if build_apk; then
+                echo "debug 密钥构建成功。"
+              else
+                status=$?
+                {
+                  echo "### debug 密钥构建同样失败（退出码 $status）"
+                  echo '```'
+                  tail -n 80 /tmp/build.log
+                  echo '```'
+                } >> "$GITHUB_STEP_SUMMARY"
+                tail -n 40 /tmp/build.log
+                exit $status
+              fi
+            fi
+          else
+            if build_apk; then
+              echo "debug 密钥构建成功。"
+            else
+              status=$?
+              {
+                echo "### 构建失败（退出码 $status）"
+                echo '```'
+                tail -n 80 /tmp/build.log
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              tail -n 40 /tmp/build.log
+              exit $status
+            fi
+          fi
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
 
       - name: Read APK metadata
         id: apk
@@ -130,7 +198,7 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           VERSION_NAME="${{ steps.apk.outputs.version_name }}"
           VERSION_CODE="${{ steps.apk.outputs.version_code }}"
-          SIGNED="${{ steps.signing.outputs.signed }}"
+          SIGNED="${{ steps.build.outputs.signed }}"
           SHA="${{ steps.signature.outputs.sha256 }}"
           if [ "$SIGNED" = "true" ]; then
             KEY_NOTE="使用固定发布密钥签名（证书 SHA-256：${SHA}）。"
