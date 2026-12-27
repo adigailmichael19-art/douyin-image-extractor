@@ -6,9 +6,6 @@ on:
     paths-ignore:
       - '**.md'
       - 'LICENSE'
-      # The app pushes extracted works to this path; content-only pushes must
-      # not trigger a rebuild.
-      - 'exports/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
