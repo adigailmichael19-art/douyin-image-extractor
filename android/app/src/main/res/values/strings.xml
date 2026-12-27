@@ -81,4 +81,27 @@
     <string name="about_title">关于</string>
     <string name="about_version">版本 %1$s（%2$d）</string>
     <string name="about_repo">GitHub 仓库：adigailmichael19-art/douyin-image-extractor</string>
+
+    <!-- 文件管理（2.3） -->
+    <string name="tab_files">文件</string>
+    <string name="files_title">文件管理</string>
+    <string name="files_summary_empty">还没有可管理的本地文件</string>
+    <string name="files_count_pdf">PDF %1$d 个</string>
+    <string name="files_count_images">相册图片 %1$d 张</string>
+    <string name="files_count_videos">相册视频 %1$d 个</string>
+    <string name="files_summary_total">%1$s · 共 %2$s</string>
+    <string name="files_empty">还没有可管理的本地文件\n提取生成的 PDF 与保存到相册的副本会显示在这里</string>
+    <string name="file_type_pdf">PDF</string>
+    <string name="file_type_image">图片</string>
+    <string name="file_type_video">视频</string>
+    <string name="file_item_meta">%1$s · %2$s · %3$s</string>
+    <string name="files_delete_button">删除所选</string>
+    <string name="files_delete_title">删除本地文件</string>
+    <string name="files_delete_message">将从本机存储直接删除选中的 %1$d 个文件（%2$s），删除后无法恢复。</string>
+    <string name="files_delete_confirm">直接删除</string>
+    <string name="files_delete_cancel">取消</string>
+    <string name="files_deleted_n">已删除 %1$d 个本地文件，释放 %2$s</string>
+    <string name="files_deleted_partial">已删除 %1$d 个本地文件，%2$d 个删除失败（已释放 %3$s）</string>
+    <string name="files_delete_cancelled">已取消删除</string>
+    <string name="files_permission_denied">未授予存储权限，无法删除相册副本</string>
 </resources>

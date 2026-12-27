@@ -1,5 +1,25 @@
 # 更新记录
 
+## 2.3 - 2026-12-27
+
+### 变更
+
+- 新增底部「文件」页签（底部导航变为四栏：提取 / 图库 / 文件 / 设置），提供应用内文件管理：列出应用写到本机的 PDF（`Documents/douyin_pdfs/`，即提取自动生成与图库合成的 PDF）和相册副本（`Pictures/DouyinExtractor` 图片、`Movies/DouyinExtractor` 视频），每行显示类型角标、文件名、大小、时间与所在位置；顶部汇总「PDF N 个 · 相册图片 N 张 · 相册视频 N 个 · 共 X」。
+- 直接删除本地文件：点选文件（可多选，支持「全选 / 取消选择」）后点「删除所选」，确认框写明文件数量与总大小，点「直接删除」后从本机存储删除选中的文件——PDF 直接删文件；相册副本在 Android 7-9 直接删公共目录文件，Android 10+ 通过 MediaStore 删除，Android 11+ 遇到不是本应用创建的条目会弹出系统删除确认框。删除完成后汇总与列表即时刷新，并提示「已删除 N 个本地文件，释放 X」。删除后无法恢复。
+- 新增读取相册所需运行时权限：Android 10-12 申请 `READ_EXTERNAL_STORAGE`，Android 13+ 申请 `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO`，Android 7-9 用 `WRITE_EXTERNAL_STORAGE`；进入「文件」页时按需申请，拒绝授权不影响 PDF 的查看与删除。
+- 新增 `LocalFileOps`（PDF 识别与排序、文件类型顺序、大小格式化，纯 Java 可单测）与 `FileManagerController`（列表、选择、删除与权限/系统确认框衔接）。
+- 文件管理只列出应用自己两个输出位置的文件，不浏览也不删除图库目录、应用私有目录或其它任意路径；图库页「删除作品」的语义不变（仍只删应用图库目录里的作品文件夹）。
+- 版本号更新为 `2.3`（versionCode 12）。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：27 个用例全部通过（新增 `LocalFileOpsTest` 4 项：PDF 识别、PDF 列表过滤与排序、类型/时间排序、大小格式）。
+- `gradle :app:lintDebug`：0 error / 21 warning（新增的都是按钮条样式提示，与既有同类）；`assembleDebug`、`assembleDebugAndroidTest` 成功。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：`MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityInstrumentedTest` 6 项、`MainActivityV2InstrumentedTest` 13 项全部通过。
+- `MainActivityV23InstrumentedTest` 10 项：四栏页签切换、空状态、PDF 与相册副本按「PDF → 相册图片 → 相册视频」列出并核对顺序/位置/汇总、刷新拾取新文件、全选与取消、未选时提示、删除单个 PDF（磁盘文件消失且未选中文件保留）、删除相册图片与视频（磁盘文件消失且图库目录文件不受影响）、全部删除回到空状态、取消确认框后文件保留。
+- 首轮 `MainActivityV23InstrumentedTest` 10 项中 6 项通过、3 项断言失败、1 项线程错误，均为测试自身问题（删除后才读 `File.length()` 得 0、未在主线程调用选择、确认框取消按钮受模拟器英文系统语言影响显示为 CANCEL）；修正测试并把取消按钮改为应用自带中文文案「取消」后重跑两轮均 10 项通过。
+- 模拟器界面核对：文件页列出 2 个 PDF、2 张相册图片、1 个相册视频（汇总「共 2.5 MB」），点选后出现 ✓ 且「删除所选」可用，确认框写明「将从本机存储直接删除选中的 1 个文件（125.0 KB），删除后无法恢复。」；点「取消」文件保留，点「直接删除」后列表与汇总即时更新并提示「已删除 1 个本地文件，释放 125.0 KB」，设备上对应 PDF 已消失；再选相册图片与视频删除后提示「已删除 2 个本地文件，释放 2.3 MB」，`Pictures/DouyinExtractor` 与 `Movies/DouyinExtractor` 中对应文件已消失、未选中的图片保留。
+
 ## 2.2 - 2026-12-27
 
 ### 变更

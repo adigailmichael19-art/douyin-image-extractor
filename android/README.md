@@ -1,6 +1,6 @@
 # Android 手机版
 
-本目录是桌面版工具的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `2.2`（versionCode 11）。
+本目录是桌面版工具的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `2.3`（versionCode 12）。
 
 ## 功能
 
@@ -29,6 +29,9 @@
 - 2.1：图库可删除选中的图片与视频文件
 - 2.1：列表行与详情页都有「删除作品」，可删除整个作品文件夹（没有媒体文件的残留文件夹也列出来可删）；删除只在应用图库目录内生效，不动系统相册和已生成的 PDF
 - 2.2：移除 GitHub 推送功能——设置页的「GitHub 推送」卡片（令牌、仓库、分支、路径前缀、自动推送开关）、图库页的「推送 GitHub」按钮、提取完成后的自动推送与 `GitHubPublisher` / `TokenStore` 相关代码全部删除
+- 2.3：底部新增「文件」页签（底部导航为四栏：提取 / 图库 / 文件 / 设置），提供应用内文件管理：列出应用写到本机的 PDF（`Documents/douyin_pdfs/`）与相册副本（`Pictures/DouyinExtractor` 图片、`Movies/DouyinExtractor` 视频），每行显示类型角标、文件名、大小、时间与所在位置，顶部汇总「PDF N 个 · 相册图片 N 张 · 相册视频 N 个 · 共 X」
+- 2.3：直接删除本地文件——在「文件」页点选（可多选，支持全选 / 取消选择）后点「删除所选」，确认框写明文件数与总大小，点「直接删除」即从本机存储删除选中的文件：PDF 直接删文件，相册副本在 Android 7-9 直接删公共目录文件、Android 10+ 通过 MediaStore 删除，Android 11+ 遇到非本应用创建的条目会弹系统删除确认框；删除后列表、汇总即时刷新并提示「已删除 N 个本地文件，释放 X」
+- 2.3：文件管理只看应用自己的两个输出位置（PDF 目录与相册 `DouyinExtractor` 子目录），不浏览也不删除图库目录、应用私有目录或任意其它路径；进入「文件」页时按需申请读取相册所需权限（Android 10-12 `READ_EXTERNAL_STORAGE`，Android 13+ `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO`，Android 7-9 用 `WRITE_EXTERNAL_STORAGE`），拒绝授权不影响 PDF 的查看与删除
 
 ## 使用
 
@@ -36,7 +39,8 @@
 2. 选择是否下载视频 MP4，点击“开始提取”。
 3. 原图保存到应用专属目录，并自动复制到系统相册；图片全部下载成功后会生成一个独立 PDF。
 4. 切到“图库”页浏览、选择、删除、合成 PDF 或保存相册；「删除作品」可以删掉整个作品文件夹。
-5. 如果提示“无法获取作品数据”，先确认网络能正常打开该作品，再展开“访问与下载”里的 Cookie 粘贴本人浏览器 Cookie 重试。App 会先自动申请访客 Cookie，失败时才需要手动填写。
+5. 切到“文件”页可以管理本机文件：PDF 与相册副本都在这里列出，点选文件后点「删除所选」→「直接删除」即可从本机存储删掉选中的文件（删除后无法恢复，确认框会写明文件数和总大小）。
+6. 如果提示“无法获取作品数据”，先确认网络能正常打开该作品，再展开“访问与下载”里的 Cookie 粘贴本人浏览器 Cookie 重试。App 会先自动申请访客 Cookie，失败时才需要手动填写。
 
 ## 本地构建
 
@@ -60,7 +64,7 @@ app/build/outputs/apk/debug/app-debug.apk
 仓库根目录的 `.github/workflows/android.yml` 会在推送到 `main` 或提交 PR 时依次执行 `testDebugUnitTest`、`lintDebug`、`assembleDebug`，并把 APK 作为 Actions 构件上传。推送到 `main` 后 CI 还会发布：
 
 - 预发布 `android-debug`：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug
-- 按 APK 版本号发布的正式版 `v<版本号>`（当前 `v2.2`）：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/v2.2
+- 按 APK 版本号发布的正式版 `v<版本号>`（当前 `v2.3`）：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/v2.3
 
 APK 用 Android debug 密钥签名，每次构建的证书都不同，所以手机升级前需要先卸载旧版；安装前请在手机上允许来自本仓库来源的安装包。
 
@@ -73,7 +77,7 @@ cd android
 gradle :app:testDebugUnitTest --no-daemon
 ```
 
-共 23 个用例：`ExtractorTest` 覆盖完整提取、缺 Cookie 报错、`filter_list`、无链接、文件名清洗；2.0 新增 `ClipboardLinkDetectorTest`、`GalleryExporterTest`；2.1 新增 `GalleryFileOpsTest`（图片/视频识别、媒体列表顺序、删除不越出图库根目录、整夹删除的边界、目录大小）。2.2 删除了 GitHub 推送相关的 `GitHubPublisherTest`、`Base64CodecTest` 与测试夹具 `MockGitHubApi`。
+共 27 个用例：`ExtractorTest` 覆盖完整提取、缺 Cookie 报错、`filter_list`、无链接、文件名清洗；2.0 新增 `ClipboardLinkDetectorTest`、`GalleryExporterTest`；2.1 新增 `GalleryFileOpsTest`（图片/视频识别、媒体列表顺序、删除不越出图库根目录、整夹删除的边界、目录大小）；2.2 删除了 GitHub 推送相关的 `GitHubPublisherTest`、`Base64CodecTest` 与测试夹具 `MockGitHubApi`；2.3 新增 `LocalFileOpsTest`（PDF 识别、PDF 列表过滤与排序、类型/时间排序、大小格式）。
 
 设备端测试（模拟器或真机，用进程内 mock 服务器，不访问真实抖音）：
 
@@ -82,13 +86,15 @@ cd android
 gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -r -e class com.douyin.extractor.MainActivityV21InstrumentedTest \
+adb shell am instrument -w -r -e class com.douyin.extractor.MainActivityV23InstrumentedTest \
   com.douyin.extractor.test/android.test.InstrumentationTestRunner
 ```
 
-`MainActivityV21InstrumentedTest` 10 项：图库同时列出图片与视频、空文件夹可见、删除选中的图片与视频、只选视频时 PDF 提示、删除整个作品（列表行按钮与详情页按钮）、删除空文件夹、视频不进查看器、有视频时查看器仍按图片定位；`MainActivityV2InstrumentedTest` 13 项是 2.0 回归（底部三栏、剪贴板自动填入、图库、关于卡片仓库链接、提取端到端）；`MainActivityInstrumentedTest` 6 项是 1.7 回归。
+`MainActivityV23InstrumentedTest` 10 项是 2.3 新功能：四栏页签切换、空状态、PDF 与相册副本按「PDF → 相册图片 → 相册视频」列出并核对顺序/位置/汇总、刷新拾取新文件、全选与取消、未选时提示、删除单个 PDF、删除相册图片与视频、全部删除回到空状态、取消确认框后文件保留；`MainActivityV21InstrumentedTest` 10 项：图库同时列出图片与视频、空文件夹可见、删除选中的图片与视频、只选视频时 PDF 提示、删除整个作品（列表行按钮与详情页按钮）、删除空文件夹、视频不进查看器、有视频时查看器仍按图片定位；`MainActivityV2InstrumentedTest` 13 项是 2.0 回归（底部页签、剪贴板自动填入、图库、关于卡片仓库链接、提取端到端）；`MainActivityInstrumentedTest` 6 项是 1.7 回归。
 
 验收记录：
+
+- 2026-12-27（2.3）：JVM 单测 27 项通过，`lintDebug` 0 error / 21 warning，`assembleDebug` / `assembleDebugAndroidTest` 成功；Android 9 x86 模拟器（无 KVM）上 `MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityInstrumentedTest` 6 项、`MainActivityV2InstrumentedTest` 13 项全部通过。首轮 V23 套件 6 过 3 败 1 错，均为测试自身问题（删除后才读文件长度得 0、未在主线程调用选择、确认框取消按钮受模拟器英文系统语言影响显示为 CANCEL），修正测试并把取消按钮改为应用自带中文文案「取消」后重跑两轮均 10 项通过。模拟器界面核对：文件页列出 2 个 PDF、2 张相册图片、1 个相册视频（共 2.5 MB），点选后出现 ✓、删除按钮可用；确认框写明数量与大小，点「取消」文件保留，点「直接删除」后列表、汇总即时更新并提示释放大小，设备上对应 PDF、`Pictures/DouyinExtractor` 图片与 `Movies/DouyinExtractor` 视频均已消失、未选中文件保留。
 
 - 2026-12-27（2.2）：移除 GitHub 推送后，JVM 单测 23 项通过，`lintDebug` 0 error / 19 warning，`assembleDebug` / `assembleDebugAndroidTest` 成功；Android 9 x86 模拟器（无 KVM）上 `MainActivityV21InstrumentedTest` 10 项、`MainActivityInstrumentedTest` 6 项全部通过，`MainActivityV2InstrumentedTest` 13 项整套重跑通过（`testStopRightAfterStartIsHonoured` 仍是 2.1 已记录的时序抖动，单跑 8 次中 3 次失败，未改产品代码）；模拟器界面确认设置页无 GitHub 推送卡片、图库详情无「推送 GitHub」按钮，版本显示 2.2（11）。
 

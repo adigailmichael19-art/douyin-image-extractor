@@ -38,9 +38,12 @@ public class MainActivity extends Activity {
     static final int TAB_EXTRACT = 0;
     static final int TAB_GALLERY = 1;
     static final int TAB_SETTINGS = 2;
+    static final int TAB_FILES = 3;
 
     private static final int REQUEST_PDF_IMAGES = 1001;
     private static final int REQUEST_STORAGE = 1002;
+    static final int REQUEST_FILES_STORAGE = 1003;
+    static final int REQUEST_DELETE_MEDIA = 1004;
     private static final String GALLERY_ALBUM = "DouyinExtractor";
     static final String REPO_URL = "https://github.com/adigailmichael19-art/douyin-image-extractor";
     private static final Pattern URL_PATTERN =
@@ -69,21 +72,26 @@ public class MainActivity extends Activity {
     private View panelExtract;
     private View panelGallery;
     private View panelSettings;
+    private View panelFiles;
     private View tabExtract;
     private View tabGallery;
     private View tabSettings;
+    private View tabFiles;
     private TextView tabExtractLabel;
     private TextView tabGalleryLabel;
     private TextView tabSettingsLabel;
+    private TextView tabFilesLabel;
     private ImageView tabExtractIcon;
     private ImageView tabGalleryIcon;
     private ImageView tabSettingsIcon;
+    private ImageView tabFilesIcon;
     private int currentTab = TAB_EXTRACT;
 
     private CheckBox clipboardSwitch;
 
     private AppSettings settings;
     private GalleryController gallery;
+    private FileManagerController files;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Thread worker;
@@ -154,19 +162,24 @@ public class MainActivity extends Activity {
         panelExtract = findViewById(R.id.panel_extract);
         panelGallery = findViewById(R.id.panel_gallery);
         panelSettings = findViewById(R.id.panel_settings);
+        panelFiles = findViewById(R.id.panel_files);
         tabExtract = findViewById(R.id.tab_extract);
         tabGallery = findViewById(R.id.tab_gallery);
         tabSettings = findViewById(R.id.tab_settings);
+        tabFiles = findViewById(R.id.tab_files);
         tabExtractLabel = findViewById(R.id.tab_extract_label);
         tabGalleryLabel = findViewById(R.id.tab_gallery_label);
         tabSettingsLabel = findViewById(R.id.tab_settings_label);
+        tabFilesLabel = findViewById(R.id.tab_files_label);
         tabExtractIcon = findViewById(R.id.tab_extract_icon);
         tabGalleryIcon = findViewById(R.id.tab_gallery_icon);
         tabSettingsIcon = findViewById(R.id.tab_settings_icon);
+        tabFilesIcon = findViewById(R.id.tab_files_icon);
 
         clipboardSwitch = findViewById(R.id.clipboard_switch);
 
         gallery = new GalleryController(this, panelGallery);
+        files = new FileManagerController(this, panelFiles);
 
         extractButton.setOnClickListener(v -> startExtraction());
         stopButton.setOnClickListener(v -> stopExtraction());
@@ -185,6 +198,7 @@ public class MainActivity extends Activity {
 
         tabExtract.setOnClickListener(v -> showTab(TAB_EXTRACT));
         tabGallery.setOnClickListener(v -> showTab(TAB_GALLERY));
+        tabFiles.setOnClickListener(v -> showTab(TAB_FILES));
         tabSettings.setOnClickListener(v -> showTab(TAB_SETTINGS));
 
         bindSettings();
@@ -217,11 +231,15 @@ public class MainActivity extends Activity {
         panelExtract.setVisibility(index == TAB_EXTRACT ? View.VISIBLE : View.GONE);
         panelGallery.setVisibility(index == TAB_GALLERY ? View.VISIBLE : View.GONE);
         panelSettings.setVisibility(index == TAB_SETTINGS ? View.VISIBLE : View.GONE);
+        panelFiles.setVisibility(index == TAB_FILES ? View.VISIBLE : View.GONE);
         styleTab(tabExtractLabel, tabExtractIcon, index == TAB_EXTRACT);
         styleTab(tabGalleryLabel, tabGalleryIcon, index == TAB_GALLERY);
         styleTab(tabSettingsLabel, tabSettingsIcon, index == TAB_SETTINGS);
+        styleTab(tabFilesLabel, tabFilesIcon, index == TAB_FILES);
         if (index == TAB_GALLERY) {
             gallery.refresh();
+        } else if (index == TAB_FILES) {
+            files.onShown();
         }
     }
 
@@ -238,6 +256,33 @@ public class MainActivity extends Activity {
 
     GalleryController gallery() {
         return gallery;
+    }
+
+    FileManagerController files() {
+        return files;
+    }
+
+    /** Runtime permissions needed to list and delete the public album copies. */
+    String[] albumPermissions() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return new String[]{
+                    Manifest.permission.READ_MEDIA_IMAGES,
+                    Manifest.permission.READ_MEDIA_VIDEO,
+            };
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            return new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
+        }
+        return new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE};
+    }
+
+    boolean hasAlbumPermissions() {
+        for (String permission : albumPermissions()) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+        }
+        return true;
     }
 
     AppSettings settings() {
@@ -430,11 +475,15 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == REQUEST_FILES_STORAGE) {
+            files.onPermissionResult(granted);
+            return;
+        }
         if (requestCode != REQUEST_STORAGE || !pendingStart) {
             return;
         }
         pendingStart = false;
-        boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (!granted) {
             postLog("未授予存储权限, 图片仍会保存到应用私有目录");
         }
@@ -750,6 +799,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_DELETE_MEDIA) {
+            files.onMediaDeleteRequestResult(resultCode == RESULT_OK);
+            return;
+        }
         if (requestCode != REQUEST_PDF_IMAGES || resultCode != RESULT_OK || data == null) {
             return;
         }
