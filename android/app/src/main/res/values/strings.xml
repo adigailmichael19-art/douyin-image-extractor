@@ -26,4 +26,67 @@
     <string name="log_cleared">日志已清空，等待下一次任务…</string>
     <string name="log_cleared_toast">运行日志已清空</string>
     <string name="compliance">仅供个人学习，尊重原创作者版权</string>
+
+    <!-- 2.0 界面 -->
+    <string name="paste">粘贴</string>
+    <string name="clear_input">清空</string>
+    <string name="clipboard_filled">已从剪贴板填入抖音链接</string>
+    <string name="clipboard_appended">剪贴板里的抖音链接已追加到输入框</string>
+    <string name="expand">展开</string>
+    <string name="collapse">收起</string>
+    <string name="tools_title">工具</string>
+    <string name="open_gallery">打开图库查看已提取的图片</string>
+    <string name="tab_extract">提取</string>
+    <string name="tab_gallery">图库</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- 图库 -->
+    <string name="gallery_title">图库</string>
+    <string name="gallery_summary_empty">还没有提取记录</string>
+    <string name="gallery_summary">%1$d 个作品 · %2$d 张图片</string>
+    <string name="gallery_empty">还没有作品\n在「提取」页粘贴抖音链接开始</string>
+    <string name="refresh">刷新</string>
+    <string name="back">返回</string>
+    <string name="select_all">全选</string>
+    <string name="cancel_select">取消选择</string>
+    <string name="delete_selected">删除</string>
+    <string name="make_pdf">合成 PDF</string>
+    <string name="save_to_album">保存相册</string>
+    <string name="push_github">推送 GitHub</string>
+    <string name="work_images_n">%1$d 张图片</string>
+    <string name="no_images_selected">请先选择图片</string>
+    <string name="delete_confirm_title">删除图片</string>
+    <string name="delete_confirm_message">确定删除选中的 %1$d 张图片？仅删除应用内的副本，不影响手机相册。</string>
+    <string name="deleted_n">已删除 %1$d 张图片</string>
+    <string name="pdf_done">已生成 PDF：%1$s</string>
+    <string name="pdf_failed">PDF 生成失败：%1$s</string>
+    <string name="saved_to_album_n">已保存 %1$d 张到相册</string>
+    <string name="viewer_close">关闭</string>
+    <string name="viewer_counter">%1$d / %2$d</string>
+
+    <!-- 设置 -->
+    <string name="settings_general">通用</string>
+    <string name="clipboard_switch">自动识别剪贴板中的抖音链接</string>
+    <string name="clipboard_help">回到应用时自动读取剪贴板；只有包含抖音链接的内容才会填入输入框</string>
+    <string name="github_title">GitHub 推送</string>
+    <string name="github_help">把提取到的图片、文案和 PDF 提交到你自己的 GitHub 仓库。令牌只保存在本机加密存储中，不会写入日志或上传到任何第三方。</string>
+    <string name="github_enabled">提取完成后自动推送到 GitHub</string>
+    <string name="github_repo_hint">仓库（owner/repo）</string>
+    <string name="github_branch_hint">分支（默认 exports）</string>
+    <string name="github_prefix_hint">路径前缀（默认 exports）</string>
+    <string name="github_token_hint">访问令牌（需仓库写入权限）</string>
+    <string name="token_save">保存令牌</string>
+    <string name="token_clear">清除令牌</string>
+    <string name="github_test">测试连接</string>
+    <string name="github_status_empty">尚未保存令牌</string>
+    <string name="github_status_saved">令牌已加密保存</string>
+    <string name="github_status_cleared">令牌已清除</string>
+    <string name="github_status_no_token">请先保存令牌</string>
+    <string name="about_title">关于</string>
+    <string name="about_version">版本 %1$s（%2$d）</string>
+    <string name="about_repo">GitHub 仓库：adigailmichael19-art/douyin-image-extractor</string>
+    <string name="push_running">正在推送到 GitHub…</string>
+    <string name="push_done">已推送到 GitHub（%1$d 个文件）</string>
+    <string name="push_skipped_token">未配置 GitHub 令牌，未推送</string>
+    <string name="push_failed">GitHub 推送失败：%1$s</string>
 </resources>
