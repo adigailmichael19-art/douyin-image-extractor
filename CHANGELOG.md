@@ -1,5 +1,27 @@
 # 更新记录
 
+## 2.1 - 2026-12-27
+
+### 变更
+
+- 图库显示视频：作品目录里的 MP4（以及 `.mov` / `.m4v` / `.webm`）和图片一起进入网格，缩略图取视频首帧，取不到时只显示 `MP4` 角标；列表第二行在有视频时追加「N 个视频」，顶部汇总显示「N 个作品 · N 张图片 · N 个视频」。
+- 图库删除所选文件：选择与删除现在作用于全部媒体文件（图片与视频），确认框文案相应改为「删除文件」。
+- 删除整个作品（文件夹）：列表行新增「删除作品」按钮，详情页右上角也有同名按钮；确认框说明只删应用内该作品的文件夹，不影响手机相册和已生成的 PDF。
+- 空文件夹可清理：图库列表不再跳过没有媒体文件的目录（此前既不显示也删不掉），这类作品在列表里显示「无媒体文件」，可以整夹删除。
+- 合成 PDF 仍只用图片：只选中视频时提示「合成 PDF 只支持图片，请先选择图片」，不生成 PDF，选择保持不变。
+- 保存相册支持视频：选中的 MP4 存到系统相册的 `Movies/DouyinExtractor`，图片仍在 `Pictures/DouyinExtractor`。
+- 长按视频不进图片查看器，提示「视频不支持预览」；查看器仍只包含图片，位置按图片序号计算。
+- 删除严格限制在应用图库目录内：文件删除与整夹删除都走新的 `GalleryFileOps`，根目录本身、根目录外的路径一律拒绝（`deleteFiles` / `deleteTree`）。
+- 版本号更新为 `2.1`（versionCode 10）。
+- CI 发布规则通用化：推送 `main` 后按 APK 版本号发布 `v<版本号>` 发行版（此前写死 `2.0`），同时继续更新 `android-debug` 预发布。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：44 个用例全部通过（新增 `GalleryFileOpsTest` 6 项：图片/视频识别、媒体列表顺序、删除不越出图库根目录、整夹删除的边界、目录大小）。
+- `gradle :app:lintDebug`：0 error / 27 warning；`assembleDebug`、`assembleDebugAndroidTest` 成功。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：`MainActivityV21InstrumentedTest` 10 项、`MainActivityV2InstrumentedTest` 20 项、`MainActivityInstrumentedTest` 6 项全部通过。
+- 回归中处理的两处：`testSettingsAboutShowsRepoLink` 原先硬编码「版本 2.0（9）」，改为按 `BuildConfig` 断言；`testStopRightAfterStartIsHonoured` 在三套连跑时出现过 1 次「停止后不应保存作品目录」（无 KVM 模拟器连跑负载下的时序抖动，提取器在停止生效前已建好作品目录），单独重跑 3 次与整套重跑均通过。2.1 起这类残留文件夹在图库里可见并可整夹删除。
+
 ## 2.0 - 2026-12-27
 
 ### 变更
@@ -17,7 +39,7 @@
 - 设置页「关于」卡片除了版本号，还显示仓库链接，点击用浏览器打开项目主页。
 - 相册导出文件名加上作品 id 前缀（如 `7710508486577620859_001.jpg`）。
 - 版本号更新为 `2.0`（versionCode 9）。
-- 发布签名改为固定密钥：CI 用仓库 Secrets 中的 keystore 签名，`android-debug` 预发布与 `v2.0` 正式版使用同一把密钥。
+- 发布签名：最终直接用 Android debug 密钥签名（固定密钥方案因仓库 Secrets 与密钥库不匹配，在发布前放弃），`android-debug` 预发布与 `v2.0` 正式版都是 debug 签名。
 
 ### 修复与加固
 

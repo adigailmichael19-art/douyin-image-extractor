@@ -1,6 +1,6 @@
 # Android 手机版
 
-本目录是桌面版工具的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `2.0`（versionCode 9）。
+本目录是桌面版工具的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `2.1`（versionCode 10）。
 
 ## 功能
 
@@ -26,13 +26,16 @@
 - 2.0：应用内图库——作品列表、图片网格多选、全屏查看器；可删除、合成 PDF、保存相册、推送 GitHub
 - 2.0：把提取结果推送到自己的 GitHub 仓库，令牌用 Android Keystore 加密保存；提取完成后可自动推送
 - 2.0：相册导出文件名带作品 id 前缀，不同作品的同名图片不再互相覆盖
+- 2.1：图库同时显示图片与 MP4（视频取首帧做缩略图，取不到时只显示 `MP4` 角标），列表与汇总会写出视频数量
+- 2.1：图库可删除选中的图片与视频文件
+- 2.1：列表行与详情页都有「删除作品」，可删除整个作品文件夹（没有媒体文件的残留文件夹也列出来可删）；删除只在应用图库目录内生效，不动系统相册和已生成的 PDF
 
 ## 使用
 
 1. 在抖音里打开作品，点“分享” → “复制链接”。回到本 App 时会自动识别剪贴板并填入链接框；也可以点“粘贴”，或直接把分享内容发送到本 App。
 2. 选择是否下载视频 MP4，点击“开始提取”。
 3. 原图保存到应用专属目录，并自动复制到系统相册；图片全部下载成功后会生成一个独立 PDF。
-4. 切到“图库”页浏览、选择、删除、合成 PDF、保存相册或推送 GitHub；推送前先在“设置”页保存令牌、仓库、分支和路径前缀。
+4. 切到“图库”页浏览、选择、删除、合成 PDF、保存相册或推送 GitHub；「删除作品」可以删掉整个作品文件夹；推送前先在“设置”页保存令牌、仓库、分支和路径前缀。
 5. 如果提示“无法获取作品数据”，先确认网络能正常打开该作品，再展开“访问与下载”里的 Cookie 粘贴本人浏览器 Cookie 重试。App 会先自动申请访客 Cookie，失败时才需要手动填写。
 
 ## 本地构建
@@ -57,7 +60,7 @@ app/build/outputs/apk/debug/app-debug.apk
 仓库根目录的 `.github/workflows/android.yml` 会在推送到 `main` 或提交 PR 时依次执行 `testDebugUnitTest`、`lintDebug`、`assembleDebug`，并把 APK 作为 Actions 构件上传。推送到 `main` 后 CI 还会发布：
 
 - 预发布 `android-debug`：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug
-- 版本号是 `2.0` 时同时发布正式版 `v2.0`：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/v2.0
+- 按 APK 版本号发布的正式版 `v<版本号>`（当前 `v2.1`）：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/v2.1
 
 APK 用 Android debug 密钥签名，每次构建的证书都不同，所以手机升级前需要先卸载旧版；安装前请在手机上允许来自本仓库来源的安装包。
 
@@ -70,7 +73,7 @@ cd android
 gradle :app:testDebugUnitTest --no-daemon
 ```
 
-共 38 个用例：`ExtractorTest` 覆盖完整提取、缺 Cookie 报错、`filter_list`、无链接、文件名清洗；2.0 新增 `ClipboardLinkDetectorTest`、`Base64CodecTest`、`GalleryExporterTest`、`GitHubPublisherTest`（本地 mock GitHub API：建分支、单提交上传、冲突重试、令牌与路径清洗、错误分类、提交链接）。
+共 44 个用例：`ExtractorTest` 覆盖完整提取、缺 Cookie 报错、`filter_list`、无链接、文件名清洗；2.0 新增 `ClipboardLinkDetectorTest`、`Base64CodecTest`、`GalleryExporterTest`、`GitHubPublisherTest`（本地 mock GitHub API：建分支、单提交上传、冲突重试、令牌与路径清洗、错误分类、提交链接）；2.1 新增 `GalleryFileOpsTest`（图片/视频识别、媒体列表顺序、删除不越出图库根目录、整夹删除的边界、目录大小）。
 
 设备端测试（模拟器或真机，用进程内 mock 服务器，不访问真实抖音和 GitHub）：
 
@@ -79,13 +82,15 @@ cd android
 gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -r -e class com.douyin.extractor.MainActivityV2InstrumentedTest \
+adb shell am instrument -w -r -e class com.douyin.extractor.MainActivityV21InstrumentedTest \
   com.douyin.extractor.test/android.test.InstrumentationTestRunner
 ```
 
-`MainActivityV2InstrumentedTest` 20 项：底部三栏、剪贴板自动填入、图库（列表含作者、多选、删除、导出 PDF、保存相册、查看器）、令牌加密存储、自动推送开关的令牌门禁、关于卡片仓库链接、GitHub 推送（一次提交、分支缺失、令牌失效、提交链接、提取后自动推送）和提取端到端；`MainActivityInstrumentedTest` 6 项是 1.7 回归。
+`MainActivityV21InstrumentedTest` 10 项：图库同时列出图片与视频、空文件夹可见、删除选中的图片与视频、只选视频时 PDF 提示、删除整个作品（列表行按钮与详情页按钮）、删除空文件夹、视频不进查看器、有视频时查看器仍按图片定位；`MainActivityV2InstrumentedTest` 20 项是 2.0 回归（底部三栏、剪贴板自动填入、图库、令牌加密存储、自动推送开关的令牌门禁、关于卡片仓库链接、GitHub 推送、提取端到端）；`MainActivityInstrumentedTest` 6 项是 1.7 回归。
 
 验收记录：
+
+- 2026-12-27（2.1）：Android 9 x86 模拟器（无 KVM）上 2.1 新功能 10 项 + 2.0 回归 20 项 + 1.7 回归 6 项全部通过，JVM 44 项通过，`lintDebug` 0 error / 27 warning。首轮回归里 `testSettingsAboutShowsRepoLink` 因硬编码「版本 2.0（9）」失败，已改为按 `BuildConfig` 断言；`testStopRightAfterStartIsHonoured` 在三套连跑时抖动失败 1 次，单独重跑 3 次与整套重跑均通过。
 
 - 2026-11-21（1.7）：Android 11 模拟器，真实短链 `https://v.douyin.com/lz694_pfyK4/` 连续 4 轮成功，作品 `7710508486577620859` 的 2 张原图 + 2 页 A4 PDF（446,671 字节，四轮 SHA256 一致）。
 - 2026-12-27（2.0）：Android 9 x86 模拟器（无 KVM）上 20 项新功能 + 6 项回归全部通过，JVM 38 项通过，`lintDebug` 0 error / 26 warning；真实短链端到端成功 1 轮（2 张原图 96,399 / 117,318 字节，PDF 446,639 字节）。该轮用的是验证专用构建：沙箱出口经过 TLS 拦截网关、模拟器系统证书库只读，临时把网关 CA 加进 debug 网络安全配置，验证后已撤销，发布的 APK 不含这张证书。

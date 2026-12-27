@@ -20,6 +20,23 @@
         android:visibility="gone" />
 
     <TextView
+        android:id="@+id/image_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="6dp"
+        android:background="@drawable/video_badge_bg"
+        android:paddingStart="6dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="2dp"
+        android:text="MP4"
+        android:textColor="@color/on_primary"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/image_check"
         android:layout_width="26dp"
         android:layout_height="26dp"

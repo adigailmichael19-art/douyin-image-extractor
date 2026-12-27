@@ -346,7 +346,8 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
         assertEquals(View.VISIBLE, visibility(R.id.about_repo));
         assertTrue("关于卡片应包含仓库链接: " + text(R.id.about_repo),
                 text(R.id.about_repo).contains("adigailmichael19-art/douyin-image-extractor"));
-        assertEquals("版本 2.0（9）", text(R.id.about_version));
+        assertEquals("版本 " + BuildConfig.VERSION_NAME + "（" + BuildConfig.VERSION_CODE + "）",
+                text(R.id.about_version));
     }
 
     // ------------------------------------------------------------------

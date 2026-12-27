@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaMetadataRetriever;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.LruCache;
@@ -37,11 +38,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Owns the gallery tab: the list of extracted works and the image grid of the
+ * Owns the gallery tab: the list of extracted works and the media grid of the
  * selected work, including multi-select actions.
  *
  * Everything shown here lives in the app's own external files directory; delete
- * never touches anything outside it.
+ * never touches anything outside it (not the phone album, not the PDF folder).
  */
 final class GalleryController {
 
@@ -51,15 +52,22 @@ final class GalleryController {
         final String author;
         final String awemeId;
         final List<File> images;
+        final List<File> videos;
+        /** Images first, then videos: the order the grid shows. */
+        final List<File> files;
         final long lastModified;
 
         Work(File dir, String title, String author, String awemeId,
-             List<File> images, long lastModified) {
+             List<File> images, List<File> videos, long lastModified) {
             this.dir = dir;
             this.title = title;
             this.author = author;
             this.awemeId = awemeId;
             this.images = images;
+            this.videos = videos;
+            List<File> all = new ArrayList<>(images);
+            all.addAll(videos);
+            this.files = Collections.unmodifiableList(all);
             this.lastModified = lastModified;
         }
     }
@@ -123,13 +131,14 @@ final class GalleryController {
             if (allSelected()) {
                 clearSelection();
             } else {
-                selectAllImages();
+                selectAllFiles();
             }
         });
         root.findViewById(R.id.gallery_delete).setOnClickListener(v -> deleteSelected());
         root.findViewById(R.id.gallery_pdf).setOnClickListener(v -> exportSelectedToPdf());
         root.findViewById(R.id.gallery_save).setOnClickListener(v -> saveSelectedToGallery());
         root.findViewById(R.id.gallery_push).setOnClickListener(v -> pushSelectedToGitHub());
+        root.findViewById(R.id.gallery_delete_work).setOnClickListener(v -> deleteCurrentWork());
         updateSelectionUi();
     }
 
@@ -143,14 +152,11 @@ final class GalleryController {
         File[] children = root.listFiles();
         if (children != null) {
             for (File child : children) {
-                if (!child.isDirectory()) {
-                    continue;
+                if (child.isDirectory()) {
+                    // Every folder is listed, including leftovers without media,
+                    // so the user can delete them from the gallery.
+                    works.add(loadWork(child));
                 }
-                Work work = loadWork(child);
-                if (work.images.isEmpty() && !new File(child, "info.json").isFile()) {
-                    continue;
-                }
-                works.add(work);
             }
         }
         Collections.sort(works, (a, b) -> Long.compare(b.lastModified, a.lastModified));
@@ -170,7 +176,7 @@ final class GalleryController {
             } else {
                 current = refreshed;
                 synchronized (selected) {
-                    selected.retainAll(refreshed.images);
+                    selected.retainAll(refreshed.files);
                 }
                 workTitle.setText(refreshed.title);
             }
@@ -195,10 +201,26 @@ final class GalleryController {
         return position < 0 || position >= works.size() ? null : works.get(position);
     }
 
-    /** 作品列表项的第二行：作者 · 图片数 · 时间（作者为空时省略）。 */
+    /** 作品列表项的第二行：作者 · 图片数 · 视频数 · 时间（缺项省略）。 */
     static String workMeta(Context context, Work work, String time) {
-        String meta = context.getString(R.string.work_images_n, work.images.size()) + " · " + time;
-        return work.author.isEmpty() ? meta : work.author + " · " + meta;
+        StringBuilder meta = new StringBuilder();
+        if (!work.author.isEmpty()) {
+            meta.append(work.author).append(" · ");
+        }
+        if (work.images.isEmpty() && work.videos.isEmpty()) {
+            meta.append(context.getString(R.string.work_no_media));
+        } else {
+            if (!work.images.isEmpty()) {
+                meta.append(context.getString(R.string.work_images_n, work.images.size()));
+            }
+            if (!work.videos.isEmpty()) {
+                if (!work.images.isEmpty()) {
+                    meta.append(" · ");
+                }
+                meta.append(context.getString(R.string.work_videos_n, work.videos.size()));
+            }
+        }
+        return meta.append(" · ").append(time).toString();
     }
 
     boolean openWork(int position) {
@@ -236,9 +258,24 @@ final class GalleryController {
         return open == null ? 0 : open.images.size();
     }
 
+    int videoCount() {
+        Work open = current;
+        return open == null ? 0 : open.videos.size();
+    }
+
+    int fileCount() {
+        Work open = current;
+        return open == null ? 0 : open.files.size();
+    }
+
     List<File> currentImages() {
         Work open = current;
         return open == null ? Collections.emptyList() : Collections.unmodifiableList(open.images);
+    }
+
+    List<File> currentFiles() {
+        Work open = current;
+        return open == null ? Collections.emptyList() : Collections.unmodifiableList(open.files);
     }
 
     // ------------------------------------------------------------------
@@ -247,10 +284,10 @@ final class GalleryController {
 
     void toggleSelection(int position) {
         Work open = current;
-        if (open == null || position < 0 || position >= open.images.size()) {
+        if (open == null || position < 0 || position >= open.files.size()) {
             return;
         }
-        File file = open.images.get(position);
+        File file = open.files.get(position);
         synchronized (selected) {
             if (selected.contains(file)) {
                 selected.remove(file);
@@ -262,17 +299,22 @@ final class GalleryController {
         imageAdapter.notifyDataSetChanged();
     }
 
-    void selectAllImages() {
+    void selectAllFiles() {
         Work open = current;
         if (open == null) {
             return;
         }
         synchronized (selected) {
             selected.clear();
-            selected.addAll(open.images);
+            selected.addAll(open.files);
         }
         updateSelectionUi();
         imageAdapter.notifyDataSetChanged();
+    }
+
+    /** 2.0 的名字：现在选中的是作品里的全部媒体文件（图片与视频）。 */
+    void selectAllImages() {
+        selectAllFiles();
     }
 
     int selectedCount() {
@@ -281,10 +323,21 @@ final class GalleryController {
         }
     }
 
-    List<File> selectedImages() {
+    List<File> selectedFiles() {
         synchronized (selected) {
             return Collections.unmodifiableList(new ArrayList<>(selected));
         }
+    }
+
+    /** 已选中的图片：合成 PDF 只用图片。 */
+    List<File> selectedImages() {
+        List<File> images = new ArrayList<>();
+        for (File file : selectedFiles()) {
+            if (GalleryFileOps.isImage(file.getName())) {
+                images.add(file);
+            }
+        }
+        return images;
     }
 
     private boolean isSelected(File file) {
@@ -295,11 +348,11 @@ final class GalleryController {
 
     private boolean allSelected() {
         Work open = current;
-        if (open == null || open.images.isEmpty()) {
+        if (open == null || open.files.isEmpty()) {
             return false;
         }
         synchronized (selected) {
-            return selected.size() == open.images.size();
+            return selected.size() == open.files.size();
         }
     }
 
@@ -316,14 +369,14 @@ final class GalleryController {
     // ------------------------------------------------------------------
 
     void deleteSelected() {
-        final List<File> targets = selectedImages();
+        final List<File> targets = selectedFiles();
         if (targets.isEmpty()) {
-            notify(activity.getString(R.string.no_images_selected));
+            notify(activity.getString(R.string.no_files_selected));
             return;
         }
         new AlertDialog.Builder(activity)
-                .setTitle(R.string.delete_confirm_title)
-                .setMessage(activity.getString(R.string.delete_confirm_message, targets.size()))
+                .setTitle(R.string.delete_files_title)
+                .setMessage(activity.getString(R.string.delete_files_message, targets.size()))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.delete_selected, (dialog, which) -> deleteConfirmed(targets))
                 .show();
@@ -332,17 +385,8 @@ final class GalleryController {
     private void deleteConfirmed(final List<File> targets) {
         lastMessage = null;
         new Thread(() -> {
-            int deleted = 0;
-            for (File file : targets) {
-                File parent = file.getParentFile();
-                if (parent == null || !isInsideGallery(parent)) {
-                    continue;
-                }
-                if (file.delete()) {
-                    deleted++;
-                }
-            }
-            String message = activity.getString(R.string.deleted_n, deleted);
+            int deleted = GalleryFileOps.deleteFiles(activity.galleryRoot(), targets);
+            String message = activity.getString(R.string.deleted_files_n, deleted);
             synchronized (selected) {
                 selected.clear();
             }
@@ -354,10 +398,54 @@ final class GalleryController {
         }, "gallery-delete").start();
     }
 
+    /** 删除列表里的一个作品（整个文件夹，只动应用自己的图库目录）。 */
+    void deleteWork(int position) {
+        Work work = workAt(position);
+        if (work != null) {
+            confirmDeleteWork(work);
+        }
+    }
+
+    /** 删除当前打开的作品（整个文件夹，只动应用自己的图库目录）。 */
+    void deleteCurrentWork() {
+        Work open = current;
+        if (open != null) {
+            confirmDeleteWork(open);
+        }
+    }
+
+    private void confirmDeleteWork(final Work work) {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.delete_work_title)
+                .setMessage(activity.getString(R.string.delete_work_message, work.title))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.delete_work_button, (dialog, which) -> deleteWorkConfirmed(work))
+                .show();
+    }
+
+    private void deleteWorkConfirmed(final Work work) {
+        lastMessage = null;
+        new Thread(() -> {
+            int deleted = GalleryFileOps.deleteTree(activity.galleryRoot(), work.dir);
+            String message = deleted > 0
+                    ? activity.getString(R.string.deleted_work, work.title)
+                    : activity.getString(R.string.delete_work_failed, work.title);
+            synchronized (selected) {
+                selected.clear();
+            }
+            lastMessage = message;
+            ui.post(() -> {
+                refresh();
+                toast(message);
+            });
+        }, "gallery-delete-work").start();
+    }
+
     void exportSelectedToPdf() {
         final List<File> files = selectedImages();
         if (files.isEmpty()) {
-            notify(activity.getString(R.string.no_images_selected));
+            notify(activity.getString(selectedCount() > 0
+                    ? R.string.pdf_needs_images : R.string.no_images_selected));
             return;
         }
         lastMessage = null;
@@ -395,9 +483,9 @@ final class GalleryController {
     }
 
     void saveSelectedToGallery() {
-        final List<File> files = selectedImages();
+        final List<File> files = selectedFiles();
         if (files.isEmpty()) {
-            notify(activity.getString(R.string.no_images_selected));
+            notify(activity.getString(R.string.no_files_selected));
             return;
         }
         final Work open = current;
@@ -411,7 +499,7 @@ final class GalleryController {
                     saved++;
                 }
             }
-            String message = activity.getString(R.string.saved_to_album_n, saved);
+            String message = activity.getString(R.string.saved_files_to_album_n, saved);
             lastMessage = message;
             ui.post(() -> {
                 setBusy(false);
@@ -421,9 +509,9 @@ final class GalleryController {
     }
 
     void pushSelectedToGitHub() {
-        final List<File> files = new ArrayList<>(selectedImages());
+        final List<File> files = new ArrayList<>(selectedFiles());
         if (files.isEmpty()) {
-            notify(activity.getString(R.string.no_images_selected));
+            notify(activity.getString(R.string.no_files_selected));
             return;
         }
         final String token = TokenStore.load(activity);
@@ -469,14 +557,23 @@ final class GalleryController {
 
     void openViewer(int position) {
         Work open = current;
-        if (open == null || position < 0 || position >= open.images.size()) {
+        if (open == null || position < 0 || position >= open.files.size()) {
+            return;
+        }
+        File file = open.files.get(position);
+        if (GalleryFileOps.isVideo(file.getName())) {
+            notify(activity.getString(R.string.video_no_preview));
             return;
         }
         List<String> paths = new ArrayList<>();
-        for (File file : open.images) {
-            paths.add(file.getAbsolutePath());
+        int index = 0;
+        for (File image : open.images) {
+            if (image.equals(file)) {
+                index = paths.size();
+            }
+            paths.add(image.getAbsolutePath());
         }
-        activity.startActivity(ImageViewerActivity.intentFor(activity, paths, position));
+        activity.startActivity(ImageViewerActivity.intentFor(activity, paths, index));
     }
 
     String lastMessage() {
@@ -488,7 +585,8 @@ final class GalleryController {
     // ------------------------------------------------------------------
 
     private Work loadWork(File dir) {
-        List<File> images = listImages(dir);
+        List<File> images = GalleryFileOps.listImages(dir);
+        List<File> videos = GalleryFileOps.listVideos(dir);
         String title = dir.getName();
         String author = "";
         String awemeId = "";
@@ -513,38 +611,7 @@ final class GalleryController {
                 awemeId = name.substring(underscore + 1);
             }
         }
-        return new Work(dir, title, author, awemeId, images, dir.lastModified());
-    }
-
-    private static List<File> listImages(File dir) {
-        List<File> images = new ArrayList<>();
-        File[] files = dir.listFiles();
-        if (files == null) {
-            return images;
-        }
-        for (File file : files) {
-            if (file.isFile() && isImage(file.getName())) {
-                images.add(file);
-            }
-        }
-        Collections.sort(images, (a, b) -> a.getName().compareTo(b.getName()));
-        return images;
-    }
-
-    private static boolean isImage(String name) {
-        String lower = name.toLowerCase(Locale.ROOT);
-        return lower.endsWith(".jpg") || lower.endsWith(".jpeg")
-                || lower.endsWith(".png") || lower.endsWith(".webp");
-    }
-
-    private boolean isInsideGallery(File dir) {
-        try {
-            String root = activity.galleryRoot().getCanonicalPath() + File.separator;
-            String candidate = dir.getCanonicalPath() + File.separator;
-            return candidate.startsWith(root);
-        } catch (IOException e) {
-            return false;
-        }
+        return new Work(dir, title, author, awemeId, images, videos, dir.lastModified());
     }
 
     private static File uniqueFile(File dir, String baseName, String extension) {
@@ -574,12 +641,18 @@ final class GalleryController {
 
     private void updateSummary() {
         int images = 0;
+        int videos = 0;
         for (Work work : works) {
             images += work.images.size();
+            videos += work.videos.size();
         }
-        summary.setText(works.isEmpty()
-                ? activity.getString(R.string.gallery_summary_empty)
-                : activity.getString(R.string.gallery_summary, works.size(), images));
+        if (works.isEmpty()) {
+            summary.setText(R.string.gallery_summary_empty);
+        } else if (videos > 0) {
+            summary.setText(activity.getString(R.string.gallery_summary_videos, works.size(), images, videos));
+        } else {
+            summary.setText(activity.getString(R.string.gallery_summary, works.size(), images));
+        }
     }
 
     private void updateLayout() {
@@ -617,7 +690,11 @@ final class GalleryController {
     }
 
     private void bindThumbnail(final ImageView view, final File file) {
-        final String key = file.getAbsolutePath();
+        bindThumbnail(view, file, GalleryFileOps.isVideo(file.getName()));
+    }
+
+    private void bindThumbnail(final ImageView view, final File file, final boolean video) {
+        final String key = file.getAbsolutePath() + (video ? "#video" : "");
         view.setTag(key);
         Bitmap cached = cache.get(key);
         if (cached != null) {
@@ -626,7 +703,7 @@ final class GalleryController {
         }
         view.setImageDrawable(null);
         thumbnails.execute(() -> {
-            final Bitmap bitmap = decodeThumbnail(file);
+            final Bitmap bitmap = video ? decodeVideoThumbnail(file) : decodeThumbnail(file);
             if (bitmap == null) {
                 return;
             }
@@ -652,6 +729,38 @@ final class GalleryController {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inSampleSize = sample;
         return BitmapFactory.decodeFile(path, options);
+    }
+
+    /** 视频取首帧做缩略图；取不到时返回 null，界面只留 MP4 角标。 */
+    private static Bitmap decodeVideoThumbnail(File file) {
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(file.getAbsolutePath());
+            Bitmap frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            if (frame == null) {
+                return null;
+            }
+            int largest = Math.max(frame.getWidth(), frame.getHeight());
+            if (largest <= THUMB_SIZE) {
+                return frame;
+            }
+            float scale = THUMB_SIZE / (float) largest;
+            Bitmap scaled = Bitmap.createScaledBitmap(frame,
+                    Math.max(1, Math.round(frame.getWidth() * scale)),
+                    Math.max(1, Math.round(frame.getHeight() * scale)), true);
+            if (scaled != frame) {
+                frame.recycle();
+            }
+            return scaled;
+        } catch (RuntimeException e) {
+            return null;
+        } finally {
+            try {
+                retriever.release();
+            } catch (IOException | RuntimeException ignored) {
+                // nothing left to release
+            }
+        }
     }
 
     private final class WorkAdapter extends BaseAdapter {
@@ -680,12 +789,16 @@ final class GalleryController {
                     .format(new Date(work.lastModified));
             ((TextView) view.findViewById(R.id.work_item_meta)).setText(workMeta(activity, work, time));
             ImageView cover = view.findViewById(R.id.work_cover);
-            if (work.images.isEmpty()) {
+            File coverFile = work.images.isEmpty()
+                    ? (work.videos.isEmpty() ? null : work.videos.get(0))
+                    : work.images.get(0);
+            if (coverFile == null) {
                 cover.setImageDrawable(null);
                 cover.setTag(null);
             } else {
-                bindThumbnail(cover, work.images.get(0));
+                bindThumbnail(cover, coverFile);
             }
+            view.findViewById(R.id.work_delete).setOnClickListener(v -> deleteWork(position));
             return view;
         }
     }
@@ -694,13 +807,13 @@ final class GalleryController {
         @Override
         public int getCount() {
             Work open = current;
-            return open == null ? 0 : open.images.size();
+            return open == null ? 0 : open.files.size();
         }
 
         @Override
         public File getItem(int position) {
             Work open = current;
-            return open == null ? null : open.images.get(position);
+            return open == null ? null : open.files.get(position);
         }
 
         @Override
@@ -713,11 +826,13 @@ final class GalleryController {
             View view = convertView != null ? convertView
                     : LayoutInflater.from(activity).inflate(R.layout.item_image, parent, false);
             Work open = current;
-            if (open == null || position >= open.images.size()) {
+            if (open == null || position >= open.files.size()) {
                 return view;
             }
-            File file = open.images.get(position);
+            File file = open.files.get(position);
             bindThumbnail((ImageView) view.findViewById(R.id.image_thumb), file);
+            view.findViewById(R.id.image_badge).setVisibility(
+                    GalleryFileOps.isVideo(file.getName()) ? View.VISIBLE : View.GONE);
             boolean chosen = isSelected(file);
             view.findViewById(R.id.image_border)
                     .setVisibility(chosen ? View.VISIBLE : View.GONE);

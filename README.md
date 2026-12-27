@@ -5,7 +5,7 @@
 
 ## 安装
 
-- Android（7.0+）：[v2.0 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v2.0/douyin-image-extractor-2.0.apk)（versionCode 9）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
+- Android（7.0+）：[v2.1 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v2.1/douyin-image-extractor-2.1.apk)（versionCode 10）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
 - Windows（10/11，Python 3.12+）：
 
 ```powershell
@@ -15,11 +15,11 @@ python src/douyin_gui.py        # 或双击 launch.vbs 静默启动
 
 ## 用法
 
-Android 2.0 是底部三栏：提取 / 图库 / 设置。
+Android 2.1 是底部三栏：提取 / 图库 / 设置。
 
 1. 在抖音里「分享 → 复制链接」，切回 App，链接会自动填进输入框（每行一个，可批量）。
 2. 点「开始提取」。原图自动进系统相册 `Pictures/DouyinExtractor`，图文作品按原顺序合成一个 PDF，存到应用外部目录 `Documents/douyin_pdfs/`。
-3. 「图库」页按作品浏览已提取内容：多选、删除、合成 PDF、保存相册、推送 GitHub；长按图片进全屏查看器。
+3. 「图库」页按作品浏览已提取内容（图片和 MP4 一起显示）：多选、删除所选文件、合成 PDF、保存相册、推送 GitHub；长按图片进全屏查看器。列表行或详情页的「删除作品」会删掉整个作品文件夹，没有媒体文件的残留文件夹也能这样清掉。
 
 Windows 版流程相同：粘贴链接 → 选输出目录 → 开始提取；「图片转 PDF」把本地多张图片合并成 A4 PDF（自动铺白底、校正 EXIF 方向）。
 
@@ -52,13 +52,13 @@ Windows 版流程相同：粘贴链接 → 选输出目录 → 开始提取；�
 
 ```bash
 python tests/test_douyin_gui.py                            # 桌面版测试，模拟会话，不访问抖音
-cd android && gradle :app:testDebugUnitTest --no-daemon    # 38 个 JVM 用例
+cd android && gradle :app:testDebugUnitTest --no-daemon    # 44 个 JVM 用例
 cd android && gradle :app:assembleDebug --no-daemon        # 产物 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-设备端测试（2.0 新功能 20 项 + 1.7 回归 6 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
+设备端测试（2.1 新功能 10 项 + 2.0 回归 20 项 + 1.7 回归 6 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
-推送到 `main` 后 CI 依次跑单测、lint、构建，再把 APK 发布到 `android-debug` 预发布；版本号是 `2.0` 时同时发布 `v2.0` 发行版。只改文档或只推 `exports/**` 不会触发构建。
+推送到 `main` 后 CI 依次跑单测、lint、构建，再把 APK 发布到 `android-debug` 预发布，并按 APK 里的版本号发布 `v<版本号>` 发行版。只改文档或只推 `exports/**` 不会触发构建。
 
 ## 许可证
 

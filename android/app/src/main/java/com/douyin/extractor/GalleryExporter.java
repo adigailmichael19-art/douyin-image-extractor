@@ -42,7 +42,7 @@ public final class GalleryExporter {
             return null;
         }
         String name = source.getName();
-        boolean video = name.toLowerCase(java.util.Locale.ROOT).endsWith(".mp4");
+        boolean video = GalleryFileOps.isVideo(name);
         String mime = video ? "video/mp4" : mimeFor(name);
         String displayName = albumName(name, namePrefix);
 

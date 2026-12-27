@@ -20,4 +20,5 @@
     <color name="danger_soft">#F7E9E6</color>
     <color name="danger_pressed">#E8C4BE</color>
     <color name="button_disabled">#A7B6B2</color>
+    <color name="video_badge">#CC0F2322</color>
 </resources>

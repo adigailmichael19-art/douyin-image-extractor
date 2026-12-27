@@ -44,6 +44,7 @@
     <string name="gallery_title">图库</string>
     <string name="gallery_summary_empty">还没有提取记录</string>
     <string name="gallery_summary">%1$d 个作品 · %2$d 张图片</string>
+    <string name="gallery_summary_videos">%1$d 个作品 · %2$d 张图片 · %3$d 个视频</string>
     <string name="gallery_empty">还没有作品\n在「提取」页粘贴抖音链接开始</string>
     <string name="refresh">刷新</string>
     <string name="back">返回</string>
@@ -54,13 +55,23 @@
     <string name="save_to_album">保存相册</string>
     <string name="push_github">推送 GitHub</string>
     <string name="work_images_n">%1$d 张图片</string>
+    <string name="work_videos_n">%1$d 个视频</string>
+    <string name="work_no_media">无媒体文件</string>
+    <string name="no_files_selected">请先选择文件</string>
     <string name="no_images_selected">请先选择图片</string>
-    <string name="delete_confirm_title">删除图片</string>
-    <string name="delete_confirm_message">确定删除选中的 %1$d 张图片？仅删除应用内的副本，不影响手机相册。</string>
-    <string name="deleted_n">已删除 %1$d 张图片</string>
+    <string name="pdf_needs_images">合成 PDF 只支持图片，请先选择图片</string>
+    <string name="delete_files_title">删除文件</string>
+    <string name="delete_files_message">确定删除选中的 %1$d 个文件？仅删除应用内的副本，不影响手机相册。</string>
+    <string name="deleted_files_n">已删除 %1$d 个文件</string>
+    <string name="delete_work_button">删除作品</string>
+    <string name="delete_work_title">删除作品</string>
+    <string name="delete_work_message">确定删除作品「%1$s」？将删除应用内该作品的整个文件夹，不影响手机相册和已生成的 PDF。</string>
+    <string name="deleted_work">已删除作品「%1$s」</string>
+    <string name="delete_work_failed">作品「%1$s」删除失败</string>
+    <string name="video_no_preview">视频不支持预览</string>
     <string name="pdf_done">已生成 PDF：%1$s</string>
     <string name="pdf_failed">PDF 生成失败：%1$s</string>
-    <string name="saved_to_album_n">已保存 %1$d 张到相册</string>
+    <string name="saved_files_to_album_n">已保存 %1$d 个文件到相册</string>
     <string name="viewer_close">关闭</string>
     <string name="viewer_counter">%1$d / %2$d</string>
 
