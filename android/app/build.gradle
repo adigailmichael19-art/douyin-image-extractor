@@ -21,8 +21,8 @@ android {
         applicationId "com.douyin.extractor"
         minSdk 24
         targetSdk 34
-        versionCode 12
-        versionName "2.3"
+        versionCode 13
+        versionName "2.5"
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
 

@@ -1,5 +1,25 @@
 # 更新记录
 
+## 2.5 - 2026-12-27
+
+### 变更
+
+- 底部导航由四栏变为五栏：提取 / 图库 / 视频库 / 文件 / 设置，新增「视频库」页签，集中管理应用下载到本机的 MP4 文件。
+- 视频库：扫描应用图库目录（`Download/douyin_extractor/<作品>`）里的 MP4，每行显示首帧缩略图（取不到时只显示 MP4 角标与占位底色）、标题（`info.json` 的 desc，缺失时用文件夹名）、作者、大小、时长与保存时间；顶部汇总「N 个视频 · 共 X · 总时长 H:MM:SS」（时长读不到时省略总时长），带刷新按钮与空状态提示。非 MP4 文件与不在作品目录里的散落文件不会列出。
+- 视频库播放：点击一行由新增的 `VideoPlayerActivity`（VideoView + 系统媒体控制条、顶部标题与关闭按钮）在应用内直接播放该 MP4。
+- 视频库管理：点右侧圆环或长按一行可多选（选中显示绿色 ✓），支持「全选 / 取消选择」「删除所选」；确认框标题「删除本地视频」，写明「将从本机存储直接删除选中的 N 个 MP4 视频（X），删除后无法恢复。手机相册里的副本不受影响，可在「文件」页管理。」，点「直接删除」在后台线程直接删除选中的 MP4 文件，完成后刷新列表并提示「已删除 N 个本地视频，释放 X」（部分失败有对应提示）。只删应用图库目录里的 MP4，同一作品的图片、`info.json` 与手机相册副本不受影响。
+- 新增 `VideoLibraryOps`（MP4 识别、下载目录扫描与排序、时长格式化、作品标题/作者读取，纯 Java 可单测）与 `VideoLibraryController`（列表、缩略图/时长后台加载、选择、播放与删除）。
+- 设置页「通用」卡片新增缓存清理：显示「当前缓存 X」，「一键清除缓存」在后台清空应用缓存目录（`cacheDir` 与 `externalCacheDir`），缓存目录本身保留，不影响已下载的作品、PDF、相册副本与设置；完成后提示「已清除缓存 X」，空缓存时提示「缓存已经是空的，无需清理」。新增 `CacheCleaner`（纯 Java 规则）与 `CacheController`。
+- 切换底部栏加入过渡动画：切入的面板自下向上轻移 12dp 并淡入（220ms，DecelerateInterpolator），选中的页签图标从 0.82 回弹到 1.0（300ms，OvershootInterpolator）；快速连切时先取消并复位所有面板与图标再播新动画，切走的页签仍同步隐藏（保证既有页签可见性语义不变，重复点击当前页签不重播）。
+- 版本号更新为 `2.5`（versionCode 13）。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：38 个用例全部通过（新增 `VideoLibraryOpsTest` 7 项、`CacheCleanerTest` 4 项）。
+- `gradle :app:lintDebug`：0 error / 26 warning；`assembleDebug`、`assembleDebugAndroidTest` 成功。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：`MainActivityV25InstrumentedTest` 13 项、`MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityInstrumentedTest` 6 项全部通过；`MainActivityV2InstrumentedTest` 首轮 12/13（`testStopRightAfterStartIsHonoured` 既有抖动，与本轮无关），整套重跑 13 项通过。首轮 V25 12/13，失败为测试把「切走的面板复位后位移」期望误写为 1（应为 0），改正后 13 项通过。
+- 模拟器界面核对：用 ffmpeg 生成 3 个真实 MP4（4s / 6s / 2s）与 `info.json` 推入图库目录，视频库显示「3 个视频 · 共 128.8 KB · 总时长 0:12」，三行各有首帧缩略图、MP4 角标、标题、作者、大小、时长与时间；点第一行进入 `VideoPlayerActivity` 正常播放（可见测试视频画面与顶部标题）；点圆环选中出现 ✓、删除按钮可用，确认框写明数量与大小，点「直接删除」后列表变为「2 个视频 · 共 18.2 KB · 总时长 0:08」并提示「已删除 1 个本地视频，释放 110.6 KB」，设备上该作品目录只剩 `info.json`。设置页显示「当前缓存 300.0 KB」，点「一键清除缓存」后提示「已清除缓存 300.0 KB」并回到「当前缓存 0 B」，设备上缓存文件已清空、缓存目录保留。
+
 ## 2.3 - 2026-12-27
 
 ### 变更

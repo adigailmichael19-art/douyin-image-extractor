@@ -104,4 +104,30 @@
     <string name="files_deleted_partial">已删除 %1$d 个本地文件，%2$d 个删除失败（已释放 %3$s）</string>
     <string name="files_delete_cancelled">已取消删除</string>
     <string name="files_permission_denied">未授予存储权限，无法删除相册副本</string>
+
+    <!-- 视频库（2.5） -->
+    <string name="tab_videos">视频库</string>
+    <string name="videos_title">视频库</string>
+    <string name="videos_summary_empty">还没有下载的 MP4 视频</string>
+    <string name="videos_summary">%1$d 个视频 · 共 %2$s</string>
+    <string name="videos_summary_duration">%1$d 个视频 · 共 %2$s · 总时长 %3$s</string>
+    <string name="videos_empty">还没有下载的 MP4 视频\n在「提取」页粘贴视频作品链接，勾选「同时下载视频作品的 MP4 文件」后开始提取</string>
+    <string name="video_badge_mp4">MP4</string>
+    <string name="video_duration_unknown">时长未知</string>
+    <string name="video_item_meta">%1$s · %2$s · %3$s</string>
+    <string name="video_item_meta_author">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="videos_delete_title">删除本地视频</string>
+    <string name="videos_delete_message">将从本机存储直接删除选中的 %1$d 个 MP4 视频（%2$s），删除后无法恢复。\n手机相册里的副本不受影响，可在「文件」页管理。</string>
+    <string name="videos_deleted_n">已删除 %1$d 个本地视频，释放 %2$s</string>
+    <string name="videos_deleted_partial">已删除 %1$d 个本地视频，%2$d 个删除失败（已释放 %3$s）</string>
+    <string name="video_player_error">无法播放该视频</string>
+    <string name="video_player_missing">视频文件已不存在</string>
+
+    <!-- 设置 · 一键清除缓存（2.5） -->
+    <string name="cache_title">缓存</string>
+    <string name="cache_current">当前缓存 %1$s</string>
+    <string name="cache_help">缓存包含缩略图、网页临时文件等，清除后不影响已下载的作品、PDF 与设置</string>
+    <string name="clear_cache">一键清除缓存</string>
+    <string name="cache_cleared">已清除缓存 %1$s</string>
+    <string name="cache_cleared_empty">缓存已经是空的，无需清理</string>
 </resources>

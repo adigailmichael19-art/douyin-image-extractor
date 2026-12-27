@@ -36,6 +36,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".VideoPlayerActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false" />
+        <activity
             android:name=".ImageViewerActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false" />

@@ -14,6 +14,8 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -39,6 +41,12 @@ public class MainActivity extends Activity {
     static final int TAB_GALLERY = 1;
     static final int TAB_SETTINGS = 2;
     static final int TAB_FILES = 3;
+    static final int TAB_VIDEOS = 4;
+
+    /** Bottom bar order: 提取 / 图库 / 视频库 / 文件 / 设置. */
+    private static final int[] TAB_ORDER = {
+            TAB_EXTRACT, TAB_GALLERY, TAB_VIDEOS, TAB_FILES, TAB_SETTINGS,
+    };
 
     private static final int REQUEST_PDF_IMAGES = 1001;
     private static final int REQUEST_STORAGE = 1002;
@@ -73,25 +81,32 @@ public class MainActivity extends Activity {
     private View panelGallery;
     private View panelSettings;
     private View panelFiles;
+    private View panelVideos;
     private View tabExtract;
     private View tabGallery;
     private View tabSettings;
     private View tabFiles;
+    private View tabVideos;
     private TextView tabExtractLabel;
     private TextView tabGalleryLabel;
     private TextView tabSettingsLabel;
     private TextView tabFilesLabel;
+    private TextView tabVideosLabel;
     private ImageView tabExtractIcon;
     private ImageView tabGalleryIcon;
     private ImageView tabSettingsIcon;
     private ImageView tabFilesIcon;
+    private ImageView tabVideosIcon;
     private int currentTab = TAB_EXTRACT;
+    private boolean tabsInitialised;
 
     private CheckBox clipboardSwitch;
 
     private AppSettings settings;
     private GalleryController gallery;
     private FileManagerController files;
+    private VideoLibraryController videos;
+    private CacheController cache;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Thread worker;
@@ -163,23 +178,29 @@ public class MainActivity extends Activity {
         panelGallery = findViewById(R.id.panel_gallery);
         panelSettings = findViewById(R.id.panel_settings);
         panelFiles = findViewById(R.id.panel_files);
+        panelVideos = findViewById(R.id.panel_videos);
         tabExtract = findViewById(R.id.tab_extract);
         tabGallery = findViewById(R.id.tab_gallery);
         tabSettings = findViewById(R.id.tab_settings);
         tabFiles = findViewById(R.id.tab_files);
+        tabVideos = findViewById(R.id.tab_videos);
         tabExtractLabel = findViewById(R.id.tab_extract_label);
         tabGalleryLabel = findViewById(R.id.tab_gallery_label);
         tabSettingsLabel = findViewById(R.id.tab_settings_label);
         tabFilesLabel = findViewById(R.id.tab_files_label);
+        tabVideosLabel = findViewById(R.id.tab_videos_label);
         tabExtractIcon = findViewById(R.id.tab_extract_icon);
         tabGalleryIcon = findViewById(R.id.tab_gallery_icon);
         tabSettingsIcon = findViewById(R.id.tab_settings_icon);
         tabFilesIcon = findViewById(R.id.tab_files_icon);
+        tabVideosIcon = findViewById(R.id.tab_videos_icon);
 
         clipboardSwitch = findViewById(R.id.clipboard_switch);
 
         gallery = new GalleryController(this, panelGallery);
         files = new FileManagerController(this, panelFiles);
+        videos = new VideoLibraryController(this, panelVideos);
+        cache = new CacheController(this, panelSettings);
 
         extractButton.setOnClickListener(v -> startExtraction());
         stopButton.setOnClickListener(v -> stopExtraction());
@@ -198,6 +219,7 @@ public class MainActivity extends Activity {
 
         tabExtract.setOnClickListener(v -> showTab(TAB_EXTRACT));
         tabGallery.setOnClickListener(v -> showTab(TAB_GALLERY));
+        tabVideos.setOnClickListener(v -> showTab(TAB_VIDEOS));
         tabFiles.setOnClickListener(v -> showTab(TAB_FILES));
         tabSettings.setOnClickListener(v -> showTab(TAB_SETTINGS));
 
@@ -227,19 +249,108 @@ public class MainActivity extends Activity {
     }
 
     void showTab(int index) {
+        boolean animate = tabsInitialised && index != currentTab;
+        tabsInitialised = true;
         currentTab = index;
         panelExtract.setVisibility(index == TAB_EXTRACT ? View.VISIBLE : View.GONE);
         panelGallery.setVisibility(index == TAB_GALLERY ? View.VISIBLE : View.GONE);
         panelSettings.setVisibility(index == TAB_SETTINGS ? View.VISIBLE : View.GONE);
         panelFiles.setVisibility(index == TAB_FILES ? View.VISIBLE : View.GONE);
+        panelVideos.setVisibility(index == TAB_VIDEOS ? View.VISIBLE : View.GONE);
         styleTab(tabExtractLabel, tabExtractIcon, index == TAB_EXTRACT);
         styleTab(tabGalleryLabel, tabGalleryIcon, index == TAB_GALLERY);
         styleTab(tabSettingsLabel, tabSettingsIcon, index == TAB_SETTINGS);
         styleTab(tabFilesLabel, tabFilesIcon, index == TAB_FILES);
+        styleTab(tabVideosLabel, tabVideosIcon, index == TAB_VIDEOS);
         if (index == TAB_GALLERY) {
             gallery.refresh();
         } else if (index == TAB_FILES) {
             files.onShown();
+        } else if (index == TAB_VIDEOS) {
+            videos.onShown();
+        } else if (index == TAB_SETTINGS) {
+            cache.onShown();
+        }
+        animateTabChange(index, animate);
+    }
+
+    private View panelForTab(int index) {
+        switch (index) {
+            case TAB_GALLERY:
+                return panelGallery;
+            case TAB_SETTINGS:
+                return panelSettings;
+            case TAB_FILES:
+                return panelFiles;
+            case TAB_VIDEOS:
+                return panelVideos;
+            default:
+                return panelExtract;
+        }
+    }
+
+    private ImageView iconForTab(int index) {
+        switch (index) {
+            case TAB_GALLERY:
+                return tabGalleryIcon;
+            case TAB_SETTINGS:
+                return tabSettingsIcon;
+            case TAB_FILES:
+                return tabFilesIcon;
+            case TAB_VIDEOS:
+                return tabVideosIcon;
+            default:
+                return tabExtractIcon;
+        }
+    }
+
+    /**
+     * Smooth tab switch: the incoming panel slides up a little while fading in
+     * and its tab icon springs back to full size. Every panel and icon is reset
+     * first, so an interrupted animation never leaves a half-faded view behind.
+     * Visibility itself is switched synchronously in {@link #showTab(int)}.
+     */
+    private void animateTabChange(int index, boolean animate) {
+        for (int tab : TAB_ORDER) {
+            View panel = panelForTab(tab);
+            ImageView icon = iconForTab(tab);
+            if (panel != null) {
+                panel.animate().cancel();
+                panel.setAlpha(1f);
+                panel.setTranslationY(0f);
+            }
+            if (icon != null) {
+                icon.animate().cancel();
+                icon.setScaleX(1f);
+                icon.setScaleY(1f);
+            }
+        }
+        if (!animate) {
+            return;
+        }
+        View target = panelForTab(index);
+        ImageView icon = iconForTab(index);
+        if (target == null) {
+            return;
+        }
+        float offset = 12f * getResources().getDisplayMetrics().density;
+        target.setAlpha(0f);
+        target.setTranslationY(offset);
+        target.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(220L)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+        if (icon != null) {
+            icon.setScaleX(0.82f);
+            icon.setScaleY(0.82f);
+            icon.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(300L)
+                    .setInterpolator(new OvershootInterpolator(1.5f))
+                    .start();
         }
     }
 
@@ -260,6 +371,14 @@ public class MainActivity extends Activity {
 
     FileManagerController files() {
         return files;
+    }
+
+    VideoLibraryController videos() {
+        return videos;
+    }
+
+    CacheController cache() {
+        return cache;
     }
 
     /** Runtime permissions needed to list and delete the public album copies. */
