@@ -54,13 +54,41 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## CI
 
-仓库根目录的 `.github/workflows/android.yml` 会在推送到 `main` 或提交 PR 时依次执行 `testDebugUnitTest`、`lintDebug`、`assembleDebug`，并把 APK 作为 Actions 构件上传。推送到 `main` 后，CI 还会把 APK 上传到预发布版本 `android-debug`：
+仓库根目录的 `.github/workflows/android.yml` 会在推送到 `main` 或提交 PR 时依次执行 `testDebugUnitTest`、`lintDebug`、`assembleDebug`，并把 APK 作为 Actions 构件上传。推送到 `main` 后 CI 还会发布：
 
-https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug
+- 预发布 `android-debug`：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug
+- 版本号是 `2.0` 时同时发布正式版 `v2.0`：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/v2.0
 
-配置了 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 四个 Secret 时，APK 用这把固定发布密钥签名；版本号为 `2.0` 时同时发布正式版 `v2.0`。没有配置时退回 debug 证书签名，只更新 `android-debug`。
+APK 用 Android debug 密钥签名，每次构建的证书都不同，所以手机升级前需要先卸载旧版；安装前请在手机上允许来自本仓库来源的安装包。
 
-安装前请在手机上允许来自本仓库来源的安装包。2.0 的签名密钥和 1.7 的 debug 证书不同，升级前需要先卸载 1.7。
+## 测试与验收
+
+JVM 单测（本地 HTTP 服务模拟 Cookie 门槛，不访问真实抖音）：
+
+```bash
+cd android
+gradle :app:testDebugUnitTest --no-daemon
+```
+
+共 38 个用例：`ExtractorTest` 覆盖完整提取、缺 Cookie 报错、`filter_list`、无链接、文件名清洗；2.0 新增 `ClipboardLinkDetectorTest`、`Base64CodecTest`、`GalleryExporterTest`、`GitHubPublisherTest`（本地 mock GitHub API：建分支、单提交上传、冲突重试、令牌与路径清洗、错误分类、提交链接）。
+
+设备端测试（模拟器或真机，用进程内 mock 服务器，不访问真实抖音和 GitHub）：
+
+```bash
+cd android
+gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w -r -e class com.douyin.extractor.MainActivityV2InstrumentedTest \
+  com.douyin.extractor.test/android.test.InstrumentationTestRunner
+```
+
+`MainActivityV2InstrumentedTest` 20 项：底部三栏、剪贴板自动填入、图库（列表含作者、多选、删除、导出 PDF、保存相册、查看器）、令牌加密存储、自动推送开关的令牌门禁、关于卡片仓库链接、GitHub 推送（一次提交、分支缺失、令牌失效、提交链接、提取后自动推送）和提取端到端；`MainActivityInstrumentedTest` 6 项是 1.7 回归。
+
+验收记录：
+
+- 2026-11-21（1.7）：Android 11 模拟器，真实短链 `https://v.douyin.com/lz694_pfyK4/` 连续 4 轮成功，作品 `7710508486577620859` 的 2 张原图 + 2 页 A4 PDF（446,671 字节，四轮 SHA256 一致）。
+- 2026-12-27（2.0）：Android 9 x86 模拟器（无 KVM）上 20 项新功能 + 6 项回归全部通过，JVM 38 项通过，`lintDebug` 0 error / 26 warning；真实短链端到端成功 1 轮（2 张原图 96,399 / 117,318 字节，PDF 446,639 字节）。该轮用的是验证专用构建：沙箱出口经过 TLS 拦截网关、模拟器系统证书库只读，临时把网关 CA 加进 debug 网络安全配置，验证后已撤销，发布的 APK 不含这张证书。
 
 ## 说明
 
