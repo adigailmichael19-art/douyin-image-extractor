@@ -3,24 +3,56 @@ plugins {
 }
 
 // CI rebuild trigger for the verified Android 1.7 merge.
+
+// When CI provides a fixed signing key the published debug APK is signed with
+// it; local builds without the environment variables keep the usual debug key.
+def fixedKeystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+
 android {
     namespace 'com.douyin.extractor'
     compileSdk 34
     buildToolsVersion "34.0.0"
+    // Framework instrumentation tests run without AndroidX; these optional
+    // platform libraries provide android.test.* on the compile classpath.
+    useLibrary 'android.test.base'
+    useLibrary 'android.test.runner'
 
     defaultConfig {
         applicationId "com.douyin.extractor"
         minSdk 24
         targetSdk 34
-        versionCode 8
-        versionName "1.7"
+        versionCode 9
+        versionName "2.0"
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+    }
+
+    sourceSets {
+        // Mock HTTP server shared by the JVM and the on-device suites.
+        test.java.srcDirs += 'src/testShared/java'
+        androidTest.java.srcDirs += 'src/testShared/java'
     }
 
     buildFeatures {
         buildConfig true
     }
 
+    signingConfigs {
+        if (fixedKeystorePath) {
+            fixed {
+                storeFile file(fixedKeystorePath)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (fixedKeystorePath) {
+                signingConfig signingConfigs.fixed
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -34,6 +66,11 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+        unitTests.all {
+            // The JDK's HttpURLConnection rejects PATCH; the publisher falls
+            // back to setting the method field, which needs java.net opened.
+            jvmArgs '--add-opens=java.base/java.net=ALL-UNNAMED'
+        }
     }
 }
 

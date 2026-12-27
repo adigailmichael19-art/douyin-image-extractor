@@ -1,6 +1,6 @@
 # Android 手机版
 
-本目录是桌面版工具的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `1.7`（versionCode 8）。
+本目录是桌面版工具的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `2.0`（versionCode 9）。
 
 ## 功能
 
@@ -21,13 +21,19 @@
 - 提取失败时区分网络请求失败、安全验证/反爬空壳、页面未包含作品数据三类并在日志说明
 - 从系统图片选择器选择多张本地图片，手动合并为 A4 PDF
 - 透明图片自动铺白底，EXIF 方向自动校正
+- 2.0：底部三栏界面（提取 / 图库 / 设置）
+- 2.0：自动识别剪贴板里的抖音链接或分享口令并填入链接框（可在设置页关闭）
+- 2.0：应用内图库——作品列表、图片网格多选、全屏查看器；可删除、合成 PDF、保存相册、推送 GitHub
+- 2.0：把提取结果推送到自己的 GitHub 仓库，令牌用 Android Keystore 加密保存；提取完成后可自动推送
+- 2.0：相册导出文件名带作品 id 前缀，不同作品的同名图片不再互相覆盖
 
 ## 使用
 
-1. 在抖音里打开作品，点“分享” → “复制链接”，把整段分享口令粘贴到链接框；也可以直接把分享内容发送到本 App。
+1. 在抖音里打开作品，点“分享” → “复制链接”。回到本 App 时会自动识别剪贴板并填入链接框；也可以点“粘贴”，或直接把分享内容发送到本 App。
 2. 选择是否下载视频 MP4，点击“开始提取”。
 3. 原图保存到应用专属目录，并自动复制到系统相册；图片全部下载成功后会生成一个独立 PDF。
-4. 如果提示“无法获取作品数据”，先确认网络能正常打开该作品，再展开“Cookie（可选）”粘贴本人浏览器 Cookie 重试。App 会先自动申请访客 Cookie，失败时才需要手动填写。
+4. 切到“图库”页浏览、选择、删除、合成 PDF、保存相册或推送 GitHub；推送前先在“设置”页保存令牌、仓库、分支和路径前缀。
+5. 如果提示“无法获取作品数据”，先确认网络能正常打开该作品，再展开“访问与下载”里的 Cookie 粘贴本人浏览器 Cookie 重试。App 会先自动申请访客 Cookie，失败时才需要手动填写。
 
 ## 本地构建
 
@@ -52,7 +58,9 @@ app/build/outputs/apk/debug/app-debug.apk
 
 https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug
 
-该 APK 使用 Android debug 证书签名，仅供个人学习和真机测试；安装前请在手机上允许来自本仓库来源的安装包。
+配置了 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 四个 Secret 时，APK 用这把固定发布密钥签名；版本号为 `2.0` 时同时发布正式版 `v2.0`。没有配置时退回 debug 证书签名，只更新 `android-debug`。
+
+安装前请在手机上允许来自本仓库来源的安装包。2.0 的签名密钥和 1.7 的 debug 证书不同，升级前需要先卸载 1.7。
 
 ## 说明
 
