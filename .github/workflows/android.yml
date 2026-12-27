@@ -45,31 +45,6 @@ jobs:
           unzip -q "$HOME/.gradle-dist/gradle-8.7-bin.zip" -d "$HOME/.gradle-dist"
           echo "$HOME/.gradle-dist/gradle-8.7/bin" >> "$GITHUB_PATH"
 
-      - name: Decode signing keystore
-        id: signing
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] \
-             && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            KEYSTORE_PATH="$RUNNER_TEMP/douyin-extractor-release.keystore"
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
-            chmod 600 "$KEYSTORE_PATH"
-            {
-              echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
-              echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-              echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
-              echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
-            } >> "$GITHUB_ENV"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::未配置固定签名密钥，使用 debug 密钥签名并跳过正式版发布。"
-          fi
-
       - name: Run unit tests
         working-directory: android
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
@@ -100,59 +75,21 @@ jobs:
           fi
 
       - name: Build debug APK
-        id: build
         working-directory: android
-        env:
-          SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
-          build_apk() {
-            gradle :app:assembleDebug --no-daemon --stacktrace > /tmp/build.log 2>&1
-          }
-          signed="$SIGNED"
-          if [ "$signed" = "true" ]; then
-            if build_apk; then
-              echo "固定密钥签名构建成功。"
-            else
-              status=$?
-              {
-                echo "### 固定密钥签名构建失败（退出码 $status），已回退到 debug 密钥"
-                echo '```'
-                tail -n 60 /tmp/build.log
-                echo '```'
-              } >> "$GITHUB_STEP_SUMMARY"
-              echo "::warning::固定密钥签名失败，已回退到 debug 密钥；请检查 ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_PASSWORD / ANDROID_KEY_ALIAS 是否与密钥库一致。"
-              unset ANDROID_KEYSTORE_PATH ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
-              signed=false
-              if build_apk; then
-                echo "debug 密钥构建成功。"
-              else
-                status=$?
-                {
-                  echo "### debug 密钥构建同样失败（退出码 $status）"
-                  echo '```'
-                  tail -n 80 /tmp/build.log
-                  echo '```'
-                } >> "$GITHUB_STEP_SUMMARY"
-                tail -n 40 /tmp/build.log
-                exit $status
-              fi
-            fi
+          if gradle :app:assembleDebug --no-daemon --stacktrace > /tmp/build.log 2>&1; then
+            tail -n 15 /tmp/build.log
           else
-            if build_apk; then
-              echo "debug 密钥构建成功。"
-            else
-              status=$?
-              {
-                echo "### 构建失败（退出码 $status）"
-                echo '```'
-                tail -n 80 /tmp/build.log
-                echo '```'
-              } >> "$GITHUB_STEP_SUMMARY"
-              tail -n 40 /tmp/build.log
-              exit $status
-            fi
+            status=$?
+            {
+              echo "### 构建失败（退出码 $status）"
+              echo '```'
+              tail -n 80 /tmp/build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            tail -n 40 /tmp/build.log
+            exit $status
           fi
-          echo "signed=$signed" >> "$GITHUB_OUTPUT"
 
       - name: Read APK metadata
         id: apk
@@ -198,13 +135,8 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           VERSION_NAME="${{ steps.apk.outputs.version_name }}"
           VERSION_CODE="${{ steps.apk.outputs.version_code }}"
-          SIGNED="${{ steps.build.outputs.signed }}"
           SHA="${{ steps.signature.outputs.sha256 }}"
-          if [ "$SIGNED" = "true" ]; then
-            KEY_NOTE="使用固定发布密钥签名（证书 SHA-256：${SHA}）。"
-          else
-            KEY_NOTE="使用 Android debug 密钥签名，仅供个人学习与真机测试。"
-          fi
+          KEY_NOTE="使用 Android debug 密钥签名（证书 SHA-256：${SHA}），仅供个人学习与真机测试。"
           NOTES=$(printf 'Android 自动构建（main 分支）。\n\n- 版本：%s（versionCode %s）\n- 提交：%s\n- %s' \
             "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA" "$KEY_NOTE")
 
@@ -215,15 +147,18 @@ jobs:
           fi
           gh release upload android-debug "$APK" --clobber
 
-          if [ "$SIGNED" = "true" ] && [ "$VERSION_NAME" = "2.0" ]; then
+          if [ "$VERSION_NAME" = "2.0" ]; then
             RELEASE_APK="douyin-image-extractor-${VERSION_NAME}.apk"
             cp "$APK" "$RELEASE_APK"
+            V2_NOTES="$NOTES
+### 升级说明
+- 2.0 与 1.7 的签名不同，手机升级前需先卸载 1.7。"
             if gh release view v2.0 >/dev/null 2>&1; then
-              gh release edit v2.0 --title "抖音图文提取器 2.0" --notes "$NOTES" --draft=false --prerelease=false
+              gh release edit v2.0 --title "抖音图文提取器 2.0" --notes "$V2_NOTES" --draft=false --prerelease=false
             else
-              gh release create v2.0 --title "抖音图文提取器 2.0" --notes "$NOTES"
+              gh release create v2.0 --target "$GITHUB_SHA" --title "抖音图文提取器 2.0" --notes "$V2_NOTES"
             fi
             gh release upload v2.0 "$RELEASE_APK" --clobber
           else
-            echo "::notice::未满足正式版发布条件（signed=${SIGNED}, version=${VERSION_NAME}），跳过 v2.0。"
+            echo "::notice::版本号不是 2.0（当前 ${VERSION_NAME}），跳过 v2.0 发行版。"
           fi
