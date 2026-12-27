@@ -27,8 +27,6 @@ import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -83,12 +81,6 @@ public class MainActivity extends Activity {
     private int currentTab = TAB_EXTRACT;
 
     private CheckBox clipboardSwitch;
-    private CheckBox githubEnabled;
-    private EditText githubRepo;
-    private EditText githubBranch;
-    private EditText githubPrefix;
-    private EditText githubToken;
-    private TextView githubStatus;
 
     private AppSettings settings;
     private GalleryController gallery;
@@ -105,19 +97,6 @@ public class MainActivity extends Activity {
     private boolean pendingStart;
     private volatile File lastSaveDir;
     private String lastClipboardText = "";
-
-    /** One work that should be pushed to GitHub once extraction has finished. */
-    private static final class PendingPush {
-        final File dir;
-        final String awemeId;
-        final File pdf;
-
-        PendingPush(File dir, String awemeId, File pdf) {
-            this.dir = dir;
-            this.awemeId = awemeId;
-            this.pdf = pdf;
-        }
-    }
 
     private File outputDir(String type, String child) {
         File base = getExternalFilesDir(type);
@@ -186,12 +165,6 @@ public class MainActivity extends Activity {
         tabSettingsIcon = findViewById(R.id.tab_settings_icon);
 
         clipboardSwitch = findViewById(R.id.clipboard_switch);
-        githubEnabled = findViewById(R.id.github_enabled);
-        githubRepo = findViewById(R.id.github_repo);
-        githubBranch = findViewById(R.id.github_branch);
-        githubPrefix = findViewById(R.id.github_prefix);
-        githubToken = findViewById(R.id.github_token);
-        githubStatus = findViewById(R.id.github_status);
 
         gallery = new GalleryController(this, panelGallery);
 
@@ -221,14 +194,6 @@ public class MainActivity extends Activity {
 
     private void bindSettings() {
         clipboardSwitch.setChecked(settings.clipboardAutoFill());
-        if (settings.githubEnabled() && !TokenStore.has(this)) {
-            // 没有令牌就不可能自动推送；把上次留下的开关状态纠正掉。
-            settings.setGithubEnabled(false);
-        }
-        githubEnabled.setChecked(settings.githubEnabled());
-        githubRepo.setText(settings.githubRepo());
-        githubBranch.setText(settings.githubBranch());
-        githubPrefix.setText(settings.githubPrefix());
         ((TextView) findViewById(R.id.about_version)).setText(
                 getString(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
         findViewById(R.id.about_repo).setOnClickListener(v -> {
@@ -238,7 +203,6 @@ public class MainActivity extends Activity {
                 // 手机上没有浏览器时忽略。
             }
         });
-        refreshTokenStatus();
 
         clipboardSwitch.setOnCheckedChangeListener((button, checked) -> {
             settings.setClipboardAutoFill(checked);
@@ -246,72 +210,6 @@ public class MainActivity extends Activity {
                 clipboardHint.setVisibility(View.GONE);
             }
         });
-        githubEnabled.setOnCheckedChangeListener((button, checked) -> {
-            if (checked && !TokenStore.has(this)) {
-                githubEnabled.setChecked(false);
-                githubStatus.setText(R.string.github_status_no_token);
-                Toast.makeText(this, R.string.github_status_no_token, Toast.LENGTH_SHORT).show();
-                return;
-            }
-            saveGithubFields();
-            settings.setGithubEnabled(checked);
-        });
-        findViewById(R.id.token_save).setOnClickListener(v -> saveToken());
-        findViewById(R.id.token_clear).setOnClickListener(v -> clearToken());
-        findViewById(R.id.github_test).setOnClickListener(v -> testGithubConnection());
-    }
-
-    private void saveGithubFields() {
-        settings.setGithubRepo(githubRepo.getText().toString().trim());
-        settings.setGithubBranch(githubBranch.getText().toString().trim());
-        settings.setGithubPrefix(githubPrefix.getText().toString().trim());
-    }
-
-    void saveToken() {
-        String token = githubToken.getText().toString().trim();
-        if (token.isEmpty()) {
-            githubStatus.setText(R.string.github_status_no_token);
-            return;
-        }
-        saveGithubFields();
-        try {
-            TokenStore.save(this, token);
-            githubToken.setText("");
-            githubStatus.setText(R.string.github_status_saved);
-        } catch (RuntimeException e) {
-            githubStatus.setText("令牌保存失败: " + e.getMessage());
-        }
-    }
-
-    void clearToken() {
-        TokenStore.clear(this);
-        githubToken.setText("");
-        if (githubEnabled.isChecked()) {
-            githubEnabled.setChecked(false);
-        }
-        settings.setGithubEnabled(false);
-        githubStatus.setText(R.string.github_status_cleared);
-    }
-
-    void testGithubConnection() {
-        saveGithubFields();
-        final String token = TokenStore.load(this);
-        if (token == null) {
-            githubStatus.setText(R.string.github_status_no_token);
-            return;
-        }
-        final String repo = settings.githubRepo();
-        final String branch = settings.githubBranch();
-        githubStatus.setText("正在测试连接…");
-        new Thread(() -> {
-            GitHubPublisher.Result result = GitHubPublisher.validate(token, repo, branch);
-            handler.post(() -> githubStatus.setText(result.message));
-        }, "github-validate").start();
-    }
-
-    private void refreshTokenStatus() {
-        githubStatus.setText(TokenStore.has(this)
-                ? R.string.github_status_saved : R.string.github_status_empty);
     }
 
     void showTab(int index) {
@@ -547,7 +445,6 @@ public class MainActivity extends Activity {
         int fail = 0;
         boolean cancelled = false;
         List<String> pdfPaths = new ArrayList<>();
-        List<PendingPush> pushes = new ArrayList<>();
 
         if (isStopRequested(instance)) {
             postLog("[停止] 任务已停止");
@@ -619,9 +516,6 @@ public class MainActivity extends Activity {
                         pdfPaths.add(pdfFile.getAbsolutePath());
                     }
                 }
-                if (settings.githubEnabled() && !isStopRequested(instance)) {
-                    pushes.add(new PendingPush(saved.saveDir, result.awemeId, pdfFile));
-                }
             } catch (InterruptedException e) {
                 cancelled = true;
                 postLog("[停止] 任务已停止");
@@ -642,55 +536,10 @@ public class MainActivity extends Activity {
         final boolean finalCancelled = cancelled;
         final List<String> finalPdfPaths = pdfPaths;
         handler.post(() -> finishExtraction(finalFail, finalCancelled, finalPdfPaths));
-        if (!finalCancelled) {
-            autoPush(pushes);
-        }
     }
 
     private boolean isStopRequested(Extractor instance) {
         return stopRequested || instance.isStopped();
-    }
-
-    /** Pushes the finished works to GitHub on a separate thread, after the UI reports done. */
-    private void autoPush(final List<PendingPush> pushes) {
-        if (pushes.isEmpty()) {
-            return;
-        }
-        new Thread(() -> {
-            String token = TokenStore.load(this);
-            if (token == null) {
-                postLog("[GitHub] 未配置令牌, 已跳过自动推送");
-                return;
-            }
-            for (PendingPush push : pushes) {
-                pushWorkToGitHub(token, push);
-            }
-        }, "github-auto-push").start();
-    }
-
-    private void pushWorkToGitHub(String token, PendingPush push) {
-        List<File> files = new ArrayList<>();
-        File[] children = push.dir.listFiles();
-        if (children != null) {
-            Arrays.sort(children, (a, b) -> a.getName().compareTo(b.getName()));
-            Collections.addAll(files, children);
-        }
-        if (push.pdf != null && push.pdf.isFile()) {
-            files.add(push.pdf);
-        }
-        String repo = settings.githubRepo();
-        String branch = settings.githubBranch();
-        String prefix = settings.githubPrefix();
-        postLog("[GitHub] 正在推送 " + files.size() + " 个文件到 " + repo + " (" + branch + ")");
-        GitHubPublisher.Result result = GitHubPublisher.pushWork(
-                token, repo, branch, prefix, push.awemeId, files, null);
-        if (result.ok) {
-            String url = GitHubPublisher.commitUrl(repo, result.commitSha);
-            postLog("[GitHub] 已推送 " + result.pushedFiles + " 个文件, 提交 "
-                    + (url == null ? result.commitSha : url));
-        } else {
-            postLog("[GitHub] 推送失败: " + result.message);
-        }
     }
 
     private String abbreviate(String text, int max) {

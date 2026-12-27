@@ -1,5 +1,24 @@
 # 更新记录
 
+## 2.2 - 2026-12-27
+
+### 变更
+
+- 移除 GitHub 推送功能（2.0 引入）：删除 `GitHubPublisher`、`TokenStore`、`Base64Codec` 及其单元测试，以及测试夹具 `MockGitHubApi`。
+- 设置页去掉「GitHub 推送」卡片（令牌、仓库、分支、路径前缀、自动推送开关、测试连接）；保留「通用」的剪贴板开关与「关于」卡片（版本号、仓库链接）。
+- 图库页去掉「推送 GitHub」按钮，作品详情操作栏只剩「删除 / 合成 PDF / 保存相册」。
+- 提取完成后不再自动推送，日志不再出现 `[GitHub]` 行。
+- `AppSettings` 只保留剪贴板自动填入设置；`build.gradle` 去掉 GitHub 推送单测专用的 `--add-opens java.base/java.net` JVM 参数。
+- CI 工作流去掉 `exports/**` 的 `paths-ignore`（该路径此前供 App 推送内容使用，已不再写入）。
+- 版本号更新为 `2.2`（versionCode 11）。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：23 个用例全部通过（`ExtractorTest` 5、`ClipboardLinkDetectorTest` 9、`GalleryExporterTest` 3、`GalleryFileOpsTest` 6；随功能删除 `GitHubPublisherTest` 18 项与 `Base64CodecTest` 3 项）。
+- `gradle :app:lintDebug`：0 error / 19 warning；`assembleDebug`、`assembleDebugAndroidTest` 成功。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：`MainActivityV21InstrumentedTest` 10 项、`MainActivityInstrumentedTest` 6 项全部通过；`MainActivityV2InstrumentedTest` 13 项在整套重跑中全部通过。其中 `testStopRightAfterStartIsHonoured` 仍是 2.1 已记录的时序抖动（本轮单独重跑 8 次中 3 次失败，整套 3 次中 1 次通过），与本次删除无关，未改产品代码。
+- 模拟器界面核对：设置页只有「通用」「关于」两张卡片（版本 2.2（11）），图库详情操作栏为「删除 / 合成 PDF / 保存相册」，无「推送 GitHub」按钮。
+
 ## 2.1 - 2026-12-27
 
 ### 变更

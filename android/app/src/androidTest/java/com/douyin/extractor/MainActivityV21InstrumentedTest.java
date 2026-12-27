@@ -32,7 +32,6 @@ public class MainActivityV21InstrumentedTest extends MainActivityTestBase {
 
     private static final String WORK_ID = "7710508486577620860";
     private static final String WORK_DIR = "作品_" + WORK_ID;
-    private static final String DEFAULT_API = "https://api.github.com";
     private static final String WORK_DELETE_LABEL = "删除作品";
 
     private File scratchPdf;
@@ -41,7 +40,6 @@ public class MainActivityV21InstrumentedTest extends MainActivityTestBase {
     protected void setUp() throws Exception {
         super.setUp();
         MainActivity.extractorConfigOverride = null;
-        GitHubPublisher.apiBase = DEFAULT_API;
         wipeGalleryRoot();
         onMain(() -> activity.refreshGallery());
     }
@@ -49,7 +47,6 @@ public class MainActivityV21InstrumentedTest extends MainActivityTestBase {
     @Override
     protected void tearDown() throws Exception {
         MainActivity.extractorConfigOverride = null;
-        GitHubPublisher.apiBase = DEFAULT_API;
         if (scratchPdf != null && scratchPdf.exists()) {
             //noinspection ResultOfMethodCallIgnored
             scratchPdf.delete();

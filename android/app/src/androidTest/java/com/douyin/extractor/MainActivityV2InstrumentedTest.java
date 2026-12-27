@@ -14,20 +14,15 @@ import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
 import android.view.View;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.TextView;
 
-import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -36,8 +31,8 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * On-device tests for the 2.0 features: bottom tabs, clipboard link detection,
- * the in-app gallery, the encrypted token store and the GitHub publisher.
+ * On-device tests for the 2.0 features: bottom tabs, clipboard link detection
+ * and the in-app gallery.
  */
 public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
 
@@ -47,17 +42,13 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
     private static final String SHARE_B = "4.23 复制打开抖音，看看【另一个作品】" + LINK_B + " 01/03";
     private static final String WORK_ID = "7710508486577620859";
     private static final String WORK_DIR = "作品_" + WORK_ID;
-    private static final String DEFAULT_API = "https://api.github.com";
-    private static final String INITIAL_HEAD = "1111111111111111111111111111111111111111";
 
     private final List<MockHttpServer> servers = new ArrayList<>();
-    private MockGitHubApi github;
 
     @Override
     protected void setUp() throws Exception {
         super.setUp();
         MainActivity.extractorConfigOverride = null;
-        GitHubPublisher.apiBase = DEFAULT_API;
         wipeGalleryRoot();
         onMain(() -> activity.refreshGallery());
     }
@@ -65,7 +56,6 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
     @Override
     protected void tearDown() throws Exception {
         MainActivity.extractorConfigOverride = null;
-        GitHubPublisher.apiBase = DEFAULT_API;
         for (MockHttpServer server : servers) {
             server.close();
         }
@@ -275,72 +265,6 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
         }
     }
 
-    // ------------------------------------------------------------------
-    // 令牌
-    // ------------------------------------------------------------------
-
-    public void testTokenIsStoredEncryptedAndCleared() throws Throwable {
-        String token = "ghp_device_secret_token";
-        TokenStore.save(activity, token);
-
-        assertTrue(TokenStore.has(activity));
-        assertEquals(token, TokenStore.load(activity));
-        File prefs = new File(new File(activity.getApplicationInfo().dataDir, "shared_prefs"),
-                TokenStore.PREFS + ".xml");
-        assertTrue("令牌存储文件应存在", prefs.exists());
-        assertFalse("令牌明文不应写入 SharedPreferences", readText(prefs).contains(token));
-
-        TokenStore.clear(activity);
-        assertFalse(TokenStore.has(activity));
-        assertNull(TokenStore.load(activity));
-    }
-
-    public void testSettingsTokenButtonsPersistAndClear() throws Throwable {
-        onMain(() -> {
-            ((EditText) activity.findViewById(R.id.github_token)).setText("ghp_ui_token");
-            ((EditText) activity.findViewById(R.id.github_repo)).setText("someone/else-repo");
-            ((EditText) activity.findViewById(R.id.github_branch)).setText("exports");
-            ((EditText) activity.findViewById(R.id.github_prefix)).setText("exports");
-        });
-        clickView(R.id.token_save);
-
-        assertEquals("令牌已加密保存", text(R.id.github_status));
-        assertEquals("ghp_ui_token", TokenStore.load(activity));
-        assertEquals("someone/else-repo", activity.settings().githubRepo());
-        assertEquals("保存后应清空输入框中的令牌", "", text(R.id.github_token));
-
-        clickView(R.id.github_enabled);
-        assertTrue("保存令牌后应能开启自动推送", activity.settings().githubEnabled());
-
-        clickView(R.id.token_clear);
-        assertEquals("令牌已清除", text(R.id.github_status));
-        assertNull(TokenStore.load(activity));
-        assertFalse("清除令牌后自动推送应关闭", activity.settings().githubEnabled());
-        assertFalse("开关应回到关闭",
-                ((CheckBox) activity.findViewById(R.id.github_enabled)).isChecked());
-    }
-
-    public void testAutoPushSwitchRequiresToken() throws Throwable {
-        onMain(() -> {
-            TokenStore.clear(activity);
-            activity.settings().setGithubEnabled(false);
-            ((CheckBox) activity.findViewById(R.id.github_enabled)).setChecked(false);
-        });
-
-        clickView(R.id.github_enabled);
-        assertFalse("未配置令牌时不应开启自动推送", activity.settings().githubEnabled());
-        assertFalse("开关应弹回关闭",
-                ((CheckBox) activity.findViewById(R.id.github_enabled)).isChecked());
-        assertEquals("请先保存令牌", text(R.id.github_status));
-
-        TokenStore.save(activity, "ghp_switch_token");
-        clickView(R.id.github_enabled);
-        assertTrue("保存令牌后应能开启自动推送", activity.settings().githubEnabled());
-
-        clickView(R.id.token_clear);
-        assertFalse("清除令牌后应关闭自动推送", activity.settings().githubEnabled());
-    }
-
     public void testSettingsAboutShowsRepoLink() throws Throwable {
         clickView(R.id.tab_settings);
         assertEquals(View.VISIBLE, visibility(R.id.about_repo));
@@ -351,87 +275,11 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
     }
 
     // ------------------------------------------------------------------
-    // GitHub 推送
-    // ------------------------------------------------------------------
-
-    public void testGitHubPushUploadsWorkInOneCommit() throws Throwable {
-        github = new MockGitHubApi();
-        MockHttpServer server = startServer(github::handle);
-        configureGithub("ghp_push_token");
-        createWork(WORK_DIR, WORK_ID, 2);
-        openWorkAndSelectAll();
-
-        onMain(() -> activity.gallery().pushSelectedToGitHub());
-
-        assertTrue("推送未完成: " + activity.gallery().lastMessage(),
-                waitUntil(() -> github.patchCount == 1 && activity.gallery().lastMessage() != null,
-                        60000));
-        assertEquals("2 张图片 + info.json + caption.txt", 4, github.blobCount);
-        assertEquals(1, github.treeCount);
-        assertEquals(1, github.commitCount);
-        assertEquals("不应新建分支", 0, github.refCreates);
-        List<String> paths = treePaths(github.lastTreeBody);
-        assertEquals("目录树条目数", 4, paths.size());
-        assertTrue("目录树应包含 001.jpg: " + paths, paths.contains("exports/" + WORK_ID + "/001.jpg"));
-        assertTrue("目录树应包含 002.jpg: " + paths, paths.contains("exports/" + WORK_ID + "/002.jpg"));
-        assertTrue("目录树应包含 info.json: " + paths, paths.contains("exports/" + WORK_ID + "/info.json"));
-        assertTrue("目录树应包含 caption.txt: " + paths, paths.contains("exports/" + WORK_ID + "/caption.txt"));
-        assertTrue(github.lastCommitBody.contains("\"parents\":[\"" + INITIAL_HEAD + "\"]"));
-        assertTrue(github.lastPatchBody.contains("commit-1"));
-        assertTrue(activity.gallery().lastMessage().contains("已推送"));
-        assertTrue("推送成功应给出提交链接: " + activity.gallery().lastMessage(),
-                activity.gallery().lastMessage().contains(
-                        "https://github.com/" + MockGitHubApi.FULL_NAME + "/commit/commit-1"));
-
-        MockHttpServer.Request first = server.requests().get(0);
-        assertEquals("Bearer ghp_push_token", first.header("authorization"));
-        for (MockHttpServer.Request request : server.requests()) {
-            assertFalse("令牌不应出现在请求体中", request.body.contains("ghp_push_token"));
-            assertFalse("令牌不应出现在请求路径中", request.path.contains("ghp_push_token"));
-        }
-    }
-
-    public void testGitHubPushReportsInvalidToken() throws Throwable {
-        github = new MockGitHubApi();
-        github.repoStatus = 401;
-        startServer(github::handle);
-        configureGithub("ghp_expired_token");
-        createWork(WORK_DIR, WORK_ID, 2);
-        openWorkAndSelectAll();
-
-        onMain(() -> activity.gallery().pushSelectedToGitHub());
-
-        assertTrue("应给出失败原因",
-                waitUntil(() -> activity.gallery().lastMessage() != null, 60000));
-        assertTrue("提示应指向令牌: " + activity.gallery().lastMessage(),
-                activity.gallery().lastMessage().contains("令牌"));
-        assertEquals("不应上传任何文件", 0, github.blobCount);
-        assertEquals("不应更新分支", 0, github.patchCount);
-    }
-
-    public void testGitHubPushCreatesMissingBranch() throws Throwable {
-        github = new MockGitHubApi();
-        github.branchExists = false;
-        startServer(github::handle);
-        configureGithub("ghp_branch_token");
-        createWork(WORK_DIR, WORK_ID, 1);
-        openWorkAndSelectAll();
-
-        onMain(() -> activity.gallery().pushSelectedToGitHub());
-
-        assertTrue("推送未完成: " + activity.gallery().lastMessage(),
-                waitUntil(() -> github.patchCount == 1
-                        && activity.gallery().lastMessage() != null, 60000));
-        assertEquals("分支不存在时应从默认分支创建", 1, github.refCreates);
-        assertTrue(activity.gallery().lastMessage().contains("已推送"));
-    }
-
-    // ------------------------------------------------------------------
     // 提取流程
     // ------------------------------------------------------------------
 
     public void testStopRightAfterStartIsHonoured() throws Throwable {
-        MockDouyin douyin = startDouyin(null);
+        MockDouyin douyin = startDouyin();
         MainActivity.extractorConfigOverride = douyin.config();
         setInput(douyin.shareText(), "");
 
@@ -447,7 +295,7 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
     }
 
     public void testExtractionEndToEndWithMockServer() throws Throwable {
-        MockDouyin douyin = startDouyin(null);
+        MockDouyin douyin = startDouyin();
         MainActivity.extractorConfigOverride = douyin.config();
         setInput(douyin.shareText(), "");
         File pdfDir = pdfDirectory();
@@ -469,38 +317,6 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
         assertEquals("提取完成后图库应自动刷新", 1, activity.gallery().workCount());
         assertEquals(pdfsBefore + 1, countPdfs(pdfDir));
         assertTrue(text(R.id.log_view).contains("图片完成: 2/2"));
-    }
-
-    public void testAutoPushAfterExtraction() throws Throwable {
-        github = new MockGitHubApi();
-        MockDouyin douyin = startDouyin(github);
-        MainActivity.extractorConfigOverride = douyin.config();
-        configureGithub("ghp_auto_token");
-        activity.settings().setGithubEnabled(true);
-        setInput(douyin.shareText(), "");
-
-        click(R.id.extract_button);
-        waitForExtractionFinished(120000);
-        dismissDialogs();
-
-        assertTrue("提取完成后应自动推送（状态：" + text(R.id.status_view)
-                        + "，应用日志：\n" + text(R.id.log_view) + "）",
-                waitUntil(() -> github.patchCount == 1
-                        && text(R.id.log_view).contains("GitHub"), 60000));
-        assertEquals("2 张图片 + info.json + caption.txt + PDF", 5, github.blobCount);
-        List<String> paths = treePaths(github.lastTreeBody);
-        assertTrue("目录树应包含 info.json: " + paths,
-                paths.contains("exports/" + MockDouyin.AWEME_ID + "/info.json"));
-        boolean hasPdf = false;
-        for (String path : paths) {
-            hasPdf |= path.endsWith(".pdf");
-        }
-        assertTrue("应包含自动生成的 PDF: " + paths, hasPdf);
-        assertTrue(text(R.id.log_view).contains("GitHub"));
-        // 推送成功的日志行在 PATCH 之后才写入，等待它出现再断言，避免竞态。
-        assertTrue("自动推送日志应给出提交链接: " + text(R.id.log_view),
-                waitUntil(() -> text(R.id.log_view).contains(
-                        "https://github.com/" + MockGitHubApi.FULL_NAME + "/commit/"), 30000));
     }
 
     // ------------------------------------------------------------------
@@ -536,16 +352,6 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
         return ((TextView) viewer.findViewById(R.id.viewer_counter)).getText().toString();
     }
 
-    /** 目录树请求体里的全部路径（请求体是 JSON，斜杠会被转义，不能直接做字符串匹配）。 */
-    private List<String> treePaths(String treeBody) throws JSONException {
-        JSONArray entries = new JSONObject(treeBody).getJSONArray("tree");
-        List<String> paths = new ArrayList<>();
-        for (int i = 0; i < entries.length(); i++) {
-            paths.add(entries.getJSONObject(i).getString("path"));
-        }
-        return paths;
-    }
-
     private void confirmDialog(String label) {
         // 无 KVM 的模拟器上，弹窗成为活动窗口可能要好几秒。
         for (int attempt = 0; attempt < 30; attempt++) {
@@ -561,37 +367,16 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
     private MockHttpServer startServer(MockHttpServer.Handler handler) throws IOException {
         MockHttpServer server = new MockHttpServer(handler, InetAddress.getByName("0.0.0.0"));
         servers.add(server);
-        // 推送必须落在 mock 上，否则请求会打到真实的 api.github.com。
-        GitHubPublisher.apiBase = server.baseUrl();
         return server;
     }
 
-    private MockDouyin startDouyin(MockGitHubApi githubApi) throws IOException {
+    private MockDouyin startDouyin() throws IOException {
         final MockDouyin[] holder = new MockDouyin[1];
-        MockHttpServer server = startServer(request -> {
-            if (githubApi != null && request.path.startsWith("/repos/")) {
-                return githubApi.handle(request);
-            }
-            return holder[0].handle(request);
-        });
+        MockHttpServer server = startServer(request -> holder[0].handle(request));
         MockDouyin douyin = new MockDouyin(server.baseUrl(),
                 jpegBytes(Color.BLUE), jpegBytes(Color.RED));
         holder[0] = douyin;
-        GitHubPublisher.apiBase = server.baseUrl();
         return douyin;
-    }
-
-    private void configureGithub(String token) {
-        activity.settings().setGithubRepo(MockGitHubApi.FULL_NAME);
-        activity.settings().setGithubBranch("exports");
-        activity.settings().setGithubPrefix("exports");
-        TokenStore.save(activity, token);
-    }
-
-    private void openWorkAndSelectAll() {
-        onMain(() -> activity.refreshGallery());
-        onMain(() -> activity.gallery().openWork(0));
-        onMain(() -> activity.gallery().selectAllImages());
     }
 
     private void wipeGalleryRoot() {
@@ -672,21 +457,6 @@ public class MainActivityV2InstrumentedTest extends MainActivityTestBase {
 
     private static void writeText(File file, String text) throws IOException {
         writeBytes(file, text.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static String readText(File file) throws IOException {
-        InputStream input = new FileInputStream(file);
-        try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                out.write(buffer, 0, read);
-            }
-            return new String(out.toByteArray(), StandardCharsets.UTF_8);
-        } finally {
-            input.close();
-        }
     }
 
     private static int countPdfs(File dir) {

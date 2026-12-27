@@ -75,7 +75,6 @@ final class GalleryController {
     private static final int THUMB_SIZE = 256;
     private static final int CACHE_BYTES = 6 * 1024 * 1024;
     private static final String ALBUM = "DouyinExtractor";
-    private static final String[] META_FILES = {"info.json", "caption.txt"};
 
     private final MainActivity activity;
     private final TextView summary;
@@ -137,7 +136,6 @@ final class GalleryController {
         root.findViewById(R.id.gallery_delete).setOnClickListener(v -> deleteSelected());
         root.findViewById(R.id.gallery_pdf).setOnClickListener(v -> exportSelectedToPdf());
         root.findViewById(R.id.gallery_save).setOnClickListener(v -> saveSelectedToGallery());
-        root.findViewById(R.id.gallery_push).setOnClickListener(v -> pushSelectedToGitHub());
         root.findViewById(R.id.gallery_delete_work).setOnClickListener(v -> deleteCurrentWork());
         updateSelectionUi();
     }
@@ -506,53 +504,6 @@ final class GalleryController {
                 toast(message);
             });
         }, "gallery-album").start();
-    }
-
-    void pushSelectedToGitHub() {
-        final List<File> files = new ArrayList<>(selectedFiles());
-        if (files.isEmpty()) {
-            notify(activity.getString(R.string.no_files_selected));
-            return;
-        }
-        final String token = TokenStore.load(activity);
-        if (token == null) {
-            notify(activity.getString(R.string.push_skipped_token));
-            return;
-        }
-        Work open = current;
-        if (open != null) {
-            for (String name : META_FILES) {
-                File meta = new File(open.dir, name);
-                if (meta.isFile() && !files.contains(meta)) {
-                    files.add(meta);
-                }
-            }
-        }
-        final String awemeId = open == null ? "work" : open.awemeId;
-        final String repo = activity.settings().githubRepo();
-        final String branch = activity.settings().githubBranch();
-        final String prefix = activity.settings().githubPrefix();
-        lastMessage = null;
-        setBusy(true);
-        new Thread(() -> {
-            GitHubPublisher.Result result =
-                    GitHubPublisher.pushWork(token, repo, branch, prefix, awemeId, files, null);
-            String message = result.ok
-                    ? activity.getString(R.string.push_done, result.pushedFiles)
-                    : activity.getString(R.string.push_failed, result.message);
-            if (result.ok) {
-                String url = GitHubPublisher.commitUrl(repo, result.commitSha);
-                if (url != null) {
-                    message = message + "\n" + url;
-                }
-            }
-            lastMessage = message;
-            final String shown = message;
-            ui.post(() -> {
-                setBusy(false);
-                toast(shown);
-            });
-        }, "gallery-push").start();
     }
 
     void openViewer(int position) {

@@ -21,8 +21,8 @@ android {
         applicationId "com.douyin.extractor"
         minSdk 24
         targetSdk 34
-        versionCode 10
-        versionName "2.1"
+        versionCode 11
+        versionName "2.2"
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
 
@@ -66,11 +66,6 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
-        unitTests.all {
-            // The JDK's HttpURLConnection rejects PATCH; the publisher falls
-            // back to setting the method field, which needs java.net opened.
-            jvmArgs '--add-opens=java.base/java.net=ALL-UNNAMED'
-        }
     }
 }
 
