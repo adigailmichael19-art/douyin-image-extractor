@@ -311,4 +311,29 @@
     <string name="speed_status_detail">当前并发 %1$d · 平均每张 %2$s · 已学习 %3$d 次</string>
     <string name="log_speed_plan">加速策略：%1$d 路并发下载 %2$d 张图片</string>
     <string name="speed_help">根据本机历史提取耗时自动选择图片并发数，迭代调整到更快档位；数据只保存在本地。</string>
+
+    <!-- 5.1：B 站风格视频播放器 -->
+    <string name="player_back">返回</string>
+    <string name="player_badge_local">本地</string>
+    <string name="player_time_zero">00:00</string>
+    <string name="player_speed_default">1.0x</string>
+    <string name="player_play">播放</string>
+    <string name="player_pause">暂停</string>
+    <string name="player_replay">重播</string>
+    <string name="player_lock">锁定屏幕</string>
+    <string name="player_unlock">解除锁定</string>
+    <string name="player_loading">加载中…</string>
+    <string name="player_buffering">缓冲中…</string>
+    <string name="player_speed_title">播放倍速</string>
+    <string name="player_speed_05">0.5x 慢放</string>
+    <string name="player_speed_075">0.75x</string>
+    <string name="player_speed_10">1.0x 正常</string>
+    <string name="player_speed_125">1.25x</string>
+    <string name="player_speed_15">1.5x</string>
+    <string name="player_speed_20">2.0x</string>
+    <string name="player_hud_brightness">亮度 %1$d%%</string>
+    <string name="player_hud_volume">音量 %1$d%%</string>
+    <string name="player_hud_forward">+%1$d 秒</string>
+    <string name="player_hud_rewind">-%1$d 秒</string>
+    <string name="player_hud_seek">%1$s / %2$s</string>
 </resources>

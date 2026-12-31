@@ -429,14 +429,16 @@ public class MainActivity extends Activity {
             return;
         }
         int works = gallery == null ? 0 : gallery.totalWorkCount();
-        int videoCount = videos == null ? 0 : videos.totalEntryCount();
+        int videoCount = Math.max(
+                videos == null ? 0 : videos.totalEntryCount(),
+                gallery == null ? 0 : gallery.totalVideoCount());
         int fileCount = files == null ? 0 : files.totalEntryCount();
+        // Gallery bytes already include the downloaded MP4 files, so the video
+        // library's bytes are not added again; only the separate file outputs
+        // (PDFs and album copies) add to the total.
         long bytes = 0;
         if (gallery != null) {
             bytes += gallery.totalBytes();
-        }
-        if (videos != null) {
-            bytes += videos.totalBytes();
         }
         if (files != null) {
             bytes += files.totalBytes();

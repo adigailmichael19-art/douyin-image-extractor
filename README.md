@@ -5,7 +5,7 @@
 
 ## 安装
 
-- Android（7.0+）：[v5.0 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v5.0/douyin-image-extractor-5.0.apk)（versionCode 16）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
+- Android（7.0+）：[v5.1 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v5.1/douyin-image-extractor-5.1.apk)（versionCode 17）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
 - Windows（10/11，Python 3.12+）：
 
 ```powershell
@@ -15,13 +15,13 @@ src\douyin_gui.py             # 或双击 launch.vbs 静默启动
 
 ## 用法
 
-Android 5.0 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧是「工具」入口；图库、视频库、文件合并进「资源库」的多功能区，用毛玻璃分段控件切换；界面跟随系统深浅色。
+Android 5.1 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧是「工具」入口；图库、视频库、文件合并进「资源库」的多功能区，用毛玻璃分段控件切换；界面跟随系统深浅色。
 
 1. 在抖音里「分享 → 复制链接」，切回 App 会自动填进输入框（每行一个，可批量）；提取页的「最近提取」卡片保留最近 50 条记录，点一条可回填链接，也能单条删除或清空。
 2. 点「开始提取」。原图自动进系统相册 `Pictures/DouyinExtractor`，图文作品按原顺序合成一个 PDF，存到应用外部目录 `Documents/douyin_pdfs/`。
 3. 「资源库」顶部卡片汇总作品 / 视频 / 文件数量与占用空间，下方分段切换三个子页；离开后再回来会停在上次看的子页：
    - 图库：按作品浏览图片与 MP4，可按标题 / 作者 / 文件夹名搜索，排序在 默认 / 最新 / 名称 / 大小 间切换；长按图片进全屏查看器（双击放大，放大后可拖动平移）；「删除作品」删掉整个作品文件夹。
-   - 视频库：集中管理应用下载到本机的 MP4，支持搜索与排序，点一行在应用内播放（可切全屏 / 横屏），长按或点圆环多选后「直接删除」。
+   - 视频库：集中管理应用下载到本机的 MP4，支持搜索与排序，点一行进入应用内的 B 站风格播放器（见下文），长按或点圆环多选后「直接删除」。
    - 文件：列出应用生成的 PDF 和相册副本，支持搜索、排序与多选「直接删除」。
 4. 「设置」页可一键清除缓存，「提取加速」卡片显示当前选用的并发数、平均每张耗时与学习次数；「关于」卡片可「检查更新」。
 5. 点底部右侧「工具」打开玻璃工具面板，8 个常用文档工具：
@@ -36,6 +36,16 @@ Android 5.0 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧�
 工具面板与导航坞带实时背景模糊：Android 12+ 用系统 `RenderEffect` 高斯模糊，旧系统回退到 Stack Blur（算法来源、分段 / 并行 / Bandit 参考见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
 
 Windows 版流程相同：粘贴链接 → 选输出目录 → 开始提取；「图片转 PDF」把本地多张图片合并成 A4 PDF（自动铺白底、校正 EXIF 方向）。
+
+## 视频播放器
+
+5.1 的本地 MP4 播放器参考了 GitHub 上公开的 B 站风格播放器交互（`THIRD_PARTY_NOTICES.md` 有来源清单），用系统 `MediaPlayer` + `TextureView` + 自绘控件重新实现，不依赖第三方播放器库：
+
+- **界面**：纯黑沉浸窗口 + 顶部渐变标题栏（返回、标题、本地标签）；底部控制条包含当前 / 总时长、粉色进度条与拖动时间气泡、缓冲轨、播放暂停、倍速按钮（0.5x / 0.75x / 1.0x / 1.25x / 1.5x / 2.0x）和全屏按钮；中央大号播放 / 重播按钮与加载 / 缓冲提示；播放 3.5 秒后控制条自动淡出上移，单击视频区可重新唤出。
+- **手势**：双击中间播放 / 暂停；双击左、右三分之一分别后退 / 前进 5 秒（带 HUD 提示）；左右滑动按「整屏宽 = 90 秒」预览并跳转；左半屏上下滑调亮度，右半屏上下滑调音量；拖动进度条时时间气泡跟随滑块。
+- **全屏与锁定**：全屏切横屏并进入沉浸式（隐藏状态栏 / 导航栏），左侧出现锁定按钮；锁定后隐藏控制条并忽略手势，再点锁解除；返回键在全屏时先退出全屏而不是关闭播放器。
+- **播放体验**：播完显示重播并从 0 秒重新开始；暂停时切换倍速保持暂停；离开应用自动暂停、回来续播；音频焦点丢失 / 被其它应用占用时自动暂停并在重新获得焦点后续播；亮屏常开；视频按 16:9 等原始比例居中留黑边；倍速选择会记住到下次打开播放器。
+- **已知边界**：解码能力取决于手机系统自带的 MediaPlayer 编解码器（H.264 / AAC 的 MP4 兼容性最好）；没有弹幕、字幕与画中画，倍速在个别机型 / 编码上可能被系统忽略。
 
 ## 提取链路与加速
 
@@ -58,17 +68,18 @@ Windows 版流程相同：粘贴链接 → 选输出目录 → 开始提取；�
 - 资源中心的「文件」页只列应用自己的 PDF 目录与相册 `DouyinExtractor` 子目录；Android 10+ 通过 MediaStore 查询相册副本，系统媒体库尚未收录的副本可能不会立刻出现。
 - 4.0 的 PDF 编辑 / 水印 / 压缩用框架 `PdfRenderer` 重渲染后生成新 PDF，输出页面为栅格化内容（文字不可再编辑），原文件不会被覆盖；文本编辑只支持 `.txt` / `.md`。
 - CI 每次构建都用新的 debug 密钥签名，所以手机升级前要先卸载旧版。
+- 5.1 播放器是本地离线播放器：手势只在视频区域生效，横屏锁定仅在全屏下可用；倍速写入本机 `player_prefs`，如遇系统解码器不支持会保持原速播放；不包含 B 站弹幕 / 版权素材，也没有复制其专有代码或资源。
 - 不要把 Cookie 或签名材料放进公开仓库、截图或日志。
 
 ## 开发
 
 ```bash
 python tests/test_douyin_gui.py                            # 桌面版测试，模拟会话，不访问抖音
-cd android && gradle :app:testDebugUnitTest --no-daemon    # 106 个 JVM 用例
+cd android && gradle :app:testDebugUnitTest --no-daemon    # 113 个 JVM 用例
 cd android && gradle :app:assembleDebug --no-daemon        # 产物 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-设备端测试（5.0 新功能 8 项 + 4.0 13 项 + 3.0 13 项 + 2.5 13 项 + 2.3 10 项 + 2.1 10 项 + 2.0 13 项 + 1.7 6 项，共 86 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
+设备端测试（5.1 播放器 7 项 + 5.0 新功能 8 项 + 4.0 13 项 + 3.0 13 项 + 2.5 13 项 + 2.3 10 项 + 2.1 10 项 + 2.0 13 项 + 1.7 6 项，共 93 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 推送到 `main` 后 CI 依次跑单测、lint、构建，再把 APK 发布到 `android-debug` 预发布，并按 APK 里的版本号发布 `v<版本号>` 发行版。只改文档或 `LICENSE` 不会触发构建。
 

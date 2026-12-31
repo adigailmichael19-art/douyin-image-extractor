@@ -34,3 +34,22 @@
   [ghais/bandit](https://github.com/ghais/bandit)：`SpeedTuner` 的 UCB 置信上界与奖励归一化思路参考。
 - **动画节奏**：继续参考 [just-a-FA-for-name/DSHgo](https://github.com/just-a-FA-for-name/DSHgo)（MIT）
   的缓出、位移淡入与错峰节奏，由本项目用 `ValueAnimator` / `ViewPropertyAnimator` 重新实现。
+
+## 5.1 参考的公开实现（B 站风格视频播放器）
+
+5.1 的本地视频播放器在方案阶段检索了以下 GitHub 公开项目与功能说明，仅借鉴交互流程、视觉层次与播放器设计思路；
+本项目使用 Android 框架自带 `MediaPlayer`、`TextureView`、`ValueAnimator` 与自绘 `PlayerSeekBar` 重新实现，
+未复制源码、未引入第三方播放器二进制依赖，也不包含哔哩哔哩的商标、Logo 或专有素材：
+
+- **第三方 B 站客户端播放体验**：[ybbhai/PiliPalaX](https://github.com/ybbhai/PiliPalaX)、
+  [YukawaAS/PiliPlus](https://github.com/YukawaAS/PiliPlus)、
+  [cnctem/PiliPlusX](https://github.com/cnctem/PiliPlusX)：公开列出的「双击快进 / 快退」「双击播放 / 暂停」
+  「垂直方向调节亮度 / 音量」「水平方向手势快进 / 快退」「倍速选择 / 长按 2 倍速」「横屏适配」等交互清单。
+- **仿 B 站播放器界面**：[wanwenfeng4798/GstPlayer](https://github.com/wanwenfeng4798/GstPlayer)：
+  其 README 描述的 Bilibili-inspired 双行控制区（`#FB7299` 粉色进度条、剩余时间、倍速 / 设置 / 全屏）、
+  居中播放 / 重播按钮、侧边锁定按钮、锁定后忽略表面手势、剩余时间与手势 HUD 文案等，是本轮布局与状态机的直接参考。
+- **Android 手势与多布局播放器**：[CarGuo/GSYVideoPlayer](https://github.com/CarGuo/GSYVideoPlayer)：
+  全屏 / 非全屏布局切换、播放中亮屏、手势调整亮度与音量、锁定 / 解锁全屏点击、拖动进度与倍速等通用做法参考。
+- **轻量本地播放器**：[shockergit/Player（Just Player）](https://github.com/shockergit/Player)、
+  [NextPlayerCloud/mpv-android-anime4k](https://github.com/NextPlayerCloud/mpv-android-anime4k)：
+  水平滑动与双击快进、垂直滑动调亮度 / 音量、音频焦点处理、纯黑沉浸窗口与简洁控件层次参考。

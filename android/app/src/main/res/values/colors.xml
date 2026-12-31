@@ -27,4 +27,5 @@
     <color name="glass_sheet_tint">#B8F7FBFA</color>
     <color name="glass_stroke">#99FFFFFF</color>
     <color name="scrim">#33101817</color>
+    <color name="player_pink">#FB7299</color>
 </resources>

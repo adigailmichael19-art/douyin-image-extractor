@@ -934,6 +934,15 @@ final class GalleryController {
         return allWorks.size();
     }
 
+    /** Number of MP4 files across all downloaded works (same files the video library lists). */
+    int totalVideoCount() {
+        int count = 0;
+        for (Work work : allWorks) {
+            count += work.videos.size();
+        }
+        return count;
+    }
+
     /** Total bytes on disk for every downloaded work directory. */
     long totalBytes() {
         long total = 0;

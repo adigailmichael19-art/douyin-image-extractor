@@ -1,5 +1,27 @@
 # 更新记录
 
+## 5.1 - 2027-01-01
+
+### 变更
+
+- 全新 B 站风格视频播放器（`VideoPlayerActivity` 重写）：弃用系统 `VideoView` + `MediaController`，改用系统 `MediaPlayer` + `TextureView` 播放本地 MP4，按视频宽高比在任意屏幕比例下居中留黑边；新增独立 `PlayerTheme` 黑色窗口主题避免打开闪白，Android 9 模拟器 / Android 12+ 均可使用，不引入第三方播放器二进制。
+- 播放器界面：顶部渐变标题栏（返回、标题、`本地` 标签）；底部渐变控制区两行布局——第一行当前时间、自绘 `PlayerSeekBar`（细圆角轨道、较亮缓冲轨、`#FB7299` 粉色进度、拖动时放大的白色滑块、拖动气泡跟随滑块）、总时长，第二行播放 / 暂停、倍速芯片（0.5x / 0.75x / 1.0x / 1.25x / 1.5x / 2.0x，深色单选弹窗）、全屏 / 退出全屏；中央大号播放 / 重播按钮、加载 / 缓冲提示与状态文案；控制条播放 3.5 秒后 220ms 贝塞尔淡出并下移 14dp 自动隐藏，单击视频区重新唤出，暂停 / 播完 / 拖动时保持显示。
+- 播放器手势与 HUD：双击中间播放 / 暂停；双击左、右三分之一分别 ±5 秒并显示「-5 秒 / +5 秒」HUD；左右滑动按「整屏宽 = 90 秒」实时预览目标时间（HUD 显示 `mm:ss / mm:ss` 同步更新进度条与当前时间），松手跳转；左半屏上下滑调窗口亮度、右半屏上下滑调系统媒体音量，中央圆角 HUD 显示「亮度 N% / 音量 N%」；手势算法抽成纯 Java `PlayerGestureMath`（双击分区、滑动映射、亮度 / 音量夹取、进度千分比），时间与倍速格式化抽成 `PlayerTime`。
+- 全屏与锁定：全屏切横屏进入 `IMMERSIVE_STICKY` 沉浸式（隐藏状态栏与导航栏），标题栏隐藏、左侧出现半透明锁定按钮；锁定后隐藏底部控制条并忽略点击 / 双击 / 滑动，再点锁解除；返回键在全屏时先退出全屏而不是关闭播放器；退出全屏恢复竖屏标题栏并重新显示系统栏。
+- 播放体验与稳定性：播完进入完成态，中央显示重播按钮、点击后先 `seekTo(0)` 再开始（修复初版播完重播停在结尾的问题）；暂停时切换倍速保持暂停，倍速写入本机 `player_prefs` 并在下次打开播放器时沿用；离开应用时记录位置并暂停、回来后继续播放；音频焦点丢失 / 被其它应用占用时暂停并在重新获得焦点后续播；播放期间保持亮屏；`onSurfaceTextureDestroyed` 保存进度并只在原本播放时自动续播；`stop`/销毁时释放 MediaPlayer、Surface 与音频焦点。
+- 资源中心汇总修正：5.0 的统一汇总把图库字节与视频库字节相加，导致同一 MP4 被统计两次；现改为「图库目录（已含下载的 MP4）+ 独立文件输出（PDF / 相册副本）」，不再重复加视频库字节；`GalleryController.totalVideoCount()` 让首次进入资源中心（默认图库子页）时视频数量也立即准确。
+- 版本号更新为 `5.1`（versionCode 17）。
+- GitHub 公开实现参考（只借鉴交互设计、视觉层次与功能清单，代码全部为本项目原生 / 纯 Java 自行实现，未引入播放器库，不含 B 站商标、Logo 或素材）：`ybbhai/PiliPalaX`、`YukawaAS/PiliPlus`、`cnctem/PiliPlusX`（B 站第三方客户端播放手势 / 倍速 / 横屏功能清单）；`wanwenfeng4798/GstPlayer`（Bilibili-inspired 双行控制区、粉色进度条、侧边锁定、HUD 与手势）；`CarGuo/GSYVideoPlayer`（全屏 / 非全屏布局、手势亮度音量、锁定 / 解锁、倍速）；`shockergit/Player`、`NextPlayerCloud/mpv-android-anime4k`（双击快进 / 垂直滑动 / 音频焦点等轻量本地播放器做法）。详见 `THIRD_PARTY_NOTICES.md`。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：113 个用例全部通过（5.0 的 106 项 + 5.1 新增 `PlayerControlsTest` 7 项：时间格式与小时进位、倍速格式化 / 夹取 / 最近档位、双击左中右分区与 ±5 秒、水平滑动 90 秒/屏宽映射与边界夹取、亮度手势增减与 0..1 夹取、音量手势按步长变化与边界、进度千分比 / 位置互转及百分比夹取）。
+- `gradle :app:lintDebug`：0 error / 23 warning（与 5.0 持平；5.1 新增的 `ClickableViewAccessibility`、`KeyboardInaccessibleWidget`、`HardcodedText`、`UnusedResources`、`Overdraw` 已清理，播放器改用 `PlayerTheme` 黑色窗口）；`assembleDebug`、`assembleDebugAndroidTest` 成功，本地 APK 271,080 字节。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：新增 `VideoPlayerV51InstrumentedTest` 7 项（使用 ffmpeg 生成的 12 秒 160×90 H.264/AAC 真实 MP4 测试素材 `androidTest/assets/player_sample.mp4`）——真实 MP4 自动准备 / 时长 / 进度推进 / 加载隐藏 / 缓冲满轨 / 3.5 秒自动隐藏与单击唤出；暂停显示中央按钮、暂停期间进度不动、继续播放收起按钮；拖动 `PlayerSeekBar` 显示气泡与 tracking、松手真实 seek 到约 65% 并保持暂停；倍速弹窗选 1.25x、暂停时切 2.0x 不自动播放且写入 `player_prefs`；全屏沉浸式 flags、标题栏隐藏、退出 / 锁定按钮、锁定忽略点击、返回键退出全屏；双击中间暂停 / 继续、双击左右 ±5 秒与 HUD 文案、水平滑动预览与快进、左半屏上滑亮度 > 50% 与右半屏下滑音量降低的 HUD；自然播完显示重播且点击后从头播放；以上 7 项全部通过。回归 `MainActivityV50InstrumentedTest` 8 项、`MainActivityV40InstrumentedTest` 13 项、`MainActivityV30InstrumentedTest` 13 项、`MainActivityV25InstrumentedTest` 13 项、`MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityV2InstrumentedTest` 13 项、`MainActivityInstrumentedTest` 6 项，共 86 项全部通过。最终 lint 清理（`PlayerTheme` 黑色窗口、字符串资源、无障碍属性）后复验 `VideoPlayerV51InstrumentedTest` 连续两轮 7/7 通过，V30 13 项、V25 13 项、V50 8 项回归通过；清理后首轮 V51 复验曾再次出现 `waitPrepared` 未等待 `playing` 的同一测试竞态，修正测试辅助方法后连续两轮通过。
+- 首轮 `VideoPlayerV51InstrumentedTest` 4/6：双击用例因合成事件间隔 25ms 小于 `GestureDetector.DOUBLE_TAP_MIN_TIME`（40ms）未触发双击、真实 MP4 用例在 `onPrepared` 设置 `prepared=true` 后与测试线程产生 `playing` 读取竞态，均为测试时序问题，调整后通过；新增播完重播用例发现产品真实缺陷——播完后仅调用 `start()` 不会从头播放，改为显式 `seekTo(0)` 后重播测试通过。
+- 模拟器界面核对（真实 12 秒演示视频，播放器固定暗色）：资源中心首次进入即显示「作品 1 · 视频 1 · 文件 0 · 共 140.4 KB」（视频数不再等首次进入视频库才统计，MP4 体积不再与图库重复累计）；竖屏标题栏显示返回箭头、「B站风格播放器演示」与「本地」标签，视频 16:9 居中上下留黑；播完中央显示圆形重播按钮，底部两行控制区显示 `00:12 — 粉色进度 — 00:12`、播放、`1.0x` 倍速芯片与全屏图标；倍速弹窗为深色列表「播放倍速 / 0.5x 慢放 / 0.75x / 1.0x 正常 / 1.25x / 1.5x / 2.0x」；全屏后 640×320 横屏铺满，左侧为半透明锁定按钮、底部保留进度条 / 播放 / 倍速 / 退出全屏；左半屏上滑时中央显示太阳图标与「亮度 69%」圆角 HUD。参考 GitHub 实现见 `THIRD_PARTY_NOTICES.md`；本轮未调用 DSH。
+
+
 ## 5.0 - 2027-01-01
 
 ### 变更
