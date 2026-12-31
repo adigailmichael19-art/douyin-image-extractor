@@ -1,5 +1,28 @@
 # 更新记录
 
+## 3.0 - 2026-01-01
+
+### 变更
+
+- 夜间模式：新增 `res/values-night/colors.xml` 与 `res/values-night/themes.xml`，界面跟随系统深浅色；主界面五页、对话框、列表、图片查看器与视频播放器均使用深色调色板（画布 / 卡片 / 文字 / 分隔线 / 强调色 / 状态栏与导航栏），`values/themes.xml` 补充 `colorBackground`。
+- 底部导航：选中项的容器设置 selected 状态并显示 `accent_soft` 圆角胶囊底，未选中项为透明 ripple；`MainActivity.styleTab` 同步选中态，2.5 的淡入上滑与图标回弹动画保持不变。
+- 统一 ripple：`button_primary / button_secondary / button_stop / button_chip` 改为「禁用态 shape + ripple」选择器，作品 / 视频 / 文件列表行与「最近提取」行使用 `row_ripple` 前景；按下色随浅色 / 深色主题切换，禁用态外观不变。
+- 搜索与排序：新增纯 Java `ListQuery`（查询归一化、多关键词 AND 匹配、`SortMode DEFAULT / RECENT / NAME / SIZE` 循环与比较器）；图库、视频库、文件页头部各新增搜索框与排序 chip，`AppSettings` 持久化三个页面各自的排序模式；默认排序与 2.5 完全一致，搜索与排序只影响可见列表，顶部汇总仍按全部条目统计，无匹配时显示「没有匹配的结果」。
+- 提取历史：新增纯 Java `ExtractHistory`（JSON 序列化、同作品 id / 同链接去重置顶、最多 50 条、相对时间）与 `HistoryStore`；新增 `HistoryController` 与提取页「最近提取」卡片（默认显示 5 条、可展开全部 / 收起；每条显示标题（缺失时显示链接）、作者、相对时间与成功 / 失败状态；点击把链接回填到输入框，支持单条删除与确认后清空）；`MainActivity` 在每个链接成功或失败后记录一条历史。
+- 检查更新：新增纯 Java `UpdateChecker`（语义化版本比较、Release JSON 解析、8 秒超时的 GitHub latest release 请求）与 `UpdateController`；设置页「关于」卡片新增「检查更新」按钮与状态文本，结果分为已是最新 / 发现新版本（弹框可打开下载页）/ 检查失败提示。
+- 图片查看器：双击以点击位置为中心放大到 2.5 倍（上限 6 倍），再次双击还原；放大后单指拖动并用 Matrix 约束在视口边界内；切换图片自动复位变换，保留捏合缩放与未放大时的滑动翻页。
+- 视频播放器：标题栏新增「全屏」按钮，切换横屏并隐藏标题栏，右上角悬浮「退出全屏」；播放期间保持亮屏（`FLAG_KEEP_SCREEN_ON`），`onPause` 清除、`onResume` 恢复。
+- 稳定性：`Extractor.saveResult` 在创建目录前调用 `checkStopped()`，图片 / 视频下载结束后再次检查，停止或失败时清理本次新建的半成品目录（已有目录保留）；修复 2.1 起 `testStopRightAfterStartIsHonoured` 的偶发失败。
+- 文案与构建清理：`MainActivity` 的中文提示与日志迁移到 `strings.xml`（文案不变，等待提示的省略号改用 `…`）；移除 `build.gradle` 过时注释与已不再使用的 `accent_dark` / `danger_pressed` 颜色；版本号更新为 `3.0`（versionCode 14）。
+- 本地 DSH（DeepSeek Harness，`deepseek-account/deepseek-v4-pro`）通过本机 OpenAI 网关辅助评审了 3.0 方案（night 主题要同时覆盖 themes、selector 引用独立 ripple drawable、行 ripple 用 foreground、ImageViewer 的 Matrix clamp 边界公式、VideoPlayer 旋转与亮屏、ListQuery / ExtractHistory / UpdateChecker 边界条件），相关建议已采纳。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：68 个用例全部通过（2.5 的 38 项 + 3.0 新增 30 项：`ListQueryTest` 9 项、`ExtractHistoryTest` 7 项、`UpdateCheckerTest` 10 项、`ExtractorStopTest` 4 项）。
+- `gradle :app:lintDebug`：0 error / 24 warning（低于 2.5 的 26 warning）；`assembleDebug`、`assembleDebugAndroidTest` 成功。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：`MainActivityV30InstrumentedTest` 13 项、`MainActivityV25InstrumentedTest` 13 项、`MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityInstrumentedTest` 6 项、`MainActivityV2InstrumentedTest` 13 项全部通过。V30 首轮 12/13：检查更新用例在 UI 线程更新完按钮文字前读到 `checking=false` 的竞态，调整 `UpdateController.applyResult` 在 `finally` 中最后清除 `checking` 后重跑 13/13；停止竞态修复后 `testStopRightAfterStartIsHonoured` 连同整套 V2 回归稳定通过。
+- 模拟器界面核对（浅色 + 深色）：见 `android/README.md` 验收记录。
+
 ## 2.5 - 2026-12-27
 
 ### 变更

@@ -9,12 +9,15 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.provider.MediaStore;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -86,10 +89,16 @@ final class FileManagerController {
     private final ListView listView;
     private final Button selectAll;
     private final Button deleteButton;
+    private final EditText searchInput;
+    private final Button sortButton;
+    private final View searchRow;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final List<Entry> allEntries = new ArrayList<>();
+    /** Filtered and sorted view of {@link #allEntries} shown by the adapter. */
     private final List<Entry> entries = new ArrayList<>();
     private final Set<String> selectedKeys = new LinkedHashSet<>();
+    private ListQuery.SortMode sortMode = ListQuery.SortMode.DEFAULT;
     private final FileAdapter adapter = new FileAdapter();
 
     private volatile String lastMessage;
@@ -107,6 +116,26 @@ final class FileManagerController {
         listView = root.findViewById(R.id.files_list);
         selectAll = root.findViewById(R.id.files_select_all);
         deleteButton = root.findViewById(R.id.files_delete);
+        searchInput = root.findViewById(R.id.files_search);
+        sortButton = root.findViewById(R.id.files_sort);
+        searchRow = (View) searchInput.getParent();
+        sortMode = activity.settings().filesSort();
+        updateSortUi();
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                onQueryChanged();
+            }
+        });
+        sortButton.setOnClickListener(v -> cycleSort());
 
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((parent, view, position, id) -> toggleSelection(position));
@@ -137,17 +166,63 @@ final class FileManagerController {
     }
 
     void refresh() {
-        entries.clear();
-        entries.addAll(loadEntries());
+        allEntries.clear();
+        allEntries.addAll(loadEntries());
         Set<String> alive = new LinkedHashSet<>();
-        for (Entry entry : entries) {
+        for (Entry entry : allEntries) {
             alive.add(entry.key);
         }
         selectedKeys.retainAll(alive);
+        applyQuery();
         updateSummary();
         updateLayout();
         adapter.notifyDataSetChanged();
         updateSelectionUi();
+    }
+
+    private void updateSortUi() {
+        sortButton.setText(activity.getString(R.string.sort_label, sortMode.label()));
+    }
+
+    private void cycleSort() {
+        sortMode = sortMode.next();
+        activity.settings().setFilesSort(sortMode);
+        updateSortUi();
+        onQueryChanged();
+    }
+
+    /** Test seam: applies a sort mode without cycling the chip. */
+    void setSortMode(ListQuery.SortMode mode) {
+        sortMode = mode == null ? ListQuery.SortMode.DEFAULT : mode;
+        activity.settings().setFilesSort(sortMode);
+        updateSortUi();
+        onQueryChanged();
+    }
+
+    private void onQueryChanged() {
+        applyQuery();
+        updateSummary();
+        updateLayout();
+        adapter.notifyDataSetChanged();
+        updateSelectionUi();
+    }
+
+    /** Rebuilds the visible list from all files using the query and sort mode. */
+    private void applyQuery() {
+        String query = searchInput.getText().toString();
+        List<Entry> visible = ListQuery.filter(allEntries, query,
+                entry -> entry.name + "\n" + entry.location);
+        ListQuery.sort(visible, sortMode,
+                entry -> entry.name,
+                entry -> entry.lastModified,
+                entry -> entry.size);
+        entries.clear();
+        entries.addAll(visible);
+        Set<String> visibleKeys = new LinkedHashSet<>();
+        for (Entry entry : entries) {
+            visibleKeys.add(entry.key);
+        }
+        selectedKeys.retainAll(visibleKeys);
     }
 
     private List<Entry> loadEntries() {
@@ -214,7 +289,7 @@ final class FileManagerController {
     }
 
     private void updateSummary() {
-        if (entries.isEmpty()) {
+        if (allEntries.isEmpty()) {
             summary.setText(R.string.files_summary_empty);
             return;
         }
@@ -222,7 +297,7 @@ final class FileManagerController {
         int images = 0;
         int videos = 0;
         long total = 0;
-        for (Entry entry : entries) {
+        for (Entry entry : allEntries) {
             total += entry.size;
             if (entry.type == LocalFileOps.TYPE_PDF) {
                 pdf++;
@@ -253,6 +328,8 @@ final class FileManagerController {
     }
 
     private void updateLayout() {
+        boolean noMatch = !allEntries.isEmpty() && entries.isEmpty();
+        empty.setText(noMatch ? R.string.search_no_result : R.string.files_empty);
         boolean isEmpty = entries.isEmpty();
         empty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
         listView.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
@@ -535,6 +612,22 @@ final class FileManagerController {
 
     Button deleteButton() {
         return deleteButton;
+    }
+
+    EditText searchView() {
+        return searchInput;
+    }
+
+    Button sortButton() {
+        return sortButton;
+    }
+
+    ListQuery.SortMode sortMode() {
+        return sortMode;
+    }
+
+    int totalEntryCount() {
+        return allEntries.size();
     }
 
     // ------------------------------------------------------------------

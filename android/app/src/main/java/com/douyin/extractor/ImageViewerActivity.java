@@ -18,7 +18,11 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Full-screen image viewer with swipe navigation and pinch zoom. */
+/**
+ * Full-screen image viewer with swipe navigation, pinch zoom, double-tap zoom
+ * and drag-to-pan (3.0). The image never leaves the viewport edge; switching
+ * images resets the transform.
+ */
 public class ImageViewerActivity extends Activity {
 
     static final String EXTRA_PATHS = "viewer_paths";
@@ -26,6 +30,7 @@ public class ImageViewerActivity extends Activity {
 
     private static final int MAX_DIMENSION = 2048;
     private static final float MAX_SCALE = 6f;
+    private static final float DOUBLE_TAP_SCALE = 2.5f;
     private static final int SWIPE_DISTANCE = 120;
     private static final int SWIPE_VELOCITY = 200;
 
@@ -66,6 +71,30 @@ public class ImageViewerActivity extends Activity {
 
         gestures = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override
+            public boolean onDown(MotionEvent e) {
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                handleDoubleTap(e.getX(), e.getY());
+                return true;
+            }
+
+            @Override
+            public boolean onScroll(MotionEvent e1, MotionEvent e2,
+                                    float distanceX, float distanceY) {
+                if (e1 == null || e2 == null || scales.isInProgress()) {
+                    return false;
+                }
+                if (currentScale() > baseScale * 1.01f) {
+                    panBy(-distanceX, -distanceY);
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
             public boolean onFling(MotionEvent down, MotionEvent up, float velocityX, float velocityY) {
                 if (down == null || up == null || currentScale() > baseScale * 1.01f) {
                     return false;
@@ -97,7 +126,7 @@ public class ImageViewerActivity extends Activity {
                         float applied = target / current;
                         matrix.postScale(applied, applied,
                                 detector.getFocusX(), detector.getFocusY());
-                        image.setImageMatrix(matrix);
+                        constrainAndApply();
                         return true;
                     }
 
@@ -105,6 +134,8 @@ public class ImageViewerActivity extends Activity {
                     public void onScaleEnd(ScaleGestureDetector detector) {
                         if (currentScale() < baseScale * 1.02f) {
                             fitToView();
+                        } else {
+                            constrainAndApply();
                         }
                     }
                 });
@@ -139,6 +170,81 @@ public class ImageViewerActivity extends Activity {
         return index;
     }
 
+    /** Double tap: zoom to 2.5x around the tap point, or fit the image again. */
+    void handleDoubleTap(float x, float y) {
+        if (paths.isEmpty() || image == null || image.getDrawable() == null) {
+            return;
+        }
+        if (isZoomed()) {
+            fitToView();
+            return;
+        }
+        float current = currentScale();
+        if (current <= 0f || baseScale <= 0f) {
+            return;
+        }
+        float target = Math.min(MAX_SCALE, baseScale * DOUBLE_TAP_SCALE);
+        float factor = target / current;
+        matrix.postScale(factor, factor, x, y);
+        constrainAndApply();
+    }
+
+    /** Drags the zoomed image and clamps it inside the viewport. */
+    void panBy(float dx, float dy) {
+        if (image == null || image.getDrawable() == null) {
+            return;
+        }
+        matrix.postTranslate(dx, dy);
+        constrainAndApply();
+    }
+
+    boolean isZoomed() {
+        return currentScale() > baseScale * 1.01f;
+    }
+
+    float baseScale() {
+        return baseScale;
+    }
+
+    /**
+     * Keeps the scaled image covering the viewport when it is larger than the
+     * view, or centred when it is smaller; then applies the matrix.
+     */
+    private void constrainAndApply() {
+        Drawable drawable = image.getDrawable();
+        if (drawable == null) {
+            return;
+        }
+        matrix.getValues(values);
+        float scaleX = values[Matrix.MSCALE_X];
+        float scaleY = values[Matrix.MSCALE_Y];
+        float width = drawable.getIntrinsicWidth() * scaleX;
+        float height = drawable.getIntrinsicHeight() * scaleY;
+        if (width <= 0f || height <= 0f) {
+            return;
+        }
+        int viewWidth = image.getWidth() > 0
+                ? image.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int viewHeight = image.getHeight() > 0
+                ? image.getHeight() : getResources().getDisplayMetrics().heightPixels;
+        float tx = values[Matrix.MTRANS_X];
+        float ty = values[Matrix.MTRANS_Y];
+        if (width <= viewWidth) {
+            tx = (viewWidth - width) / 2f;
+        } else {
+            tx = Math.max(viewWidth - width, Math.min(0f, tx));
+        }
+        if (height <= viewHeight) {
+            ty = (viewHeight - height) / 2f;
+        } else {
+            ty = Math.max(viewHeight - height, Math.min(0f, ty));
+        }
+        values[Matrix.MTRANS_X] = tx;
+        values[Matrix.MTRANS_Y] = ty;
+        matrix.setValues(values);
+        image.setImageMatrix(matrix);
+    }
+
     private void showImage() {
         if (paths.isEmpty()) {
             counter.setText("");
@@ -146,6 +252,7 @@ public class ImageViewerActivity extends Activity {
             return;
         }
         counter.setText(getString(R.string.viewer_counter, index + 1, paths.size()));
+        matrix.reset();
         image.setImageBitmap(decode(paths.get(index)));
         fitToView();
     }
@@ -168,9 +275,25 @@ public class ImageViewerActivity extends Activity {
         baseScale = currentScale();
     }
 
-    private float currentScale() {
+    float currentScale() {
         matrix.getValues(values);
         return values[Matrix.MSCALE_X];
+    }
+
+    float translationX() {
+        matrix.getValues(values);
+        return values[Matrix.MTRANS_X];
+    }
+
+    float translationY() {
+        matrix.getValues(values);
+        return values[Matrix.MTRANS_Y];
+    }
+
+    float[] matrixValues() {
+        float[] copy = new float[9];
+        matrix.getValues(copy);
+        return copy;
     }
 
     private Bitmap decode(String path) {

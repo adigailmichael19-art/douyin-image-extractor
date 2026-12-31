@@ -1,6 +1,6 @@
 # Android 手机版
 
-本目录是桌面版工具的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `2.5`（versionCode 13）。
+本目录是桌面版工具的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `3.0`（versionCode 14）。
 
 ## 功能
 
@@ -36,16 +36,24 @@
 - 2.5：视频库点击一行即用应用内播放器（`VideoPlayerActivity`，VideoView + 系统媒体控制条）播放该 MP4；点右侧圆环或长按可多选，支持「全选 / 取消选择」「删除所选」→ 确认框「删除本地视频」写明数量与总大小，点「直接删除」直接从本机存储删除选中的 MP4 文件（只删应用图库目录里的 MP4，同一作品的图片、`info.json` 与手机相册副本均不受影响），完成后提示「已删除 N 个本地视频，释放 X」
 - 2.5：设置页「通用」卡片新增缓存清理：显示「当前缓存 X」，点「一键清除缓存」清空应用缓存目录（内部 `cacheDir` 与 `externalCacheDir`，如缩略图、网页临时文件），缓存目录本身保留，已下载的作品、PDF、相册副本与设置不受影响；完成后提示「已清除缓存 X」（空缓存提示「缓存已经是空的，无需清理」）
 - 2.5：切换底部栏时加入过渡动画——切入的面板自下向上轻移 12dp 同时淡入（220ms，减速插值），选中的页签图标从 0.82 回弹到原始大小（300ms，Overshoot 插值）；快速连续切换会立即复位被打断的面板与图标，切走的页签仍同步隐藏
+- 3.0：界面跟随系统深色模式——新增 `values-night` 深色调色板与深色主题（`Theme.Material.NoActionBar`），主界面五页、对话框、列表、图片查看器与视频播放器在深色下均可读
+- 3.0：底部导航选中项显示圆角胶囊底（`tab_item_bg`），所有按钮与列表行统一改用 ripple 点击反馈（禁用态外观保持不变）
+- 3.0：图库 / 视频库 / 文件页新增搜索框与排序按钮：搜索按标题、作者、文件名 / 位置过滤（多关键词 AND、忽略大小写）；排序按钮循环 默认 → 最新 → 名称 → 大小，默认排序保持 2.5 的既有顺序，排序模式写入设置记忆；无匹配时显示「没有匹配的结果」，汇总仍按全部条目统计
+- 3.0：提取页新增「最近提取」卡片：持久化保留最近 50 条提取记录（同作品 id 或同链接去重并置顶），默认显示 5 条、可展开全部 / 收起；每条显示标题（缺失时显示链接）、作者、相对时间与成功 / 失败状态，点击把链接回填到输入框，支持单条删除与确认后清空
+- 3.0：设置页「关于」卡片新增「检查更新」：后台请求 GitHub 最新 Release（8 秒超时）并与当前版本做语义化版本比较，提示「已是最新版本 3.0」或「发现新版本 x.y（当前 3.0）」并可打开下载页；失败时提示「检查更新失败，请检查网络」
+- 3.0：图片查看器支持双击以点击处为中心放大到 2.5 倍（上限 6 倍）与再次双击还原，放大后可单指拖动平移并用 Matrix 约束在视口边界内，切换图片自动复位
+- 3.0：视频播放器标题栏新增「全屏」按钮：切换横屏并隐藏标题栏（右上角悬浮「退出全屏」），再次点击或退出后恢复竖屏标题栏；播放期间保持亮屏（`FLAG_KEEP_SCREEN_ON`）
+- 3.0：修复停止竞态——`Extractor.saveResult` 在创建作品目录前检查停止状态，中途停止 / 失败时清理本次新建的半成品目录；`MainActivity` 的中文提示迁移到 `strings.xml`（文案不变）；清理 `build.gradle` 过时注释
 
 ## 使用
 
-1. 在抖音里打开作品，点“分享” → “复制链接”。回到本 App 时会自动识别剪贴板并填入链接框；也可以点“粘贴”，或直接把分享内容发送到本 App。
+1. 在抖音里打开作品，点“分享” → “复制链接”。回到本 App 时会自动识别剪贴板并填入链接框；也可以点“粘贴”，或直接把分享内容发送到本 App。提取页的「最近提取」卡片会列出最近记录（默认 5 条，可展开），点击记录可把链接回填到输入框。
 2. 选择是否下载视频 MP4，点击“开始提取”。
 3. 原图保存到应用专属目录，并自动复制到系统相册；图片全部下载成功后会生成一个独立 PDF。
-4. 切到“图库”页浏览、选择、删除、合成 PDF 或保存相册；「删除作品」可以删掉整个作品文件夹。
-5. 切到“视频库”页管理下载到本机的 MP4：点一行在应用内播放；点右侧圆环或长按选中，点「删除所选」→「直接删除」即从本机存储删除选中的视频。
-6. 切到“文件”页可以管理本机文件：PDF 与相册副本都在这里列出，点选文件后点「删除所选」→「直接删除」即可从本机存储删掉选中的文件（删除后无法恢复，确认框会写明文件数和总大小）。
-7. 切到“设置”页，卡片里显示当前缓存大小，点「一键清除缓存」即可清空缩略图、网页临时文件等缓存。
+4. 切到“图库”页浏览、选择、删除、合成 PDF 或保存相册；顶部搜索框可按标题 / 作者 / 文件夹名筛选，右侧排序按钮循环切换 默认 / 最新 / 名称 / 大小；长按图片打开查看器，双击放大、放大后可拖动；「删除作品」可以删掉整个作品文件夹。
+5. 切到“视频库”页管理下载到本机的 MP4：同样支持搜索与排序；点一行在应用内播放（右上角「全屏」可切横屏、保持亮屏）；点右侧圆环或长按选中，点「删除所选」→「直接删除」即从本机存储删除选中的视频。
+6. 切到“文件”页可以管理本机文件：PDF 与相册副本都在这里列出，同样支持搜索与排序；点选文件后点「删除所选」→「直接删除」即可从本机存储删掉选中的文件（删除后无法恢复，确认框会写明文件数和总大小）。
+7. 切到“设置”页，卡片里显示当前缓存大小，点「一键清除缓存」即可清空缩略图、网页临时文件等缓存；「关于」卡片点「检查更新」可查询 GitHub 最新发行版。
 8. 如果提示“无法获取作品数据”，先确认网络能正常打开该作品，再展开“访问与下载”里的 Cookie 粘贴本人浏览器 Cookie 重试。App 会先自动申请访客 Cookie，失败时才需要手动填写。
 
 ## 本地构建
@@ -70,7 +78,7 @@ app/build/outputs/apk/debug/app-debug.apk
 仓库根目录的 `.github/workflows/android.yml` 会在推送到 `main` 或提交 PR 时依次执行 `testDebugUnitTest`、`lintDebug`、`assembleDebug`，并把 APK 作为 Actions 构件上传。推送到 `main` 后 CI 还会发布：
 
 - 预发布 `android-debug`：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug
-- 按 APK 版本号发布的正式版 `v<版本号>`（当前 `v2.5`）：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/v2.5
+- 按 APK 版本号发布的正式版 `v<版本号>`（当前 `v3.0`）：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/v3.0
 
 APK 用 Android debug 密钥签名，每次构建的证书都不同，所以手机升级前需要先卸载旧版；安装前请在手机上允许来自本仓库来源的安装包。
 
@@ -83,7 +91,7 @@ cd android
 gradle :app:testDebugUnitTest --no-daemon
 ```
 
-共 38 个用例：`ExtractorTest` 覆盖完整提取、缺 Cookie 报错、`filter_list`、无链接、文件名清洗；2.0 新增 `ClipboardLinkDetectorTest`、`GalleryExporterTest`；2.1 新增 `GalleryFileOpsTest`（图片/视频识别、媒体列表顺序、删除不越出图库根目录、整夹删除的边界、目录大小）；2.2 删除了 GitHub 推送相关的 `GitHubPublisherTest`、`Base64CodecTest` 与测试夹具 `MockGitHubApi`；2.3 新增 `LocalFileOpsTest`（PDF 识别、PDF 列表过滤与排序、类型/时间排序、大小格式）；2.5 新增 `VideoLibraryOpsTest` 7 项（MP4 识别、扫描下载目录只取作品内 MP4 并按新到旧排序、单目录排序、比较规则、时长格式、标题/作者读取与缺失回退）与 `CacheCleanerTest` 4 项（递归统计大小、清空缓存目录内容但保留目录本身且不越界、缺失/空目录处理、空缓存返回 0）。
+共 68 个用例：`ExtractorTest` 覆盖完整提取、缺 Cookie 报错、`filter_list`、无链接、文件名清洗；2.0 新增 `ClipboardLinkDetectorTest`、`GalleryExporterTest`；2.1 新增 `GalleryFileOpsTest`（图片/视频识别、媒体列表顺序、删除不越出图库根目录、整夹删除的边界、目录大小）；2.2 删除了 GitHub 推送相关的 `GitHubPublisherTest`、`Base64CodecTest` 与测试夹具 `MockGitHubApi`；2.3 新增 `LocalFileOpsTest`（PDF 识别、PDF 列表过滤与排序、类型/时间排序、大小格式）；2.5 新增 `VideoLibraryOpsTest` 7 项（MP4 识别、扫描下载目录只取作品内 MP4 并按新到旧排序、单目录排序、比较规则、时长格式、标题/作者读取与缺失回退）与 `CacheCleanerTest` 4 项（递归统计大小、清空缓存目录内容但保留目录本身且不越界、缺失/空目录处理、空缓存返回 0）；3.0 新增 `ListQueryTest` 9 项（归一化、多关键词 AND 匹配、过滤不改源列表、排序模式循环与标签、四种排序及 tie-breaker）、`ExtractHistoryTest` 7 项（去重置顶、按链接去重、50 条上限、删除 / 清空、JSON 往返、损坏 JSON 容错、相对时间）、`UpdateCheckerTest` 10 项（语义化版本比较、v 前缀、Release JSON 解析与非法值、用本地 MockHttpServer 验证 200 新版本 / 已是最新 / 404 / 非法 JSON / 连接失败与请求头）与 `ExtractorStopTest` 4 项（停止后不建目录、失败清理新建目录、已有目录保留、无视频地址失败不残留）。
 
 设备端测试（模拟器或真机，用进程内 mock 服务器，不访问真实抖音）：
 
@@ -92,13 +100,15 @@ cd android
 gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -r -e class com.douyin.extractor.MainActivityV25InstrumentedTest \
+adb shell am instrument -w -r -e class com.douyin.extractor.MainActivityV30InstrumentedTest \
   com.douyin.extractor.test/android.test.InstrumentationTestRunner
 ```
 
-`MainActivityV25InstrumentedTest` 13 项是 2.5 新功能：底部五栏页签（视频库在第三栏）与面板切换、视频库空状态、按作品列出下载的 MP4（标题/作者/大小/汇总，忽略非 MP4 与散落文件）、刷新拾取新视频、全选与取消、未选时提示、删除单个视频只删该 MP4 而保留同作品图片与 `info.json`、取消确认框保留文件、全部删除回到空状态、点击视频打开应用内播放器并核对标题与路径、设置页显示缓存大小并一键清除（核对文件被删、目录保留、提示与大小刷新）、空缓存提示、页签切换动画（切入面板 alpha/图标缩放从过渡值收敛，快速连切复位）；`MainActivityV23InstrumentedTest` 10 项是 2.3 新功能：四栏页签切换、空状态、PDF 与相册副本按「PDF → 相册图片 → 相册视频」列出并核对顺序/位置/汇总、刷新拾取新文件、全选与取消、未选时提示、删除单个 PDF、删除相册图片与视频、全部删除回到空状态、取消确认框后文件保留；`MainActivityV21InstrumentedTest` 10 项：图库同时列出图片与视频、空文件夹可见、删除选中的图片与视频、只选视频时 PDF 提示、删除整个作品（列表行按钮与详情页按钮）、删除空文件夹、视频不进查看器、有视频时查看器仍按图片定位；`MainActivityV2InstrumentedTest` 13 项是 2.0 回归（底部页签、剪贴板自动填入、图库、关于卡片仓库链接、提取端到端）；`MainActivityInstrumentedTest` 6 项是 1.7 回归。
+`MainActivityV30InstrumentedTest` 13 项是 3.0 新功能：底部页签选中胶囊状态随切换转移、图库按标题 / 作者 / 文件夹名搜索与无结果提示、图库排序按钮循环及顺序、视频库搜索与排序、文件页搜索与排序、历史卡片默认 5 条折叠与展开 / 收起、历史点击回填链接 / 单条删除 / 确认清空、真实 mock 提取后写入历史、检查更新发现新版本并弹框、已是当前版本与 404 失败提示、视频播放器全屏切换与保持亮屏、图片查看器双击缩放（2.5 倍、上限 6 倍）/ 拖动边界 / 再次双击还原、夜间配色与日间不同且为深色；`MainActivityV25InstrumentedTest` 13 项是 2.5 新功能：底部五栏页签（视频库在第三栏）与面板切换、视频库空状态、按作品列出下载的 MP4（标题/作者/大小/汇总，忽略非 MP4 与散落文件）、刷新拾取新视频、全选与取消、未选时提示、删除单个视频只删该 MP4 而保留同作品图片与 `info.json`、取消确认框保留文件、全部删除回到空状态、点击视频打开应用内播放器并核对标题与路径、设置页显示缓存大小并一键清除（核对文件被删、目录保留、提示与大小刷新）、空缓存提示、页签切换动画（切入面板 alpha/图标缩放从过渡值收敛，快速连切复位）；`MainActivityV23InstrumentedTest` 10 项是 2.3 新功能：四栏页签切换、空状态、PDF 与相册副本按「PDF → 相册图片 → 相册视频」列出并核对顺序/位置/汇总、刷新拾取新文件、全选与取消、未选时提示、删除单个 PDF、删除相册图片与视频、全部删除回到空状态、取消确认框后文件保留；`MainActivityV21InstrumentedTest` 10 项：图库同时列出图片与视频、空文件夹可见、删除选中的图片与视频、只选视频时 PDF 提示、删除整个作品（列表行按钮与详情页按钮）、删除空文件夹、视频不进查看器、有视频时查看器仍按图片定位；`MainActivityV2InstrumentedTest` 13 项是 2.0 回归（底部页签、剪贴板自动填入、图库、关于卡片仓库链接、提取端到端）；`MainActivityInstrumentedTest` 6 项是 1.7 回归。
 
 验收记录：
+
+- 2026-01-01（3.0）：JVM 单测 68 项通过（新增 `ListQueryTest` 9 项、`ExtractHistoryTest` 7 项、`UpdateCheckerTest` 10 项、`ExtractorStopTest` 4 项），`lintDebug` 0 error / 24 warning（低于 2.5 的 26 warning），`assembleDebug` / `assembleDebugAndroidTest` 成功。Android 9 x86 模拟器（无 KVM）上 `MainActivityV30InstrumentedTest` 13 项全部通过；首轮该套件 12/13，唯一失败是检查更新用例在 `UpdateController.applyResult` 更新完按钮文字前读到了 `checking=false`（控制器与等待线程之间的可见性竞态），把 `checking=false` 移到 `finally` 最后执行后重跑 13/13。回归：`MainActivityV25InstrumentedTest` 13 项、`MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityInstrumentedTest` 6 项、`MainActivityV2InstrumentedTest` 13 项全部通过；停止竞态修复后 `testStopRightAfterStartIsHonoured` 单独连续重跑 3 次均通过。模拟器界面核对（浅色 + 深色，5 个样例作品 / 2 个 PDF / 相册副本 / 6 条历史记录）：浅色提取页显示「最近提取」卡片与五栏选中胶囊，展开全部后列出成功（作者 · 时间 · 成功）与失败（链接 · 昨天 · 失败，危险色）记录；图库页搜索框输入 sea 过滤出「Sea Vlog 海边日记」，排序按钮切到「排序：名称」后列表按名称重排，输入 zzz 显示「没有匹配的结果」；视频库显示搜索 / 排序与 2 个视频（汇总「2 个视频 · 共 131.8 KB · 总时长 0:06」）；文件页列出 2 个 PDF、1 张相册图片、1 个相册视频并带搜索 / 排序；设置页显示「版本 3.0（14）」「当前缓存 0 B」「检查更新」按钮，点击后（模拟器无外网）显示「检查更新失败，请检查网络」；图片查看器正常全屏打开并显示 1 / 1（双击放大与拖动边界由设备端用例断言）；视频播放器正常播放 MP4，「全屏」切到横屏后标题栏隐藏、右上角出现「退出全屏」，退出后恢复竖屏；`cmd uimode night yes` 后五个页面全部切换为深色配色，文字、卡片、按钮、页签与危险色均清晰可读，`cmd uimode night no` 恢复浅色。本地 Windows 电脑上的 DSH（DeepSeek Harness，`deepseek-account/deepseek-v4-pro`）通过本机 OpenAI 网关评审了 3.0 方案（night 主题要同时覆盖 themes、selector 引用独立 ripple drawable、行 ripple 用 foreground、ImageViewer 的 Matrix clamp 公式、VideoPlayer 旋转与亮屏、ListQuery / ExtractHistory / UpdateChecker 边界条件等），相关建议已采纳。
 
 - 2026-12-27（2.5）：JVM 单测 38 项通过（新增 `VideoLibraryOpsTest` 7 项、`CacheCleanerTest` 4 项），`lintDebug` 0 error / 26 warning，`assembleDebug` / `assembleDebugAndroidTest` 成功；Android 9 x86 模拟器（无 KVM）上 `MainActivityV25InstrumentedTest` 13 项、`MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityInstrumentedTest` 6 项全部通过；`MainActivityV2InstrumentedTest` 首轮 12/13（`testStopRightAfterStartIsHonoured` 仍是 2.1 起记录的既有抖动，与本轮改动无关），单独重跑整套 13 项通过。首轮 V25 套件 12/13，唯一失败是测试自身把「切走的面板复位后位移应为 0」误写成 1，改正后重跑 13 项通过。模拟器界面核对：用 ffmpeg 生成 3 个真实 MP4（4s / 6s / 2s）与 `info.json` 推入应用图库目录，视频库显示「3 个视频 · 共 128.8 KB · 总时长 0:12」，每行有首帧缩略图、MP4 角标、标题、作者、大小、时长与时间；点第一行进入 `VideoPlayerActivity` 播放（截图可见视频画面与标题）；点圆环选中出现 ✓、删除按钮可用，确认框写明「删除本地视频 / 将从本机存储直接删除选中的 1 个 MP4 视频（110.6 KB），删除后无法恢复。手机相册里的副本不受影响，可在「文件」页管理。」；点「直接删除」后列表与汇总变为「2 个视频 · 共 18.2 KB · 总时长 0:08」并提示「已删除 1 个本地视频，释放 110.6 KB」，设备上该作品只剩 `info.json`。设置页向缓存目录写入 300 KB 样例文件后显示「当前缓存 300.0 KB」，点「一键清除缓存」提示「已清除缓存 300.0 KB」，显示回到「当前缓存 0 B」，设备上缓存文件清空、缓存目录保留。
 

@@ -689,59 +689,86 @@ public final class Extractor {
 
     public SavedResult saveResult(Result result, File root, Logger logger)
             throws IOException, InterruptedException, ExtractorException, JSONException {
+        // A task stopped right after start must not leave an empty work folder behind.
+        checkStopped();
         String dirName = safeName(result.desc, 50) + "_" + result.awemeId;
         File saveDir = new File(root, dirName);
-        if (!saveDir.exists() && !saveDir.mkdirs()) {
+        boolean createdDir = !saveDir.exists();
+        if (createdDir && !saveDir.mkdirs()) {
             throw new ExtractorException("无法创建保存目录: " + saveDir.getAbsolutePath());
         }
+        try {
+            JSONObject meta = new JSONObject();
+            meta.put("aweme_id", result.awemeId);
+            meta.put("type", result.kind);
+            meta.put("desc", result.desc);
+            meta.put("author", result.author);
+            meta.put("source_url", result.sourceUrl);
+            meta.put("image_count", result.imageUrls.size());
+            meta.put("video_url", result.videoUrl);
+            String nl = String.valueOf((char) 10);
+            writeText(new File(saveDir, "info.json"), meta.toString(2));
+            writeText(new File(saveDir, "caption.txt"),
+                    "作者: " + result.author + nl + "文案: " + result.desc + nl + "链接: " + result.sourceUrl + nl);
 
-        JSONObject meta = new JSONObject();
-        meta.put("aweme_id", result.awemeId);
-        meta.put("type", result.kind);
-        meta.put("desc", result.desc);
-        meta.put("author", result.author);
-        meta.put("source_url", result.sourceUrl);
-        meta.put("image_count", result.imageUrls.size());
-        meta.put("video_url", result.videoUrl);
-        String nl = String.valueOf((char) 10);
-        writeText(new File(saveDir, "info.json"), meta.toString(2));
-        writeText(new File(saveDir, "caption.txt"),
-                "作者: " + result.author + nl + "文案: " + result.desc + nl + "链接: " + result.sourceUrl + nl);
-
-        List<File> imageFiles = new ArrayList<>();
-        if ("note".equals(result.kind)) {
-            int total = result.imageCandidates.size();
-            logger.log("图文笔记共 " + total + " 张图片, 开始下载...");
-            int ok = 0;
-            for (int i = 0; i < total; i++) {
+            List<File> imageFiles = new ArrayList<>();
+            if ("note".equals(result.kind)) {
+                int total = result.imageCandidates.size();
+                logger.log("图文笔记共 " + total + " 张图片, 开始下载...");
+                int ok = 0;
+                for (int i = 0; i < total; i++) {
+                    checkStopped();
+                    List<String> candidates = result.imageCandidates.get(i);
+                    logger.log("  (" + (i + 1) + "/" + total + ") 下载中...");
+                    File saved = downloadImage(candidates, saveDir, i + 1, logger);
+                    if (saved != null) {
+                        ok++;
+                        imageFiles.add(saved);
+                    }
+                }
                 checkStopped();
-                List<String> candidates = result.imageCandidates.get(i);
-                logger.log("  (" + (i + 1) + "/" + total + ") 下载中...");
-                File saved = downloadImage(candidates, saveDir, i + 1, logger);
-                if (saved != null) {
-                    ok++;
-                    imageFiles.add(saved);
+                logger.log("图片完成: " + ok + "/" + total + " 张 -> " + saveDir);
+                if (ok == 0) {
+                    throw new ExtractorException("图片全部下载失败, 可稍后重试或填写 Cookie");
+                }
+                return new SavedResult(saveDir, imageFiles, ok, total);
+            } else if (wantVideo && !result.videoCandidates.isEmpty()) {
+                logger.log("视频作品, 开始下载...");
+                File target = new File(saveDir, "video.mp4");
+                if (downloadAny(result.videoCandidates, target, logger)) {
+                    logger.log("视频完成 -> " + target);
+                } else {
+                    checkStopped();
+                    throw new ExtractorException("视频下载失败");
+                }
+            } else if (!result.videoUrl.isEmpty()) {
+                logger.log("已跳过视频下载, 地址: " + result.videoUrl);
+            } else {
+                throw new ExtractorException("未找到视频地址, 作品可能权限受限");
+            }
+            return new SavedResult(saveDir, imageFiles, 0, 0);
+        } catch (InterruptedException | ExtractorException | IOException | JSONException
+                 | RuntimeException e) {
+            if (createdDir) {
+                deleteQuietly(saveDir);
+            }
+            throw e;
+        }
+    }
+
+    /** Best-effort cleanup of a half-written work folder created by this attempt. */
+    private static void deleteQuietly(File dir) {
+        File[] children = dir.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                if (child.isDirectory()) {
+                    deleteQuietly(child);
+                } else {
+                    child.delete();
                 }
             }
-            logger.log("图片完成: " + ok + "/" + total + " 张 -> " + saveDir);
-            if (ok == 0) {
-                throw new ExtractorException("图片全部下载失败, 可稍后重试或填写 Cookie");
-            }
-            return new SavedResult(saveDir, imageFiles, ok, total);
-        } else if (wantVideo && !result.videoCandidates.isEmpty()) {
-            logger.log("视频作品, 开始下载...");
-            File target = new File(saveDir, "video.mp4");
-            if (downloadAny(result.videoCandidates, target, logger)) {
-                logger.log("视频完成 -> " + target);
-            } else {
-                throw new ExtractorException("视频下载失败");
-            }
-        } else if (!result.videoUrl.isEmpty()) {
-            logger.log("已跳过视频下载, 地址: " + result.videoUrl);
-        } else {
-            throw new ExtractorException("未找到视频地址, 作品可能权限受限");
         }
-        return new SavedResult(saveDir, imageFiles, 0, 0);
+        dir.delete();
     }
 
     private File downloadImage(List<String> candidates, File dir, int index, Logger logger) {

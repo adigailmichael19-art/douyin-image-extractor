@@ -8,6 +8,9 @@ final class AppSettings {
 
     private static final String PREFS = "douyin_extractor_settings";
     private static final String KEY_CLIPBOARD = "clipboard_auto_fill";
+    private static final String KEY_GALLERY_SORT = "gallery_sort_mode";
+    private static final String KEY_VIDEOS_SORT = "videos_sort_mode";
+    private static final String KEY_FILES_SORT = "files_sort_mode";
 
     private final SharedPreferences prefs;
 
@@ -26,5 +29,29 @@ final class AppSettings {
 
     void setClipboardAutoFill(boolean value) {
         prefs.edit().putBoolean(KEY_CLIPBOARD, value).apply();
+    }
+
+    ListQuery.SortMode gallerySort() {
+        return ListQuery.SortMode.fromName(prefs.getString(KEY_GALLERY_SORT, ""));
+    }
+
+    void setGallerySort(ListQuery.SortMode mode) {
+        prefs.edit().putString(KEY_GALLERY_SORT, mode.name()).apply();
+    }
+
+    ListQuery.SortMode videosSort() {
+        return ListQuery.SortMode.fromName(prefs.getString(KEY_VIDEOS_SORT, ""));
+    }
+
+    void setVideosSort(ListQuery.SortMode mode) {
+        prefs.edit().putString(KEY_VIDEOS_SORT, mode.name()).apply();
+    }
+
+    ListQuery.SortMode filesSort() {
+        return ListQuery.SortMode.fromName(prefs.getString(KEY_FILES_SORT, ""));
+    }
+
+    void setFilesSort(ListQuery.SortMode mode) {
+        prefs.edit().putString(KEY_FILES_SORT, mode.name()).apply();
     }
 }

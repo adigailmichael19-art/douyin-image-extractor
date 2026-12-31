@@ -130,4 +130,91 @@
     <string name="clear_cache">一键清除缓存</string>
     <string name="cache_cleared">已清除缓存 %1$s</string>
     <string name="cache_cleared_empty">缓存已经是空的，无需清理</string>
+
+    <!-- 3.0：搜索与排序 -->
+    <string name="search_hint">搜索标题 / 作者 / 文件名</string>
+    <string name="sort_label">排序：%1$s</string>
+    <string name="sort_placeholder">排序：默认</string>
+    <string name="search_no_result">没有匹配的结果</string>
+
+    <!-- 3.0：提取历史 -->
+    <string name="history_title">最近提取</string>
+    <string name="history_clear">清空</string>
+    <string name="history_clear_title">清空提取历史</string>
+    <string name="history_clear_message">确定清空全部提取历史？清空后无法恢复。</string>
+    <string name="history_clear_confirm">清空</string>
+    <string name="history_expand_all">展开全部</string>
+    <string name="history_collapse">收起</string>
+    <string name="history_status_ok">成功</string>
+    <string name="history_status_failed">失败</string>
+    <string name="history_meta">%1$s · %2$s</string>
+    <string name="history_meta_author">%1$s · %2$s · %3$s</string>
+    <string name="history_item_delete">删除</string>
+    <string name="history_filled">已填入链接</string>
+
+    <!-- 3.0：检查更新 -->
+    <string name="check_update">检查更新</string>
+    <string name="update_checking">正在检查…</string>
+    <string name="update_latest">已是最新版本 %1$s</string>
+    <string name="update_found">发现新版本 %1$s（当前 %2$s）</string>
+    <string name="update_failed">检查更新失败，请检查网络</string>
+    <string name="update_dialog_title">发现新版本</string>
+    <string name="update_dialog_message">最新版本：%1$s\n当前版本：%2$s</string>
+    <string name="update_open_page">打开下载页</string>
+    <string name="update_open_failed">无法打开浏览器</string>
+
+    <!-- 3.0：视频播放器 -->
+    <string name="player_fullscreen">全屏</string>
+    <string name="player_exit_fullscreen">退出全屏</string>
+
+    <!-- 3.0：文案迁移（原文案不变） -->
+    <string name="msg_clipboard_empty">剪贴板为空</string>
+    <string name="msg_shared_pasted">已粘贴分享内容, 点击开始提取</string>
+    <string name="msg_need_valid_link">请先粘贴至少一个有效的抖音链接</string>
+    <string name="msg_output_dir_failed">输出目录无法创建</string>
+    <string name="log_task_start">===== 开始提取, 共 %1$d 个链接 =====</string>
+    <string name="status_processing">正在处理</string>
+    <string name="log_init_failed">[失败] 提取器初始化失败: %1$s</string>
+    <string name="log_no_storage_permission">未授予存储权限, 图片仍会保存到应用私有目录</string>
+    <string name="log_task_stopped">[停止] 任务已停止</string>
+    <string name="status_processing_n">正在处理 %1$d/%2$d</string>
+    <string name="log_http_note_data">[HTTP] 图文数据: %1$d 张图片</string>
+    <string name="log_http_fallback">[HTTP] %1$s，尝试 WebView</string>
+    <string name="log_webview_adopt">[WebView] 采纳图片: %1$s</string>
+    <string name="log_webview_no_images">[WebView] 未获取到图片</string>
+    <string name="log_webview_prefix">[WebView] %1$s</string>
+    <string name="log_failure">[失败] %1$s</string>
+    <string name="err_pdf_dir_failed">PDF 目录无法创建: %1$s</string>
+    <string name="status_pdf_generating">正在生成 PDF (%1$d 页)</string>
+    <string name="status_pdf_progress">正在生成 PDF %1$d/%2$d</string>
+    <string name="log_pdf_done">PDF 完成 -&gt; %1$s</string>
+    <string name="log_auto_pdf_failed">[失败] 自动生成 PDF: %1$s</string>
+    <string name="log_exported_to_album">  已导出到手机相册: Pictures/%1$s (%2$d 个文件)</string>
+    <string name="log_album_failed">  写入相册失败, 文件保留在: %1$s</string>
+    <string name="status_pdf_suffix">, %1$d 个 PDF</string>
+    <string name="status_stopped">已停止</string>
+    <string name="status_stopped_failed">已停止, %1$d 个失败</string>
+    <string name="status_all_success">全部成功</string>
+    <string name="status_finished_failed">结束, %1$d 个失败</string>
+    <string name="log_generated_pdfs">本次生成 %1$d 个 PDF:</string>
+    <string name="log_pdf_path">  %1$s</string>
+    <string name="log_save_location">\n保存位置: %1$s</string>
+    <string name="action_view_images">查看图片</string>
+    <string name="msg_task_finished_failed">任务结束, %1$d 个链接失败, 请查看日志%2$s</string>
+    <string name="summary_all_done">全部链接提取完成!</string>
+    <string name="summary_failed">任务结束, %1$d 个链接失败, 请查看日志</string>
+    <string name="summary_no_pdf">\n本次未生成 PDF</string>
+    <string name="summary_pdf_count">\n本次生成 %1$d 个 PDF</string>
+    <string name="summary_more_pdfs">\n… 其余 %1$d 个见日志</string>
+    <string name="msg_cannot_open_image">无法打开图片: %1$s</string>
+    <string name="log_stop_requested">收到停止指令, 等待当前操作结束…</string>
+    <string name="msg_cannot_open_picker">无法打开图片选择器: %1$s</string>
+    <string name="msg_no_images_picked">没有选择图片</string>
+    <string name="status_converting_images">正在转换 %1$d 张图片</string>
+    <string name="log_start_image_pdf">开始图片转 PDF, 共 %1$d 张</string>
+    <string name="status_pdf_done">PDF 转换完成</string>
+    <string name="msg_pdf_saved">PDF 已保存:\n%1$s</string>
+    <string name="log_image_pdf_failed">[失败] 图片转 PDF: %1$s</string>
+    <string name="status_pdf_failed">PDF 转换失败</string>
+    <string name="msg_pdf_failed_detail">图片转 PDF 失败:\n%1$s</string>
 </resources>

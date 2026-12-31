@@ -7,12 +7,15 @@ import android.graphics.BitmapFactory;
 import android.media.MediaMetadataRetriever;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.LruCache;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -85,6 +88,9 @@ final class GalleryController {
     private final TextView workTitle;
     private final Button selectAll;
     private final LinearLayout actions;
+    private final EditText searchInput;
+    private final Button sortButton;
+    private final View searchRow;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService thumbnails = Executors.newFixedThreadPool(2);
@@ -95,8 +101,11 @@ final class GalleryController {
         }
     };
 
+    private final List<Work> allWorks = new ArrayList<>();
+    /** Filtered and sorted view of {@link #allWorks} shown by the adapter. */
     private final List<Work> works = new ArrayList<>();
     private final List<File> selected = new ArrayList<>();
+    private ListQuery.SortMode sortMode = ListQuery.SortMode.DEFAULT;
     private final WorkAdapter workAdapter = new WorkAdapter();
     private final ImageAdapter imageAdapter = new ImageAdapter();
 
@@ -114,6 +123,26 @@ final class GalleryController {
         workTitle = root.findViewById(R.id.work_title);
         selectAll = root.findViewById(R.id.gallery_select_all);
         actions = root.findViewById(R.id.gallery_actions);
+        searchInput = root.findViewById(R.id.gallery_search);
+        sortButton = root.findViewById(R.id.gallery_sort);
+        searchRow = (View) searchInput.getParent();
+        sortMode = activity.settings().gallerySort();
+        updateSortUi();
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                onQueryChanged();
+            }
+        });
+        sortButton.setOnClickListener(v -> cycleSort());
 
         workList.setAdapter(workAdapter);
         workList.setOnItemClickListener((parent, view, position, id) -> openWork(position));
@@ -145,7 +174,7 @@ final class GalleryController {
     // ------------------------------------------------------------------
 
     void refresh() {
-        works.clear();
+        allWorks.clear();
         File root = activity.galleryRoot();
         File[] children = root.listFiles();
         if (children != null) {
@@ -153,16 +182,16 @@ final class GalleryController {
                 if (child.isDirectory()) {
                     // Every folder is listed, including leftovers without media,
                     // so the user can delete them from the gallery.
-                    works.add(loadWork(child));
+                    allWorks.add(loadWork(child));
                 }
             }
         }
-        Collections.sort(works, (a, b) -> Long.compare(b.lastModified, a.lastModified));
+        Collections.sort(allWorks, (a, b) -> Long.compare(b.lastModified, a.lastModified));
 
         Work open = current;
         if (open != null) {
             Work refreshed = null;
-            for (Work work : works) {
+            for (Work work : allWorks) {
                 if (work.dir.equals(open.dir)) {
                     refreshed = work;
                     break;
@@ -180,11 +209,60 @@ final class GalleryController {
             }
         }
 
+        applyQuery();
         updateSummary();
         updateLayout();
         workAdapter.notifyDataSetChanged();
         imageAdapter.notifyDataSetChanged();
         updateSelectionUi();
+    }
+
+    private void updateSortUi() {
+        sortButton.setText(activity.getString(R.string.sort_label, sortMode.label()));
+    }
+
+    private void cycleSort() {
+        sortMode = sortMode.next();
+        activity.settings().setGallerySort(sortMode);
+        updateSortUi();
+        onQueryChanged();
+    }
+
+    /** Test seam: applies a sort mode without cycling the chip. */
+    void setSortMode(ListQuery.SortMode mode) {
+        sortMode = mode == null ? ListQuery.SortMode.DEFAULT : mode;
+        activity.settings().setGallerySort(sortMode);
+        updateSortUi();
+        onQueryChanged();
+    }
+
+    private void onQueryChanged() {
+        applyQuery();
+        updateSummary();
+        updateLayout();
+        workAdapter.notifyDataSetChanged();
+    }
+
+    /** Rebuilds the visible list from all works using the query and sort mode. */
+    private void applyQuery() {
+        String query = searchInput.getText().toString();
+        List<Work> visible = ListQuery.filter(allWorks, query,
+                work -> work.title + "\n" + work.author + "\n" + work.awemeId
+                        + "\n" + work.dir.getName());
+        ListQuery.sort(visible, sortMode,
+                work -> work.title.isEmpty() ? work.dir.getName() : work.title,
+                work -> work.lastModified,
+                GalleryController::workSize);
+        works.clear();
+        works.addAll(visible);
+    }
+
+    private static long workSize(Work work) {
+        long total = 0L;
+        for (File file : work.files) {
+            total += file.length();
+        }
+        return total;
     }
 
     List<Work> works() {
@@ -593,16 +671,18 @@ final class GalleryController {
     private void updateSummary() {
         int images = 0;
         int videos = 0;
-        for (Work work : works) {
+        for (Work work : allWorks) {
             images += work.images.size();
             videos += work.videos.size();
         }
-        if (works.isEmpty()) {
+        if (allWorks.isEmpty()) {
             summary.setText(R.string.gallery_summary_empty);
         } else if (videos > 0) {
-            summary.setText(activity.getString(R.string.gallery_summary_videos, works.size(), images, videos));
+            summary.setText(activity.getString(R.string.gallery_summary_videos,
+                    allWorks.size(), images, videos));
         } else {
-            summary.setText(activity.getString(R.string.gallery_summary, works.size(), images));
+            summary.setText(activity.getString(R.string.gallery_summary,
+                    allWorks.size(), images));
         }
     }
 
@@ -611,9 +691,13 @@ final class GalleryController {
             imagePanel.setVisibility(View.VISIBLE);
             workList.setVisibility(View.GONE);
             empty.setVisibility(View.GONE);
+            searchRow.setVisibility(View.GONE);
         } else {
+            boolean noMatch = !allWorks.isEmpty() && works.isEmpty();
             imagePanel.setVisibility(View.GONE);
+            searchRow.setVisibility(View.VISIBLE);
             workList.setVisibility(works.isEmpty() ? View.GONE : View.VISIBLE);
+            empty.setText(noMatch ? R.string.search_no_result : R.string.gallery_empty);
             empty.setVisibility(works.isEmpty() ? View.VISIBLE : View.GONE);
         }
     }
@@ -831,5 +915,21 @@ final class GalleryController {
 
     MainActivity host() {
         return activity;
+    }
+
+    EditText searchView() {
+        return searchInput;
+    }
+
+    Button sortButton() {
+        return sortButton;
+    }
+
+    ListQuery.SortMode sortMode() {
+        return sortMode;
+    }
+
+    int totalWorkCount() {
+        return allWorks.size();
     }
 }

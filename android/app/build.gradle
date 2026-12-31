@@ -2,8 +2,6 @@ plugins {
     id 'com.android.application'
 }
 
-// CI rebuild trigger for the verified Android 1.7 merge.
-
 // When CI provides a fixed signing key the published debug APK is signed with
 // it; local builds without the environment variables keep the usual debug key.
 def fixedKeystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
@@ -21,8 +19,8 @@ android {
         applicationId "com.douyin.extractor"
         minSdk 24
         targetSdk 34
-        versionCode 13
-        versionName "2.5"
+        versionCode 14
+        versionName "3.0"
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
 

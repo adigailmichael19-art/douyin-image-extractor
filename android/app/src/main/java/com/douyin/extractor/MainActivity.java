@@ -107,6 +107,8 @@ public class MainActivity extends Activity {
     private FileManagerController files;
     private VideoLibraryController videos;
     private CacheController cache;
+    private HistoryController history;
+    private UpdateController update;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Thread worker;
@@ -201,6 +203,9 @@ public class MainActivity extends Activity {
         files = new FileManagerController(this, panelFiles);
         videos = new VideoLibraryController(this, panelVideos);
         cache = new CacheController(this, panelSettings);
+        HistoryStore historyStore = new HistoryStore(this);
+        history = new HistoryController(this, historyStore.load(), historyStore);
+        update = new UpdateController(this, panelSettings);
 
         extractButton.setOnClickListener(v -> startExtraction());
         stopButton.setOnClickListener(v -> stopExtraction());
@@ -257,11 +262,11 @@ public class MainActivity extends Activity {
         panelSettings.setVisibility(index == TAB_SETTINGS ? View.VISIBLE : View.GONE);
         panelFiles.setVisibility(index == TAB_FILES ? View.VISIBLE : View.GONE);
         panelVideos.setVisibility(index == TAB_VIDEOS ? View.VISIBLE : View.GONE);
-        styleTab(tabExtractLabel, tabExtractIcon, index == TAB_EXTRACT);
-        styleTab(tabGalleryLabel, tabGalleryIcon, index == TAB_GALLERY);
-        styleTab(tabSettingsLabel, tabSettingsIcon, index == TAB_SETTINGS);
-        styleTab(tabFilesLabel, tabFilesIcon, index == TAB_FILES);
-        styleTab(tabVideosLabel, tabVideosIcon, index == TAB_VIDEOS);
+        styleTab(tabExtract, tabExtractLabel, tabExtractIcon, index == TAB_EXTRACT);
+        styleTab(tabGallery, tabGalleryLabel, tabGalleryIcon, index == TAB_GALLERY);
+        styleTab(tabSettings, tabSettingsLabel, tabSettingsIcon, index == TAB_SETTINGS);
+        styleTab(tabFiles, tabFilesLabel, tabFilesIcon, index == TAB_FILES);
+        styleTab(tabVideos, tabVideosLabel, tabVideosIcon, index == TAB_VIDEOS);
         if (index == TAB_GALLERY) {
             gallery.refresh();
         } else if (index == TAB_FILES) {
@@ -354,7 +359,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void styleTab(TextView label, ImageView icon, boolean selected) {
+    private void styleTab(View tab, TextView label, ImageView icon, boolean selected) {
+        if (tab != null) {
+            tab.setSelected(selected);
+        }
         int color = getColor(selected ? R.color.accent : R.color.muted);
         label.setTextColor(color);
         label.getPaint().setFakeBoldText(selected);
@@ -379,6 +387,14 @@ public class MainActivity extends Activity {
 
     CacheController cache() {
         return cache;
+    }
+
+    HistoryController history() {
+        return history;
+    }
+
+    UpdateController update() {
+        return update;
     }
 
     /** Runtime permissions needed to list and delete the public album copies. */
@@ -473,6 +489,18 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Called when a row in the 「最近提取」 card is tapped. */
+    void fillLinksFromHistory(String link) {
+        if (link == null || link.isEmpty() || linksInput == null) {
+            return;
+        }
+        linksInput.setText(link);
+        linksInput.setSelection(linksInput.getText().length());
+        clipboardHint.setText(R.string.history_filled);
+        clipboardHint.setVisibility(View.VISIBLE);
+        Toast.makeText(this, R.string.history_filled, Toast.LENGTH_SHORT).show();
+    }
+
     private String readClipboardText() {
         ClipboardManager clipboard =
                 (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -489,7 +517,7 @@ public class MainActivity extends Activity {
     private void pasteFromClipboard() {
         String text = readClipboardText();
         if (text.isEmpty()) {
-            Toast.makeText(this, "剪贴板为空", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.msg_clipboard_empty, Toast.LENGTH_SHORT).show();
             return;
         }
         String current = linksInput.getText().toString().trim();
@@ -517,7 +545,7 @@ public class MainActivity extends Activity {
         showTab(TAB_EXTRACT);
         linksInput.setText(text);
         if (linksInput.getText().length() > 0) {
-            Toast.makeText(this, "已粘贴分享内容, 点击开始提取", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.msg_shared_pasted, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -537,7 +565,7 @@ public class MainActivity extends Activity {
     private void startExtraction() {
         List<String> links = collectLinks();
         if (links.isEmpty()) {
-            Toast.makeText(this, "请先粘贴至少一个有效的抖音链接", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.msg_need_valid_link, Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -556,7 +584,7 @@ public class MainActivity extends Activity {
     private void beginExtraction(List<String> links) {
         File root = galleryRoot();
         if (!root.exists() && !root.mkdirs()) {
-            Toast.makeText(this, "输出目录无法创建", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.msg_output_dir_failed, Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -568,8 +596,8 @@ public class MainActivity extends Activity {
         setExtractionWorking(true);
         logView.setText("");
         postProgress(0, 100);
-        postLog("===== 开始提取, 共 " + links.size() + " 个链接 =====");
-        postStatus("正在处理");
+        postLog(getString(R.string.log_task_start, links.size()));
+        postStatus(getString(R.string.status_processing));
 
         String cookie = cookieInput.getText().toString();
         boolean includeVideo = downloadVideo.isChecked();
@@ -580,8 +608,8 @@ public class MainActivity extends Activity {
                     ? new Extractor(cookie, includeVideo)
                     : new Extractor(cookie, includeVideo, override);
         } catch (Throwable t) {
-            postLog("[失败] 提取器初始化失败: " + t.getClass().getSimpleName()
-                    + (t.getMessage() == null ? "" : ": " + t.getMessage()));
+            postLog(getString(R.string.log_init_failed, t.getClass().getSimpleName()
+                    + (t.getMessage() == null ? "" : ": " + t.getMessage())));
             finishExtraction(links.size(), false, new ArrayList<>());
             return;
         }
@@ -604,7 +632,7 @@ public class MainActivity extends Activity {
         }
         pendingStart = false;
         if (!granted) {
-            postLog("未授予存储权限, 图片仍会保存到应用私有目录");
+            postLog(getString(R.string.log_no_storage_permission));
         }
         startExtraction();
     }
@@ -615,7 +643,7 @@ public class MainActivity extends Activity {
         List<String> pdfPaths = new ArrayList<>();
 
         if (isStopRequested(instance)) {
-            postLog("[停止] 任务已停止");
+            postLog(getString(R.string.log_task_stopped));
             handler.post(() -> finishExtraction(0, true, new ArrayList<>()));
             return;
         }
@@ -624,29 +652,31 @@ public class MainActivity extends Activity {
             if (isStopRequested(instance) || worker == null
                     || Thread.currentThread().isInterrupted()) {
                 cancelled = true;
-                postLog("[停止] 任务已停止");
+                postLog(getString(R.string.log_task_stopped));
                 break;
             }
             String line = links.get(index);
+            String resolvedId = "";
             int current = index + 1;
-            postStatus("正在处理 " + current + "/" + links.size());
+            postStatus(getString(R.string.status_processing_n, current, links.size()));
             postProgress(index, links.size());
             postLog("---------- [" + current + "/" + links.size() + "] ----------");
             try {
                 Extractor.Result result;
                 String[] resolved = instance.resolvePublic(line, this::postLog);
                 String awemeId = resolved[0];
+                resolvedId = awemeId;
                 String kind = resolved[1];
                 if ("note".equals(kind)) {
                     try {
                         result = instance.fetchHttpPublic(line, awemeId, kind, this::postLog);
-                        postLog("[HTTP] 图文数据: " + result.imageUrls.size() + " 张图片");
+                        postLog(getString(R.string.log_http_note_data, result.imageUrls.size()));
                     } catch (Exception httpError) {
                         if (isStopRequested(instance)) {
                             throw httpError;
                         }
-                        postLog("[HTTP] " + httpError.getClass().getSimpleName() + ": "
-                                + httpError.getMessage() + "，尝试 WebView");
+                        postLog(getString(R.string.log_http_fallback,
+                                httpError.getClass().getSimpleName() + ": " + httpError.getMessage()));
                         WebViewFallback.Outcome wv = WebViewFallback.fetch(
                                 this, awemeId, this::postLog, instance::isStopped);
                         if (wv.hasImages()) {
@@ -662,11 +692,12 @@ public class MainActivity extends Activity {
                                 List<String> one = new ArrayList<>();
                                 one.add(imageUrl);
                                 result.imageCandidates.add(one);
-                                postLog("[WebView] 采纳图片: " + abbreviate(imageUrl, 80));
+                                postLog(getString(R.string.log_webview_adopt, abbreviate(imageUrl, 80)));
                             }
                         } else {
                             postLog(wv.error == null || wv.error.isEmpty()
-                                    ? "[WebView] 未获取到图片" : "[WebView] " + wv.error);
+                                    ? getString(R.string.log_webview_no_images)
+                                    : getString(R.string.log_webview_prefix, wv.error));
                             throw httpError;
                         }
                     }
@@ -676,6 +707,7 @@ public class MainActivity extends Activity {
                 Extractor.SavedResult saved = instance.saveResult(result, root, this::postLog);
                 lastSaveDir = saved.saveDir;
                 publishToGallery(saved.saveDir);
+                recordHistory(line, result.awemeId, result.desc, result.author, true, "");
                 File pdfFile = null;
                 if ("note".equals(result.kind) && saved.allImagesSaved()
                         && !instance.isStopped()) {
@@ -686,15 +718,18 @@ public class MainActivity extends Activity {
                 }
             } catch (InterruptedException e) {
                 cancelled = true;
-                postLog("[停止] 任务已停止");
+                postLog(getString(R.string.log_task_stopped));
                 break;
             } catch (Exception e) {
                 if (isStopRequested(instance)) {
                     cancelled = true;
-                    postLog("[停止] 任务已停止");
+                    postLog(getString(R.string.log_task_stopped));
                     break;
                 }
-                postLog("[失败] " + e.getClass().getSimpleName() + ": " + e.getMessage());
+                String reason = e.getClass().getSimpleName()
+                        + (e.getMessage() == null ? "" : ": " + e.getMessage());
+                postLog(getString(R.string.log_failure, reason));
+                recordHistory(line, resolvedId, "", "", false, reason);
                 fail++;
             }
         }
@@ -704,6 +739,14 @@ public class MainActivity extends Activity {
         final boolean finalCancelled = cancelled;
         final List<String> finalPdfPaths = pdfPaths;
         handler.post(() -> finishExtraction(finalFail, finalCancelled, finalPdfPaths));
+    }
+
+    private void recordHistory(String link, String awemeId, String title, String author,
+                               boolean ok, String message) {
+        HistoryController target = history;
+        if (target != null) {
+            target.record(link, awemeId, title, author, ok, message);
+        }
     }
 
     private boolean isStopRequested(Extractor instance) {
@@ -725,18 +768,18 @@ public class MainActivity extends Activity {
         try {
             File dir = pdfDirectory();
             if (!dir.exists() && !dir.mkdirs()) {
-                throw new IOException("PDF 目录无法创建: " + dir.getAbsolutePath());
+                throw new IOException(getString(R.string.err_pdf_dir_failed, dir.getAbsolutePath()));
             }
             String baseName = "图文_" + Extractor.safeName(result.desc, 40) + "_" + result.awemeId;
             File output = uniquePdfFile(dir, baseName);
-            postStatus("正在生成 PDF (" + saved.imageFiles.size() + " 页)");
+            postStatus(getString(R.string.status_pdf_generating, saved.imageFiles.size()));
             PdfExporter.exportFiles(this, saved.imageFiles, output, (current, total) ->
-                    postStatus("正在生成 PDF " + current + "/" + total));
-            postLog("PDF 完成 -> " + output.getAbsolutePath());
+                    postStatus(getString(R.string.status_pdf_progress, current, total)));
+            postLog(getString(R.string.log_pdf_done, output.getAbsolutePath()));
             return output;
         } catch (Throwable t) {
             String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
-            postLog("[失败] 自动生成 PDF: " + reason);
+            postLog(getString(R.string.log_auto_pdf_failed, reason));
             return null;
         }
     }
@@ -778,51 +821,52 @@ public class MainActivity extends Activity {
             }
         }
         if (published > 0) {
-            postLog("  已导出到手机相册: Pictures/" + GALLERY_ALBUM + " (" + published + " 个文件)");
+            postLog(getString(R.string.log_exported_to_album, GALLERY_ALBUM, published));
         } else {
-            postLog("  写入相册失败, 文件保留在: " + dir.getAbsolutePath());
+            postLog(getString(R.string.log_album_failed, dir.getAbsolutePath()));
         }
     }
 
     private void finishExtraction(int fail, boolean cancelled, List<String> pdfPaths) {
         List<String> paths = pdfPaths == null ? new ArrayList<>() : pdfPaths;
-        String pdfPart = paths.isEmpty() ? "" : ", " + paths.size() + " 个 PDF";
+        String pdfPart = paths.isEmpty() ? "" : getString(R.string.status_pdf_suffix, paths.size());
         postProgress(100, 100);
         // Gallery, status and buttons are updated before anything can observe
         // the finished state, so the UI is consistent the moment it is reported.
         refreshGallery();
 
         if (cancelled) {
-            setStatus((fail == 0 ? "已停止" : "已停止, " + fail + " 个失败") + pdfPart);
+            setStatus((fail == 0 ? getString(R.string.status_stopped)
+                    : getString(R.string.status_stopped_failed, fail)) + pdfPart);
             setExtractionWorking(false);
             if (!paths.isEmpty()) {
-                postLog("本次生成 " + paths.size() + " 个 PDF:");
+                postLog(getString(R.string.log_generated_pdfs, paths.size()));
                 for (String path : paths) {
-                    postLog("  " + path);
+                    postLog(getString(R.string.log_pdf_path, path));
                 }
             }
             return;
         }
 
         File saved = lastSaveDir;
-        String location = saved == null ? "" : "\n保存位置: " + saved.getAbsolutePath();
+        String location = saved == null ? "" : getString(R.string.log_save_location, saved.getAbsolutePath());
         if (fail == 0) {
-            setStatus("全部成功" + pdfPart);
+            setStatus(getString(R.string.status_all_success) + pdfPart);
             setExtractionWorking(false);
             AlertDialog.Builder builder = new AlertDialog.Builder(this)
                     .setTitle(R.string.app_name)
                     .setMessage(buildSummaryMessage(0, paths) + location)
                     .setPositiveButton(android.R.string.ok, null);
             if (hasPublishedMedia()) {
-                builder.setNeutralButton("查看图片", (dialog, which) -> openFirstResult());
+                builder.setNeutralButton(R.string.action_view_images, (dialog, which) -> openFirstResult());
             }
             builder.show();
         } else {
-            setStatus("结束, " + fail + " 个失败" + pdfPart);
+            setStatus(getString(R.string.status_finished_failed, fail) + pdfPart);
             setExtractionWorking(false);
             new AlertDialog.Builder(this)
                     .setTitle(R.string.app_name)
-                    .setMessage("任务结束, " + fail + " 个链接失败, 请查看日志" + location)
+                    .setMessage(getString(R.string.msg_task_finished_failed, fail, location))
                     .setPositiveButton(android.R.string.ok, null)
                     .show();
         }
@@ -831,20 +875,20 @@ public class MainActivity extends Activity {
     private String buildSummaryMessage(int fail, List<String> pdfPaths) {
         StringBuilder sb = new StringBuilder();
         if (fail == 0) {
-            sb.append("全部链接提取完成!");
+            sb.append(getString(R.string.summary_all_done));
         } else {
-            sb.append("任务结束, ").append(fail).append(" 个链接失败, 请查看日志");
+            sb.append(getString(R.string.summary_failed, fail));
         }
         if (pdfPaths.isEmpty()) {
-            sb.append("\n本次未生成 PDF");
+            sb.append(getString(R.string.summary_no_pdf));
         } else {
-            sb.append("\n本次生成 ").append(pdfPaths.size()).append(" 个 PDF");
+            sb.append(getString(R.string.summary_pdf_count, pdfPaths.size()));
             int show = Math.min(3, pdfPaths.size());
             for (int i = 0; i < show; i++) {
                 sb.append("\n").append(pdfPaths.get(i));
             }
             if (pdfPaths.size() > 3) {
-                sb.append("\n... 其余 ").append(pdfPaths.size() - 3).append(" 个见日志");
+                sb.append(getString(R.string.summary_more_pdfs, pdfPaths.size() - 3));
             }
         }
         return sb.toString();
@@ -874,7 +918,7 @@ public class MainActivity extends Activity {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(intent);
         } catch (Exception e) {
-            Toast.makeText(this, "无法打开图片: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.msg_cannot_open_image, e.getMessage()), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -884,7 +928,7 @@ public class MainActivity extends Activity {
         if (running != null) {
             running.stop();
         }
-        postLog("收到停止指令, 等待当前操作结束...");
+        postLog(getString(R.string.log_stop_requested));
         stopButton.setText(R.string.stopping);
         stopButton.setEnabled(false);
     }
@@ -911,7 +955,7 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(intent, REQUEST_PDF_IMAGES);
         } catch (Exception e) {
-            Toast.makeText(this, "无法打开图片选择器: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.msg_cannot_open_picker, e.getMessage()), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -936,7 +980,7 @@ public class MainActivity extends Activity {
         }
         pendingImages = uris;
         if (uris.isEmpty()) {
-            Toast.makeText(this, "没有选择图片", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.msg_no_images_picked, Toast.LENGTH_SHORT).show();
             return;
         }
         exportSelectedImages(uris);
@@ -945,7 +989,7 @@ public class MainActivity extends Activity {
     private void exportSelectedImages(List<Uri> uris) {
         File dir = pdfDirectory();
         if (!dir.exists() && !dir.mkdirs()) {
-            Toast.makeText(this, "PDF 目录无法创建", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.msg_output_dir_failed, Toast.LENGTH_SHORT).show();
             return;
         }
         String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
@@ -956,29 +1000,29 @@ public class MainActivity extends Activity {
         postProgress(0, 100);
         Thread pdfWorker = new Thread(() -> {
             try {
-                postStatus("正在转换 " + uris.size() + " 张图片");
-                postLog("开始图片转 PDF, 共 " + uris.size() + " 张");
+                postStatus(getString(R.string.status_converting_images, uris.size()));
+                postLog(getString(R.string.log_start_image_pdf, uris.size()));
                 PdfExporter.export(this, uris, output, (current, total) ->
                         postProgress(current, total));
-                postLog("PDF 完成 -> " + output.getAbsolutePath());
+                postLog(getString(R.string.log_pdf_done, output.getAbsolutePath()));
                 handler.post(() -> {
                     pdfButton.setEnabled(true);
                     postProgress(100, 100);
-                    postStatus("PDF 转换完成");
+                    postStatus(getString(R.string.status_pdf_done));
                     new AlertDialog.Builder(this)
                             .setTitle(R.string.app_name)
-                            .setMessage("PDF 已保存:\n" + output.getAbsolutePath())
+                            .setMessage(getString(R.string.msg_pdf_saved, output.getAbsolutePath()))
                             .setPositiveButton(android.R.string.ok, null)
                             .show();
                 });
             } catch (Exception e) {
-                postLog("[失败] 图片转 PDF: " + e.getMessage());
+                postLog(getString(R.string.log_image_pdf_failed, e.getMessage()));
                 handler.post(() -> {
                     pdfButton.setEnabled(true);
-                    postStatus("PDF 转换失败");
+                    postStatus(getString(R.string.status_pdf_failed));
                     new AlertDialog.Builder(this)
                             .setTitle(R.string.app_name)
-                            .setMessage("图片转 PDF 失败:\n" + e.getMessage())
+                            .setMessage(getString(R.string.msg_pdf_failed_detail, e.getMessage()))
                             .setPositiveButton(android.R.string.ok, null)
                             .show();
                 });

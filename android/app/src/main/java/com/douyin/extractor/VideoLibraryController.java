@@ -5,12 +5,15 @@ import android.graphics.Bitmap;
 import android.media.MediaMetadataRetriever;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.LruCache;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -74,6 +77,9 @@ final class VideoLibraryController {
     private final ListView listView;
     private final Button selectAll;
     private final Button deleteButton;
+    private final EditText searchInput;
+    private final Button sortButton;
+    private final View searchRow;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService workers = Executors.newFixedThreadPool(2);
@@ -84,8 +90,11 @@ final class VideoLibraryController {
         }
     };
 
+    private final List<Entry> allEntries = new ArrayList<>();
+    /** Filtered and sorted view of {@link #allEntries} shown by the adapter. */
     private final List<Entry> entries = new ArrayList<>();
     private final Set<String> selectedKeys = new LinkedHashSet<>();
+    private ListQuery.SortMode sortMode = ListQuery.SortMode.DEFAULT;
     private final VideoAdapter adapter = new VideoAdapter();
 
     private volatile String lastMessage;
@@ -99,6 +108,26 @@ final class VideoLibraryController {
         listView = root.findViewById(R.id.videos_list);
         selectAll = root.findViewById(R.id.videos_select_all);
         deleteButton = root.findViewById(R.id.videos_delete);
+        searchInput = root.findViewById(R.id.videos_search);
+        sortButton = root.findViewById(R.id.videos_sort);
+        searchRow = (View) searchInput.getParent();
+        sortMode = activity.settings().videosSort();
+        updateSortUi();
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                onQueryChanged();
+            }
+        });
+        sortButton.setOnClickListener(v -> cycleSort());
 
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((parent, view, position, id) -> play(position));
@@ -130,18 +159,64 @@ final class VideoLibraryController {
     }
 
     void refresh() {
-        entries.clear();
-        entries.addAll(loadEntries());
+        allEntries.clear();
+        allEntries.addAll(loadEntries());
         Set<String> alive = new LinkedHashSet<>();
-        for (Entry entry : entries) {
+        for (Entry entry : allEntries) {
             alive.add(entry.key);
         }
         selectedKeys.retainAll(alive);
+        applyQuery();
         updateSummary();
         updateLayout();
         adapter.notifyDataSetChanged();
         updateSelectionUi();
         loadDurations();
+    }
+
+    private void updateSortUi() {
+        sortButton.setText(activity.getString(R.string.sort_label, sortMode.label()));
+    }
+
+    private void cycleSort() {
+        sortMode = sortMode.next();
+        activity.settings().setVideosSort(sortMode);
+        updateSortUi();
+        onQueryChanged();
+    }
+
+    /** Test seam: applies a sort mode without cycling the chip. */
+    void setSortMode(ListQuery.SortMode mode) {
+        sortMode = mode == null ? ListQuery.SortMode.DEFAULT : mode;
+        activity.settings().setVideosSort(sortMode);
+        updateSortUi();
+        onQueryChanged();
+    }
+
+    private void onQueryChanged() {
+        applyQuery();
+        updateSummary();
+        updateLayout();
+        adapter.notifyDataSetChanged();
+        updateSelectionUi();
+    }
+
+    /** Rebuilds the visible list from all downloaded videos using query and sort mode. */
+    private void applyQuery() {
+        String query = searchInput.getText().toString();
+        List<Entry> visible = ListQuery.filter(allEntries, query,
+                entry -> entry.title + "\n" + entry.author + "\n" + entry.file.getName());
+        ListQuery.sort(visible, sortMode,
+                entry -> entry.title.isEmpty() ? entry.file.getName() : entry.title,
+                entry -> entry.lastModified,
+                entry -> entry.size);
+        entries.clear();
+        entries.addAll(visible);
+        Set<String> visibleKeys = new LinkedHashSet<>();
+        for (Entry entry : entries) {
+            visibleKeys.add(entry.key);
+        }
+        selectedKeys.retainAll(visibleKeys);
     }
 
     private List<Entry> loadEntries() {
@@ -156,7 +231,7 @@ final class VideoLibraryController {
 
     /** Reads the duration of each entry off the UI thread, then repaints. */
     private void loadDurations() {
-        for (Entry entry : entries) {
+        for (Entry entry : allEntries) {
             if (entry.durationMs >= 0) {
                 continue;
             }
@@ -168,7 +243,7 @@ final class VideoLibraryController {
                 }
                 target.durationMs = duration;
                 ui.post(() -> {
-                    if (!entries.contains(target)) {
+                    if (!allEntries.contains(target)) {
                         return;
                     }
                     updateSummary();
@@ -200,14 +275,14 @@ final class VideoLibraryController {
     }
 
     private void updateSummary() {
-        if (entries.isEmpty()) {
+        if (allEntries.isEmpty()) {
             summary.setText(R.string.videos_summary_empty);
             return;
         }
         long totalBytes = 0;
         long totalDuration = 0;
         boolean hasDuration = false;
-        for (Entry entry : entries) {
+        for (Entry entry : allEntries) {
             totalBytes += entry.size;
             if (entry.durationMs > 0) {
                 totalDuration += entry.durationMs;
@@ -217,13 +292,15 @@ final class VideoLibraryController {
         String size = LocalFileOps.formatSize(totalBytes);
         if (hasDuration) {
             summary.setText(activity.getString(R.string.videos_summary_duration,
-                    entries.size(), size, VideoLibraryOps.formatDuration(totalDuration)));
+                    allEntries.size(), size, VideoLibraryOps.formatDuration(totalDuration)));
         } else {
-            summary.setText(activity.getString(R.string.videos_summary, entries.size(), size));
+            summary.setText(activity.getString(R.string.videos_summary, allEntries.size(), size));
         }
     }
 
     private void updateLayout() {
+        boolean noMatch = !allEntries.isEmpty() && entries.isEmpty();
+        empty.setText(noMatch ? R.string.search_no_result : R.string.videos_empty);
         boolean isEmpty = entries.isEmpty();
         empty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
         listView.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
@@ -413,6 +490,22 @@ final class VideoLibraryController {
 
     Button deleteButton() {
         return deleteButton;
+    }
+
+    EditText searchView() {
+        return searchInput;
+    }
+
+    Button sortButton() {
+        return sortButton;
+    }
+
+    ListQuery.SortMode sortMode() {
+        return sortMode;
+    }
+
+    int totalEntryCount() {
+        return allEntries.size();
     }
 
     // ------------------------------------------------------------------
