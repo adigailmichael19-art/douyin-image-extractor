@@ -300,4 +300,15 @@
     <string name="text_editor_invalid_name">请输入 .txt 或 .md 文件名</string>
     <string name="text_editor_save_failed">保存失败：%1$s</string>
     <string name="text_editor_default_name">未命名.txt</string>
+
+    <!-- 5.0：资源中心多功能区与本地提取加速 -->
+    <string name="tab_library">资源库</string>
+    <string name="library_title">资源中心</string>
+    <string name="library_summary_empty">暂无作品、视频或文件</string>
+    <string name="library_summary">作品 %1$d · 视频 %2$d · 文件 %3$d · 共 %4$s</string>
+    <string name="speed_title">提取加速</string>
+    <string name="speed_status_empty">暂无提速数据，完成一次提取后开始本地学习</string>
+    <string name="speed_status_detail">当前并发 %1$d · 平均每张 %2$s · 已学习 %3$d 次</string>
+    <string name="log_speed_plan">加速策略：%1$d 路并发下载 %2$d 张图片</string>
+    <string name="speed_help">根据本机历史提取耗时自动选择图片并发数，迭代调整到更快档位；数据只保存在本地。</string>
 </resources>

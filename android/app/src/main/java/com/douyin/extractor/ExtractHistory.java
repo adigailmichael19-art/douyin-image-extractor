@@ -27,9 +27,16 @@ final class ExtractHistory {
         final long timeMillis;
         final boolean ok;
         final String message;
+        /** Wall time of the extraction attempt; 0 for records saved by older versions. */
+        final long durationMs;
 
         Record(String link, String awemeId, String title, String author,
                long timeMillis, boolean ok, String message) {
+            this(link, awemeId, title, author, timeMillis, ok, message, 0L);
+        }
+
+        Record(String link, String awemeId, String title, String author,
+               long timeMillis, boolean ok, String message, long durationMs) {
             this.link = link == null ? "" : link;
             this.awemeId = awemeId == null ? "" : awemeId;
             this.title = title == null ? "" : title;
@@ -37,6 +44,7 @@ final class ExtractHistory {
             this.timeMillis = timeMillis;
             this.ok = ok;
             this.message = message == null ? "" : message;
+            this.durationMs = Math.max(0L, durationMs);
         }
 
         /** Dedupe key: the work id when known, otherwise the link itself. */
@@ -53,6 +61,7 @@ final class ExtractHistory {
             json.put("time", timeMillis);
             json.put("ok", ok);
             json.put("message", message);
+            json.put("duration_ms", durationMs);
             return json;
         }
 
@@ -67,7 +76,8 @@ final class ExtractHistory {
                     json.optString("author", ""),
                     json.optLong("time", 0L),
                     json.optBoolean("ok", false),
-                    json.optString("message", ""));
+                    json.optString("message", ""),
+                    json.optLong("duration_ms", 0L));
             if (record.link.isEmpty() && record.awemeId.isEmpty()) {
                 return null;
             }

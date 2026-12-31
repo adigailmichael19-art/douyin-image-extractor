@@ -114,13 +114,18 @@ public class MainActivityV40InstrumentedTest extends MainActivityTestBase {
     // ------------------------------------------------------------------
 
     public void testDockKeepsFiveTabsAndAddsGlassToolEntry() {
+        // 5.0：底部玻璃坞保留三个主入口（提取 / 资源库 / 设置）+ 工具入口；
+        // 原图库 / 视频库 / 文件三个页面合并进资源库的分段控件。
         ViewGroup bar = activity.findViewById(R.id.tab_bar);
-        assertEquals(5, bar.getChildCount());
+        assertEquals(3, bar.getChildCount());
         assertEquals(R.id.tab_extract, bar.getChildAt(0).getId());
-        assertEquals(R.id.tab_gallery, bar.getChildAt(1).getId());
-        assertEquals(R.id.tab_videos, bar.getChildAt(2).getId());
-        assertEquals(R.id.tab_files, bar.getChildAt(3).getId());
-        assertEquals(R.id.tab_settings, bar.getChildAt(4).getId());
+        assertEquals(R.id.tab_library, bar.getChildAt(1).getId());
+        assertEquals(R.id.tab_settings, bar.getChildAt(2).getId());
+        ViewGroup segments = activity.findViewById(R.id.library_segment_items);
+        assertEquals(3, segments.getChildCount());
+        assertEquals(R.id.tab_gallery, segments.getChildAt(0).getId());
+        assertEquals(R.id.tab_videos, segments.getChildAt(1).getId());
+        assertEquals(R.id.tab_files, segments.getChildAt(2).getId());
         assertEquals(View.VISIBLE, visibility(R.id.bottom_dock));
         assertEquals(View.VISIBLE, visibility(R.id.tool_dock_button));
         assertEquals(View.VISIBLE, visibility(R.id.dock_blur));

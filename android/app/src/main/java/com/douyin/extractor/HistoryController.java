@@ -50,8 +50,14 @@ final class HistoryController {
     /** Adds a finished attempt (worker or main thread) and refreshes the card. */
     void record(String link, String awemeId, String title, String author,
                 boolean ok, String message) {
+        record(link, awemeId, title, author, ok, message, 0L);
+    }
+
+    /** Same as {@link #record(String, String, String, String, boolean, String)} with timing. */
+    void record(String link, String awemeId, String title, String author,
+                boolean ok, String message, long durationMs) {
         ExtractHistory.Record entry = new ExtractHistory.Record(
-                link, awemeId, title, author, System.currentTimeMillis(), ok, message);
+                link, awemeId, title, author, System.currentTimeMillis(), ok, message, durationMs);
         history.add(entry);
         store.save(history);
         runOnUi(this::render);

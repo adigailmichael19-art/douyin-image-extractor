@@ -291,6 +291,7 @@ final class FileManagerController {
     private void updateSummary() {
         if (allEntries.isEmpty()) {
             summary.setText(R.string.files_summary_empty);
+            activity.onResourceDataChanged();
             return;
         }
         int pdf = 0;
@@ -325,6 +326,7 @@ final class FileManagerController {
         }
         summary.setText(activity.getString(R.string.files_summary_total, parts.toString(),
                 LocalFileOps.formatSize(total)));
+        activity.onResourceDataChanged();
     }
 
     private void updateLayout() {
@@ -628,6 +630,14 @@ final class FileManagerController {
 
     int totalEntryCount() {
         return allEntries.size();
+    }
+
+    long totalBytes() {
+        long total = 0;
+        for (Entry entry : allEntries) {
+            total += entry.size;
+        }
+        return total;
     }
 
     // ------------------------------------------------------------------

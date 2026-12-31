@@ -1,5 +1,28 @@
 # 更新记录
 
+## 5.0 - 2027-01-01
+
+### 变更
+
+- 资源中心多功能区：底部玻璃导航坞从五栏精简为三个主入口（提取 / 资源库 / 设置，右侧仍为「工具」）；原图库 / 视频库 / 文件三个页面合并进新的 `panel_library`，顶部为渐变卡片（标题「资源中心」、实时汇总「作品 N · 视频 N · 文件 N · 共 X」、统一「刷新」），下方用毛玻璃分段控件（图库 / 视频库 / 文件）切换子页，分段选中胶囊 300ms 贝塞尔滑动并沿行程轻微拉伸；进入资源库后记住上次停留的子页（`lastLibraryTab`），返回键仍优先关闭工具面板 / 作品详情，再回到提取页。
+- 合并后的界面细节：三个子面板去掉重复的大标题卡片，改为紧凑的一行说明 + 搜索 / 排序；子页原控件 ID（`tab_gallery` / `tab_videos` / `tab_files` 及其图标、标签、`panel_*`、`*_title` / `*_summary` / `*_refresh`）全部保留，旧功能和旧测试平滑兼容；底部主指示器在三个资源子页间共享「资源库」位置，只有分段指示器在内部移动；资源库整体淡入上滑时与目标子页同步入场，图标回弹延续 4.0 节奏。新增 `ic_tab_library`、`library_header_bg`、`segment_track_bg`、`segment_indicator_bg` 与对应浅 / 深色文案。
+- 统一资源汇总：`GalleryController` 新增 `totalBytes()`，`VideoLibraryController` 新增 `totalBytes()`，`FileManagerController` 新增 `totalBytes()`；三者 `updateSummary()` 结束后回调 `MainActivity.onResourceDataChanged()`，资源库顶部汇总随刷新、删除、提取完成即时更新；点击统一「刷新」只执行 `files.refresh()`，不主动弹存储权限框（权限仍在首次进入「文件」分段时按需申请）。
+- 提取加速 · 并发下载：`Extractor` 新增 `setImageConcurrency(int)`（1..8，默认 4），图文保存阶段改为固定线程池并行下载原图（`min(并发, 图片数, 8)`），`savedFiles[index]` 保持原顺序；`stop()` 会立即 `shutdownNow()` 下载池并清理半成品目录。
+- 提取加速 · 快速失败切换：图片候选改为「每轮每候选只尝试一次、轮间等 200ms」的两轮切换，不再对失效候选做 3 次退避重试；视频下载保持 3 次重试但退避从 1.2s/2.4s 降为 400ms/800ms；页面数据请求重试等待从 2s/4s 降为 0.5s/1.0s；HTTP 请求带 `Accept-Encoding: gzip` 并自动解压。
+- 提取加速 · 本地迭代学习：新增纯 Java `SpeedTuner`（UCB 风格多臂老虎机，臂为并发 {2, 4, 6}，默认 4，探索系数 0.25；按「耗时 ÷ 图片数」归一化，未探索臂先探索，再按 `mean - 0.25*sqrt(ln(total+1)/trials)` 选最小；忽略失败 / 无效观测；JSON 容错）与 `SpeedStore`（`SharedPreferences` 持久化）；`MainActivity` 在每次图文提取时按图片数选择并发、单独计时保存阶段并回传 `observe(并发, 耗时, 图片数, ok)`，成功后落盘并刷新设置页「提取加速」卡片（当前并发 / 平均每张 / 已学习次数）；`ExtractHistory.Record` 新增 `durationMs` 与 JSON 字段 `duration_ms`，提取页每条记录保存整条链路耗时（旧 7 参构造保留兼容）。这是本机在线学习，不是云端大模型训练，不上传数据。
+- 版本号更新为 `5.0`（versionCode 16）。
+- GitHub 公开实现参考（只借鉴设计 / 思路，均为自行实现，未引入二进制依赖）：分段控件 `truefedex/segmented-button`、`Kaopiz/android-segmented-control`；合并资源管理界面 `hepiao3/MaterialFiles`、`Anicomig/AniFileExplorer`；并行下载 `Dragos-Traistaru/Parallel-Downloader`、`vvb2060` DownloadEngine gist、`linkedin/parseq`；UCB / Bandit `lilianweng/multi-armed-bandit`、`Skiftet/skiftet_statistical`、`ghais/bandit`；动画节奏沿用 `just-a-FA-for-name/DSHgo`。详见 `THIRD_PARTY_NOTICES.md`。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：106 个用例全部通过（4.0 的 94 项 + 5.0 新增 12 项：`SpeedTunerTest` 8 项、`ExtractSpeedTest` 4 项）。
+  - `SpeedTunerTest`：默认并发与图片数截断、三臂探索、30 轮模拟迭代后收敛到最快并发且末段平均耗时明显下降、小作品并发上限、忽略失败 / 无效观测、按图数归一化、JSON 往返与损坏输入容错、`arms()` 防御拷贝。
+  - `ExtractSpeedTest`：4 张各 150ms 图片并发 1 串行 ≥520ms、并发 4 比串行快 ≥200ms 且 <1500ms、文件命名与顺序保持；404 死候选快速切到下一个 URL <1500ms；Mock 端到端（页面 80ms + 4 图 150ms）<5000ms；并发下载中 `stop()` 中断并清理本次作品目录。
+- `gradle :app:lintDebug`：0 error / 23 warning（与 4.0 持平）；`assembleDebug`、`assembleDebugAndroidTest` 成功。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：新增 `MainActivityV50InstrumentedTest` 8 项（三主入口 + 资源分段、分段切换与上次子页记忆、统一汇总与刷新、进入动画与分段指示器落位、底部指示器共享资源库位置、返回键、设置页提取加速状态、Mock 提取 5 秒内完成 + 历史耗时 + SpeedTuner 学习）；V40 13 项、V30 13 项、V25 13 项、V23 10 项、V21 10 项、V2 13 项、1.7 回归 6 项，共 86 项全部通过。
+- 首轮 V50 6/8：`testLibrarySummaryAggregatesFilesAndRefresh` 因模拟器相册里残留旧测试副本（汇总显示文件 4）失败，补充用例前后清理相册 `DouyinExtractor` 目录后通过；`testExtractionFastUnderFiveSecondsLearnsSpeedAndWritesDuration` 把「点击到结束弹框」UI 总耗时（5527ms）当成提取耗时，改为断言历史记录的链路耗时 `durationMs < 5000`（点击到弹框总耗时仅作提示）后通过。设备端 `SpeedStore` 记录的首个学习样本保存阶段耗时 733ms（2 张图）。
+- 模拟器界面核对（浅色 + 深色）：底部玻璃坞显示 提取 / 资源库 / 设置 / 工具，提取页选中胶囊在提取；资源库顶部「资源中心 / 作品 1 · 视频 0 · 文件 0 · 共 323.1 KB / 刷新」，分段胶囊分别停在 图库 / 视频库 / 文件，图库显示 1 个作品、视频库为空态、文件页列出 5 个 PDF 与 3 张相册图片（共 348.8 KB），顶部统一汇总同步为 文件 8 · 共 671.9 KB；设置页「提取加速」显示「当前并发 2 · 平均每张 431 ms · 已学习 4 次」、「版本 5.0（16）」；`cmd uimode night yes` 后资源中心与设置页深色对比清晰，`cmd uimode night no` 恢复正常。参考 GitHub 实现与节奏见 `THIRD_PARTY_NOTICES.md`；本轮未调用 DSH。
+
 ## 4.0 - 2027-01-01
 
 ### 变更

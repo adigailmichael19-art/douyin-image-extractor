@@ -48,22 +48,21 @@ public class MainActivityV25InstrumentedTest extends MainActivityTestBase {
     }
 
     // ------------------------------------------------------------------
-    // 五栏页签
+    // 5.0 起：底部三个主入口，图库/视频库/文件收进「资源库」分段
     // ------------------------------------------------------------------
 
     public void testBottomBarHasFiveTabsWithVideoLibraryThird() {
         assertEquals(View.VISIBLE, visibility(R.id.tab_extract));
+        assertEquals(View.VISIBLE, visibility(R.id.tab_library));
+        assertEquals(View.VISIBLE, visibility(R.id.tab_settings));
+        ViewGroup bar = activity.findViewById(R.id.tab_bar);
+        assertEquals(3, bar.getChildCount());
+        assertEquals(R.id.tab_extract, bar.getChildAt(0).getId());
+        assertEquals(R.id.tab_library, bar.getChildAt(1).getId());
+        assertEquals(R.id.tab_settings, bar.getChildAt(2).getId());
         assertEquals(View.VISIBLE, visibility(R.id.tab_gallery));
         assertEquals(View.VISIBLE, visibility(R.id.tab_videos));
         assertEquals(View.VISIBLE, visibility(R.id.tab_files));
-        assertEquals(View.VISIBLE, visibility(R.id.tab_settings));
-        ViewGroup bar = activity.findViewById(R.id.tab_bar);
-        assertEquals(5, bar.getChildCount());
-        assertEquals(R.id.tab_extract, bar.getChildAt(0).getId());
-        assertEquals(R.id.tab_gallery, bar.getChildAt(1).getId());
-        assertEquals(R.id.tab_videos, bar.getChildAt(2).getId());
-        assertEquals(R.id.tab_files, bar.getChildAt(3).getId());
-        assertEquals(R.id.tab_settings, bar.getChildAt(4).getId());
         assertEquals("视频库", text(R.id.tab_videos_label));
 
         clickView(R.id.tab_videos);

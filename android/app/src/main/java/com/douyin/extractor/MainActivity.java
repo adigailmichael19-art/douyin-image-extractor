@@ -15,12 +15,14 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.view.animation.PathInterpolator;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -46,10 +48,12 @@ public class MainActivity extends Activity {
     static final int TAB_SETTINGS = 2;
     static final int TAB_FILES = 3;
     static final int TAB_VIDEOS = 4;
+    /** 虚拟主入口：资源库（内部恢复上次的图库/视频库/文件子页）。 */
+    static final int TAB_LIBRARY = 5;
 
-    /** Bottom bar order: 提取 / 图库 / 视频库 / 文件 / 设置. */
-    private static final int[] TAB_ORDER = {
-            TAB_EXTRACT, TAB_GALLERY, TAB_VIDEOS, TAB_FILES, TAB_SETTINGS,
+    /** Every panel/sheet that takes part in tab transitions. */
+    private static final int[] RESET_TABS = {
+            TAB_EXTRACT, TAB_GALLERY, TAB_VIDEOS, TAB_FILES, TAB_SETTINGS, TAB_LIBRARY,
     };
 
     private static final int REQUEST_PDF_IMAGES = 1001;
@@ -86,21 +90,33 @@ public class MainActivity extends Activity {
     private View panelSettings;
     private View panelFiles;
     private View panelVideos;
+    private View panelLibrary;
     private View tabExtract;
     private View tabGallery;
+    private View tabLibrary;
     private View tabSettings;
     private View tabFiles;
     private View tabVideos;
     private TextView tabExtractLabel;
     private TextView tabGalleryLabel;
+    private TextView tabLibraryLabel;
     private TextView tabSettingsLabel;
     private TextView tabFilesLabel;
     private TextView tabVideosLabel;
     private ImageView tabExtractIcon;
     private ImageView tabGalleryIcon;
+    private ImageView tabLibraryIcon;
     private ImageView tabSettingsIcon;
     private ImageView tabFilesIcon;
     private ImageView tabVideosIcon;
+    private TextView librarySummary;
+    private View librarySegment;
+    private View librarySegmentIndicator;
+    private View librarySegmentItems;
+    private ValueAnimator segmentIndicatorAnimator;
+    private float segmentIndicatorTargetX = Float.NaN;
+    private boolean segmentPendingRetry;
+    private int lastLibraryTab = TAB_GALLERY;
     private int currentTab = TAB_EXTRACT;
     private boolean tabsInitialised;
     private View contentRoot;
@@ -108,6 +124,10 @@ public class MainActivity extends Activity {
     private View tabIndicator;
     private ValueAnimator tabIndicatorAnimator;
     private float tabIndicatorTargetX = Float.NaN;
+
+    private SpeedTuner speedTuner;
+    private SpeedStore speedStore;
+    private TextView speedStatus;
 
     private CheckBox clipboardSwitch;
 
@@ -204,23 +224,34 @@ public class MainActivity extends Activity {
         panelSettings = findViewById(R.id.panel_settings);
         panelFiles = findViewById(R.id.panel_files);
         panelVideos = findViewById(R.id.panel_videos);
+        panelLibrary = findViewById(R.id.panel_library);
         tabExtract = findViewById(R.id.tab_extract);
         tabGallery = findViewById(R.id.tab_gallery);
+        tabLibrary = findViewById(R.id.tab_library);
         tabSettings = findViewById(R.id.tab_settings);
         tabFiles = findViewById(R.id.tab_files);
         tabVideos = findViewById(R.id.tab_videos);
         tabExtractLabel = findViewById(R.id.tab_extract_label);
         tabGalleryLabel = findViewById(R.id.tab_gallery_label);
+        tabLibraryLabel = findViewById(R.id.tab_library_label);
         tabSettingsLabel = findViewById(R.id.tab_settings_label);
         tabFilesLabel = findViewById(R.id.tab_files_label);
         tabVideosLabel = findViewById(R.id.tab_videos_label);
         tabExtractIcon = findViewById(R.id.tab_extract_icon);
         tabGalleryIcon = findViewById(R.id.tab_gallery_icon);
+        tabLibraryIcon = findViewById(R.id.tab_library_icon);
         tabSettingsIcon = findViewById(R.id.tab_settings_icon);
         tabFilesIcon = findViewById(R.id.tab_files_icon);
         tabVideosIcon = findViewById(R.id.tab_videos_icon);
+        librarySummary = findViewById(R.id.library_summary);
+        librarySegment = findViewById(R.id.library_segment);
+        librarySegmentIndicator = findViewById(R.id.library_segment_indicator);
+        librarySegmentItems = findViewById(R.id.library_segment_items);
+        speedStatus = findViewById(R.id.speed_status);
 
         clipboardSwitch = findViewById(R.id.clipboard_switch);
+        speedStore = new SpeedStore(this);
+        speedTuner = speedStore.load();
 
         gallery = new GalleryController(this, panelGallery);
         files = new FileManagerController(this, panelFiles);
@@ -247,12 +278,18 @@ public class MainActivity extends Activity {
         findViewById(R.id.open_gallery_button).setOnClickListener(v -> showTab(TAB_GALLERY));
 
         tabExtract.setOnClickListener(v -> showTab(TAB_EXTRACT));
+        tabLibrary.setOnClickListener(v -> showTab(lastLibraryTab));
         tabGallery.setOnClickListener(v -> showTab(TAB_GALLERY));
         tabVideos.setOnClickListener(v -> showTab(TAB_VIDEOS));
         tabFiles.setOnClickListener(v -> showTab(TAB_FILES));
         tabSettings.setOnClickListener(v -> showTab(TAB_SETTINGS));
+        View libraryRefresh = findViewById(R.id.library_refresh);
+        if (libraryRefresh != null) {
+            libraryRefresh.setOnClickListener(v -> refreshLibraryAll());
+        }
 
         bindSettings();
+        refreshSpeedStatus();
         showTab(TAB_EXTRACT);
         handleIncomingIntent(getIntent());
     }
@@ -292,22 +329,32 @@ public class MainActivity extends Activity {
     }
 
     void showTab(int index) {
+        if (index == TAB_LIBRARY) {
+            index = lastLibraryTab;
+        }
         if (tools != null && tools.isOpen()) {
             tools.closeSheet(false);
         }
         boolean animate = tabsInitialised && index != currentTab;
+        int previous = currentTab;
         tabsInitialised = true;
         currentTab = index;
+        if (isLibraryTab(index)) {
+            lastLibraryTab = index;
+        }
+        boolean inLibrary = isLibraryTab(index);
         panelExtract.setVisibility(index == TAB_EXTRACT ? View.VISIBLE : View.GONE);
-        panelGallery.setVisibility(index == TAB_GALLERY ? View.VISIBLE : View.GONE);
         panelSettings.setVisibility(index == TAB_SETTINGS ? View.VISIBLE : View.GONE);
-        panelFiles.setVisibility(index == TAB_FILES ? View.VISIBLE : View.GONE);
+        panelLibrary.setVisibility(inLibrary ? View.VISIBLE : View.GONE);
+        panelGallery.setVisibility(index == TAB_GALLERY ? View.VISIBLE : View.GONE);
         panelVideos.setVisibility(index == TAB_VIDEOS ? View.VISIBLE : View.GONE);
+        panelFiles.setVisibility(index == TAB_FILES ? View.VISIBLE : View.GONE);
         styleTab(tabExtract, tabExtractLabel, tabExtractIcon, index == TAB_EXTRACT);
-        styleTab(tabGallery, tabGalleryLabel, tabGalleryIcon, index == TAB_GALLERY);
+        styleTab(tabLibrary, tabLibraryLabel, tabLibraryIcon, inLibrary);
         styleTab(tabSettings, tabSettingsLabel, tabSettingsIcon, index == TAB_SETTINGS);
-        styleTab(tabFiles, tabFilesLabel, tabFilesIcon, index == TAB_FILES);
+        styleTab(tabGallery, tabGalleryLabel, tabGalleryIcon, index == TAB_GALLERY);
         styleTab(tabVideos, tabVideosLabel, tabVideosIcon, index == TAB_VIDEOS);
+        styleTab(tabFiles, tabFilesLabel, tabFilesIcon, index == TAB_FILES);
         if (index == TAB_GALLERY) {
             gallery.refresh();
         } else if (index == TAB_FILES) {
@@ -316,31 +363,121 @@ public class MainActivity extends Activity {
             videos.onShown();
         } else if (index == TAB_SETTINGS) {
             cache.onShown();
+            refreshSpeedStatus();
         }
-        animateTabChange(index, animate);
-        updateTabIndicator(animate);
+        if (inLibrary) {
+            updateLibrarySummary();
+        }
+        animateTabChange(previous, index, animate);
+        boolean mainChanged = mainTabOf(previous) != mainTabOf(index);
+        updateTabIndicator(animate && mainChanged);
+        boolean librarySubChanged = isLibraryTab(previous) && isLibraryTab(index);
+        updateSegmentIndicator(animate && librarySubChanged);
+    }
+
+    private static boolean isLibraryTab(int index) {
+        return index == TAB_GALLERY || index == TAB_VIDEOS || index == TAB_FILES;
+    }
+
+    /** Maps a panel index to the primary bottom-dock entry that owns it. */
+    private static int mainTabOf(int index) {
+        if (isLibraryTab(index)) {
+            return TAB_LIBRARY;
+        }
+        return index == TAB_SETTINGS ? TAB_SETTINGS : TAB_EXTRACT;
     }
 
     private View tabForTab(int index) {
-        switch (index) {
-            case TAB_GALLERY:
-                return tabGallery;
+        switch (mainTabOf(index)) {
+            case TAB_LIBRARY:
+                return tabLibrary;
             case TAB_SETTINGS:
                 return tabSettings;
-            case TAB_FILES:
-                return tabFiles;
-            case TAB_VIDEOS:
-                return tabVideos;
             default:
                 return tabExtract;
         }
+    }
+
+    private View segmentForTab(int index) {
+        switch (index) {
+            case TAB_GALLERY:
+                return tabGallery;
+            case TAB_VIDEOS:
+                return tabVideos;
+            case TAB_FILES:
+                return tabFiles;
+            default:
+                return null;
+        }
+    }
+
+    void refreshLibraryAll() {
+        if (gallery != null) {
+            gallery.refresh();
+        }
+        if (videos != null) {
+            videos.refresh();
+        }
+        if (files != null) {
+            files.refresh();
+        }
+        updateLibrarySummary();
+    }
+
+    void updateLibrarySummary() {
+        if (librarySummary == null) {
+            return;
+        }
+        int works = gallery == null ? 0 : gallery.totalWorkCount();
+        int videoCount = videos == null ? 0 : videos.totalEntryCount();
+        int fileCount = files == null ? 0 : files.totalEntryCount();
+        long bytes = 0;
+        if (gallery != null) {
+            bytes += gallery.totalBytes();
+        }
+        if (videos != null) {
+            bytes += videos.totalBytes();
+        }
+        if (files != null) {
+            bytes += files.totalBytes();
+        }
+        if (works == 0 && videoCount == 0 && fileCount == 0) {
+            librarySummary.setText(R.string.library_summary_empty);
+        } else {
+            librarySummary.setText(getString(R.string.library_summary, works, videoCount,
+                    fileCount, LocalFileOps.formatSize(bytes)));
+        }
+    }
+
+    /** Called by the resource controllers whenever their lists or summaries change. */
+    void onResourceDataChanged() {
+        if (librarySummary != null && isLibraryTab(currentTab)) {
+            updateLibrarySummary();
+        }
+    }
+
+    private void refreshSpeedStatus() {
+        if (speedStatus == null || speedTuner == null) {
+            return;
+        }
+        int trials = speedTuner.totalTrials();
+        if (trials == 0) {
+            speedStatus.setText(R.string.speed_status_empty);
+            return;
+        }
+        double perImage = speedTuner.preferredPerImageMs();
+        String time = perImage >= 1000.0
+                ? String.format(Locale.ROOT, "%.1f s", perImage / 1000.0)
+                : String.format(Locale.ROOT, "%.0f ms", perImage);
+        speedStatus.setText(getString(R.string.speed_status_detail,
+                speedTuner.preferredConcurrency(), time, trials));
     }
 
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    /** Slides the shared glass pill to the selected tab, stretching slightly in flight. */
+    /** Slides the shared glass pill to the selected primary tab, stretching slightly in flight. */
     private void updateTabIndicator(boolean animate) {
         if (tabIndicator == null || tabIndicator.getParent() == null) {
             return;
@@ -363,9 +500,8 @@ public class MainActivity extends Activity {
         int width = Math.max(dp(24), tab.getWidth() - dp(12));
         int height = Math.max(dp(24), bottomDock.getHeight() - dp(16));
         android.view.ViewGroup.LayoutParams raw = tabIndicator.getLayoutParams();
-        if (raw instanceof android.widget.FrameLayout.LayoutParams) {
-            android.widget.FrameLayout.LayoutParams lp =
-                    (android.widget.FrameLayout.LayoutParams) raw;
+        if (raw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
             if (lp.width != width || lp.height != height || lp.topMargin != dp(8)) {
                 lp.width = width;
                 lp.height = height;
@@ -405,6 +541,78 @@ public class MainActivity extends Activity {
         tabIndicatorAnimator.start();
     }
 
+    /** Moves the frosted segment pill inside the resource centre. */
+    private void updateSegmentIndicator(boolean animate) {
+        if (librarySegment == null || librarySegmentIndicator == null
+                || librarySegmentItems == null) {
+            return;
+        }
+        final View target = segmentForTab(currentTab);
+        if (target == null || !isLibraryTab(currentTab)) {
+            return;
+        }
+        final int targetTab = currentTab;
+        if (librarySegment.getWidth() <= 0 || target.getWidth() <= 0
+                || librarySegmentItems.getWidth() <= 0) {
+            if (!segmentPendingRetry) {
+                segmentPendingRetry = true;
+                librarySegment.post(() -> {
+                    segmentPendingRetry = false;
+                    if (isLibraryTab(currentTab)) {
+                        updateSegmentIndicator(false);
+                    }
+                });
+            }
+            return;
+        }
+        int width = Math.max(dp(32), target.getWidth() - dp(4));
+        int height = Math.max(dp(24), librarySegment.getHeight() - dp(8));
+        android.view.ViewGroup.LayoutParams raw = librarySegmentIndicator.getLayoutParams();
+        if (raw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
+            if (lp.width != width || lp.height != height) {
+                lp.width = width;
+                lp.height = height;
+                lp.topMargin = dp(4);
+                lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+                librarySegmentIndicator.setLayoutParams(lp);
+            }
+        }
+        float targetX = librarySegmentItems.getLeft() + target.getLeft()
+                + (target.getWidth() - width) / 2f;
+        if (segmentIndicatorAnimator != null) {
+            segmentIndicatorAnimator.cancel();
+            segmentIndicatorAnimator = null;
+        }
+        if (!animate || Float.isNaN(segmentIndicatorTargetX)) {
+            librarySegmentIndicator.setTranslationX(targetX);
+            librarySegmentIndicator.setScaleX(1f);
+            segmentIndicatorTargetX = targetX;
+            return;
+        }
+        final float from = librarySegmentIndicator.getTranslationX();
+        final float to = targetX;
+        segmentIndicatorTargetX = to;
+        if (Math.abs(from - to) < 1f) {
+            librarySegmentIndicator.setTranslationX(to);
+            librarySegmentIndicator.setScaleX(1f);
+            return;
+        }
+        final float travel = Math.min(1f, Math.abs(to - from) / (float) Math.max(1, target.getWidth()));
+        segmentIndicatorAnimator = ValueAnimator.ofFloat(0f, 1f);
+        segmentIndicatorAnimator.setDuration(300L);
+        segmentIndicatorAnimator.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
+        segmentIndicatorAnimator.addUpdateListener(animation -> {
+            if (currentTab != targetTab) {
+                return;
+            }
+            float t = (float) animation.getAnimatedValue();
+            librarySegmentIndicator.setTranslationX(from + (to - from) * t);
+            librarySegmentIndicator.setScaleX(1f + 0.18f * travel * (float) Math.sin(Math.PI * t));
+        });
+        segmentIndicatorAnimator.start();
+    }
+
     private View panelForTab(int index) {
         switch (index) {
             case TAB_GALLERY:
@@ -415,6 +623,8 @@ public class MainActivity extends Activity {
                 return panelFiles;
             case TAB_VIDEOS:
                 return panelVideos;
+            case TAB_LIBRARY:
+                return panelLibrary;
             default:
                 return panelExtract;
         }
@@ -430,6 +640,19 @@ public class MainActivity extends Activity {
                 return tabFilesIcon;
             case TAB_VIDEOS:
                 return tabVideosIcon;
+            case TAB_LIBRARY:
+                return tabLibraryIcon;
+            default:
+                return tabExtractIcon;
+        }
+    }
+
+    private ImageView bottomIconForTab(int index) {
+        switch (mainTabOf(index)) {
+            case TAB_LIBRARY:
+                return tabLibraryIcon;
+            case TAB_SETTINGS:
+                return tabSettingsIcon;
             default:
                 return tabExtractIcon;
         }
@@ -441,8 +664,8 @@ public class MainActivity extends Activity {
      * first, so an interrupted animation never leaves a half-faded view behind.
      * Visibility itself is switched synchronously in {@link #showTab(int)}.
      */
-    private void animateTabChange(int index, boolean animate) {
-        for (int tab : TAB_ORDER) {
+    private void animateTabChange(int previous, int index, boolean animate) {
+        for (int tab : RESET_TABS) {
             View panel = panelForTab(tab);
             ImageView icon = iconForTab(tab);
             if (panel != null) {
@@ -461,34 +684,57 @@ public class MainActivity extends Activity {
         if (!animate) {
             return;
         }
-        View target = panelForTab(index);
-        ImageView icon = iconForTab(index);
-        if (target == null) {
-            return;
-        }
-        float offset = 18f * getResources().getDisplayMetrics().density;
-        target.setAlpha(0f);
-        target.setTranslationY(offset);
-        target.setScaleX(0.985f);
-        target.setScaleY(0.985f);
-        target.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(340L)
-                .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f))
-                .start();
-        if (icon != null) {
-            icon.setScaleX(0.78f);
-            icon.setScaleY(0.78f);
-            icon.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(420L)
-                    .setInterpolator(new OvershootInterpolator(1.6f))
+        final float offset = 18f * getResources().getDisplayMetrics().density;
+        if (isLibraryTab(index) && !isLibraryTab(previous) && panelLibrary != null) {
+            panelLibrary.animate().cancel();
+            panelLibrary.setAlpha(0f);
+            panelLibrary.setTranslationY(offset * 0.66f);
+            panelLibrary.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(300L)
+                    .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f))
                     .start();
         }
+        View target = panelForTab(index);
+        if (target != null) {
+            target.animate().cancel();
+            target.setAlpha(0f);
+            target.setTranslationY(offset);
+            target.setScaleX(0.985f);
+            target.setScaleY(0.985f);
+            target.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(340L)
+                    .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f))
+                    .start();
+        }
+        ImageView icon = bottomIconForTab(index);
+        animateIconPop(icon);
+        if (isLibraryTab(index)) {
+            ImageView segmentIcon = iconForTab(index);
+            if (segmentIcon != icon) {
+                animateIconPop(segmentIcon);
+            }
+        }
+    }
+
+    private void animateIconPop(ImageView icon) {
+        if (icon == null) {
+            return;
+        }
+        icon.animate().cancel();
+        icon.setScaleX(0.78f);
+        icon.setScaleY(0.78f);
+        icon.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(420L)
+                .setInterpolator(new OvershootInterpolator(1.6f))
+                .start();
     }
 
     private void styleTab(View tab, TextView label, ImageView icon, boolean selected) {
@@ -527,6 +773,14 @@ public class MainActivity extends Activity {
 
     UpdateController update() {
         return update;
+    }
+
+    SpeedTuner speedTuner() {
+        return speedTuner;
+    }
+
+    SpeedStore speedStore() {
+        return speedStore;
     }
 
     ToolSheetController tools() {
@@ -796,6 +1050,7 @@ public class MainActivity extends Activity {
             }
             String line = links.get(index);
             String resolvedId = "";
+            long linkStart = SystemClock.elapsedRealtime();
             int current = index + 1;
             postStatus(getString(R.string.status_processing_n, current, links.size()));
             postProgress(index, links.size());
@@ -843,10 +1098,30 @@ public class MainActivity extends Activity {
                 } else {
                     result = instance.fetchHttpPublic(line, awemeId, kind, this::postLog);
                 }
+                int plannedConcurrency = 1;
+                int imageCount = result.imageCandidates == null ? 0 : result.imageCandidates.size();
+                if ("note".equals(result.kind) && imageCount > 0
+                        && speedTuner != null) {
+                    plannedConcurrency = speedTuner.chooseConcurrency(imageCount);
+                    instance.setImageConcurrency(plannedConcurrency);
+                    postLog(getString(R.string.log_speed_plan, plannedConcurrency, imageCount));
+                }
+                long saveStart = SystemClock.elapsedRealtime();
                 Extractor.SavedResult saved = instance.saveResult(result, root, this::postLog);
+                long saveElapsed = SystemClock.elapsedRealtime() - saveStart;
+                if ("note".equals(result.kind) && imageCount > 0 && saved != null && saved.ok > 0
+                        && speedTuner != null) {
+                    speedTuner.observe(plannedConcurrency, saveElapsed, imageCount, true);
+                    if (speedStore != null) {
+                        speedStore.save(speedTuner);
+                    }
+                    handler.post(this::refreshSpeedStatus);
+                }
+                long linkElapsed = SystemClock.elapsedRealtime() - linkStart;
                 lastSaveDir = saved.saveDir;
                 publishToGallery(saved.saveDir);
-                recordHistory(line, result.awemeId, result.desc, result.author, true, "");
+                recordHistory(line, result.awemeId, result.desc, result.author, true, "",
+                        linkElapsed);
                 File pdfFile = null;
                 if ("note".equals(result.kind) && saved.allImagesSaved()
                         && !instance.isStopped()) {
@@ -868,7 +1143,8 @@ public class MainActivity extends Activity {
                 String reason = e.getClass().getSimpleName()
                         + (e.getMessage() == null ? "" : ": " + e.getMessage());
                 postLog(getString(R.string.log_failure, reason));
-                recordHistory(line, resolvedId, "", "", false, reason);
+                recordHistory(line, resolvedId, "", "", false, reason,
+                        SystemClock.elapsedRealtime() - linkStart);
                 fail++;
             }
         }
@@ -882,9 +1158,14 @@ public class MainActivity extends Activity {
 
     private void recordHistory(String link, String awemeId, String title, String author,
                                boolean ok, String message) {
+        recordHistory(link, awemeId, title, author, ok, message, 0L);
+    }
+
+    private void recordHistory(String link, String awemeId, String title, String author,
+                               boolean ok, String message, long durationMs) {
         HistoryController target = history;
         if (target != null) {
-            target.record(link, awemeId, title, author, ok, message);
+            target.record(link, awemeId, title, author, ok, message, durationMs);
         }
     }
 

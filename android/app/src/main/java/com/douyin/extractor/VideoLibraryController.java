@@ -277,6 +277,7 @@ final class VideoLibraryController {
     private void updateSummary() {
         if (allEntries.isEmpty()) {
             summary.setText(R.string.videos_summary_empty);
+            activity.onResourceDataChanged();
             return;
         }
         long totalBytes = 0;
@@ -296,6 +297,7 @@ final class VideoLibraryController {
         } else {
             summary.setText(activity.getString(R.string.videos_summary, allEntries.size(), size));
         }
+        activity.onResourceDataChanged();
     }
 
     private void updateLayout() {
@@ -506,6 +508,14 @@ final class VideoLibraryController {
 
     int totalEntryCount() {
         return allEntries.size();
+    }
+
+    long totalBytes() {
+        long total = 0;
+        for (Entry entry : allEntries) {
+            total += entry.size;
+        }
+        return total;
     }
 
     // ------------------------------------------------------------------

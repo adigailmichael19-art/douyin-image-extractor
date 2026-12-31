@@ -684,6 +684,7 @@ final class GalleryController {
             summary.setText(activity.getString(R.string.gallery_summary,
                     allWorks.size(), images));
         }
+        activity.onResourceDataChanged();
     }
 
     private void updateLayout() {
@@ -931,5 +932,31 @@ final class GalleryController {
 
     int totalWorkCount() {
         return allWorks.size();
+    }
+
+    /** Total bytes on disk for every downloaded work directory. */
+    long totalBytes() {
+        long total = 0;
+        for (Work work : allWorks) {
+            total += directoryBytes(work.dir);
+        }
+        return total;
+    }
+
+    private static long directoryBytes(File dir) {
+        if (dir == null || !dir.exists()) {
+            return 0;
+        }
+        if (dir.isFile()) {
+            return dir.length();
+        }
+        long total = 0;
+        File[] children = dir.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                total += directoryBytes(child);
+            }
+        }
+        return total;
     }
 }

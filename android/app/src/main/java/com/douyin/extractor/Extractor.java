@@ -12,6 +12,11 @@ import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.zip.GZIPInputStream;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -135,6 +140,8 @@ public final class Extractor {
     private final boolean wantVideo;
     private final Map<String, String> cookies = new LinkedHashMap<>();
     private volatile boolean stopped;
+    private volatile int imageConcurrency = 4;
+    private volatile ExecutorService activeDownloadPool;
     private boolean cookiesReady;
 
     public Extractor(String cookie, boolean wantVideo) {
@@ -150,6 +157,15 @@ public final class Extractor {
 
     public void stop() {
         stopped = true;
+        ExecutorService pool = activeDownloadPool;
+        if (pool != null) {
+            pool.shutdownNow();
+        }
+    }
+
+    /** Number of parallel connections used for a note's images (1..8). */
+    void setImageConcurrency(int concurrency) {
+        imageConcurrency = Math.max(1, Math.min(8, concurrency));
     }
 
     public boolean isStopped() {
@@ -445,9 +461,11 @@ public final class Extractor {
                     parseCookieHeader(cookieSeed);
                     ensureVisitorCookies(logger);
                 }
-                long waitSeconds = 2L * (attempt + 1);
-                logger.log("  " + waitSeconds + " 秒后进行第 " + (attempt + 2) + " 次尝试...");
-                Thread.sleep(waitSeconds * 1000L);
+                // Shorter first backoff (500ms / 1s) keeps typical failures well
+                // inside the 5-second target while still giving a flaky page a retry.
+                long waitMs = 500L * (attempt + 1);
+                logger.log("  " + (waitMs / 1000.0) + " 秒后进行第 " + (attempt + 2) + " 次尝试...");
+                Thread.sleep(waitMs);
             }
         }
         throw new ExtractorException("无法获取作品数据, 可能触发风控; 可填写 Cookie 后重试");
@@ -714,19 +732,66 @@ public final class Extractor {
             List<File> imageFiles = new ArrayList<>();
             if ("note".equals(result.kind)) {
                 int total = result.imageCandidates.size();
-                logger.log("图文笔记共 " + total + " 张图片, 开始下载...");
+                int workers = Math.max(1, Math.min(Math.min(imageConcurrency, total), 8));
+                logger.log("图文笔记共 " + total + " 张图片, 开始下载 (并发 " + workers + ")...");
+                final File[] savedFiles = new File[total];
+                final int threads = workers;
+                if (threads <= 1 || total <= 1) {
+                    for (int i = 0; i < total; i++) {
+                        checkStopped();
+                        List<String> candidates = result.imageCandidates.get(i);
+                        logger.log("  (" + (i + 1) + "/" + total + ") 下载中...");
+                        savedFiles[i] = downloadImage(candidates, saveDir, i + 1, logger);
+                    }
+                } else {
+                    ExecutorService pool = Executors.newFixedThreadPool(threads, r -> {
+                        Thread thread = new Thread(r, "douyin-image-download");
+                        thread.setDaemon(true);
+                        return thread;
+                    });
+                    activeDownloadPool = pool;
+                    List<Future<?>> futures = new ArrayList<>();
+                    try {
+                        for (int i = 0; i < total; i++) {
+                            final int index = i;
+                            final List<String> candidates = result.imageCandidates.get(i);
+                            futures.add(pool.submit(() -> {
+                                if (stopped) {
+                                    return;
+                                }
+                                logger.log("  (" + (index + 1) + "/" + total + ") 下载中...");
+                                try {
+                                    savedFiles[index] = downloadImage(candidates, saveDir, index + 1, logger);
+                                } catch (RuntimeException e) {
+                                    logger.log("  (" + (index + 1) + "/" + total + ") 下载异常: "
+                                            + e.getMessage());
+                                }
+                            }));
+                        }
+                        for (Future<?> future : futures) {
+                            try {
+                                future.get();
+                            } catch (InterruptedException e) {
+                                pool.shutdownNow();
+                                Thread.currentThread().interrupt();
+                                throw e;
+                            } catch (ExecutionException e) {
+                                logger.log("  图片下载任务异常: " + e.getCause());
+                            }
+                        }
+                    } finally {
+                        pool.shutdownNow();
+                        activeDownloadPool = null;
+                    }
+                }
+                checkStopped();
                 int ok = 0;
-                for (int i = 0; i < total; i++) {
-                    checkStopped();
-                    List<String> candidates = result.imageCandidates.get(i);
-                    logger.log("  (" + (i + 1) + "/" + total + ") 下载中...");
-                    File saved = downloadImage(candidates, saveDir, i + 1, logger);
+                for (File saved : savedFiles) {
                     if (saved != null) {
                         ok++;
                         imageFiles.add(saved);
                     }
                 }
-                checkStopped();
                 logger.log("图片完成: " + ok + "/" + total + " 张 -> " + saveDir);
                 if (ok == 0) {
                     throw new ExtractorException("图片全部下载失败, 可稍后重试或填写 Cookie");
@@ -771,17 +836,32 @@ public final class Extractor {
         dir.delete();
     }
 
+    /**
+     * Fast candidate failover: try every CDN URL once before spending time on a
+     * second round, and use a single attempt per URL in round one. Replaces the
+     * old 3 x 1.2s/2.4s backoff per dead candidate that easily cost 4+ seconds.
+     */
     private File downloadImage(List<String> candidates, File dir, int index, Logger logger) {
-        for (String url : candidates) {
-            if (stopped) {
-                return null;
+        for (int round = 0; round < 2; round++) {
+            for (String url : candidates) {
+                if (stopped) {
+                    return null;
+                }
+                String ext = extensionFor(url);
+                File target = new File(dir, String.format(Locale.ROOT, "%03d%s", index, ext));
+                if (download(url, target, 1, 0L)) {
+                    return target;
+                }
+                logger.log("    候选地址失败, 尝试下一个");
             }
-            String ext = extensionFor(url);
-            File target = new File(dir, String.format(Locale.ROOT, "%03d%s", index, ext));
-            if (download(url, target)) {
-                return target;
+            if (round == 0) {
+                try {
+                    Thread.sleep(200L);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
             }
-            logger.log("    候选地址失败, 尝试下一个");
         }
         return null;
     }
@@ -800,8 +880,12 @@ public final class Extractor {
     }
 
     private boolean download(String url, File target) {
+        return download(url, target, 3, 400L);
+    }
+
+    private boolean download(String url, File target, int maxAttempts, long retryBaseMs) {
         File part = new File(target.getParentFile(), target.getName() + ".part");
-        for (int attempt = 0; attempt < 3; attempt++) {
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
             if (stopped) {
                 return false;
             }
@@ -822,14 +906,16 @@ public final class Extractor {
                 if (part.exists()) {
                     part.delete();
                 }
-                if (attempt == 2) {
+                if (attempt + 1 >= maxAttempts) {
                     return false;
                 }
-                try {
-                    Thread.sleep(1200L * (attempt + 1));
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    return false;
+                if (retryBaseMs > 0L) {
+                    try {
+                        Thread.sleep(retryBaseMs * (attempt + 1));
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        return false;
+                    }
                 }
             }
         }
@@ -904,13 +990,25 @@ public final class Extractor {
         HttpURLConnection connection = null;
         try {
             connection = openConnection(url, ua, timeoutMs);
+            // Share pages are large HTML documents; gzip cuts their transfer size
+            // substantially on mobile networks (readAll handles the decoded stream).
+            connection.setRequestProperty("Accept-Encoding", "gzip");
             int code = connection.getResponseCode();
             absorbCookies(connection);
-            InputStream input = code >= 400
+            InputStream raw = code >= 400
                     ? connection.getErrorStream() : connection.getInputStream();
             String body = "";
-            if (input != null) {
-                body = readAll(input);
+            if (raw != null) {
+                InputStream input = raw;
+                String encoding = connection.getContentEncoding();
+                if (encoding != null && encoding.toLowerCase(Locale.ROOT).contains("gzip")) {
+                    input = new GZIPInputStream(raw);
+                }
+                try {
+                    body = readAll(input);
+                } finally {
+                    input.close();
+                }
             }
             return new FetchResult(body, connection.getURL().toString(), code);
         } finally {
