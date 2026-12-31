@@ -1,12 +1,14 @@
 package com.douyin.extractor;
 
 import android.Manifest;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Outline;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -14,8 +16,10 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
+import android.view.animation.PathInterpolator;
 import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -99,6 +103,11 @@ public class MainActivity extends Activity {
     private ImageView tabVideosIcon;
     private int currentTab = TAB_EXTRACT;
     private boolean tabsInitialised;
+    private View contentRoot;
+    private View bottomDock;
+    private View tabIndicator;
+    private ValueAnimator tabIndicatorAnimator;
+    private float tabIndicatorTargetX = Float.NaN;
 
     private CheckBox clipboardSwitch;
 
@@ -109,6 +118,7 @@ public class MainActivity extends Activity {
     private CacheController cache;
     private HistoryController history;
     private UpdateController update;
+    private ToolSheetController tools;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Thread worker;
@@ -142,6 +152,14 @@ public class MainActivity extends Activity {
         return outputDir(Environment.DIRECTORY_DOCUMENTS, "douyin_pdfs");
     }
 
+    File docDirectory() {
+        File base = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
+        if (base == null) {
+            base = getFilesDir();
+        }
+        return new File(base, "douyin_docs");
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -151,6 +169,11 @@ public class MainActivity extends Activity {
         }
         setContentView(R.layout.activity_main);
         settings = AppSettings.from(this);
+        contentRoot = findViewById(R.id.content_root);
+        bottomDock = findViewById(R.id.bottom_dock);
+        tabIndicator = findViewById(R.id.tab_indicator);
+        applyRoundOutline(bottomDock, 24f);
+        applyRoundOutline(findViewById(R.id.tool_sheet), 28f);
 
         linksInput = findViewById(R.id.links_input);
         if (BuildConfig.DEBUG) {
@@ -206,6 +229,7 @@ public class MainActivity extends Activity {
         HistoryStore historyStore = new HistoryStore(this);
         history = new HistoryController(this, historyStore.load(), historyStore);
         update = new UpdateController(this, panelSettings);
+        tools = new ToolSheetController(this, (View) contentRoot.getParent());
 
         extractButton.setOnClickListener(v -> startExtraction());
         stopButton.setOnClickListener(v -> stopExtraction());
@@ -253,7 +277,24 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void applyRoundOutline(View view, final float radiusDp) {
+        if (view == null) {
+            return;
+        }
+        view.setClipToOutline(true);
+        view.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View target, Outline outline) {
+                outline.setRoundRect(0, 0, target.getWidth(), target.getHeight(),
+                        radiusDp * getResources().getDisplayMetrics().density);
+            }
+        });
+    }
+
     void showTab(int index) {
+        if (tools != null && tools.isOpen()) {
+            tools.closeSheet(false);
+        }
         boolean animate = tabsInitialised && index != currentTab;
         tabsInitialised = true;
         currentTab = index;
@@ -277,6 +318,91 @@ public class MainActivity extends Activity {
             cache.onShown();
         }
         animateTabChange(index, animate);
+        updateTabIndicator(animate);
+    }
+
+    private View tabForTab(int index) {
+        switch (index) {
+            case TAB_GALLERY:
+                return tabGallery;
+            case TAB_SETTINGS:
+                return tabSettings;
+            case TAB_FILES:
+                return tabFiles;
+            case TAB_VIDEOS:
+                return tabVideos;
+            default:
+                return tabExtract;
+        }
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    /** Slides the shared glass pill to the selected tab, stretching slightly in flight. */
+    private void updateTabIndicator(boolean animate) {
+        if (tabIndicator == null || tabIndicator.getParent() == null) {
+            return;
+        }
+        final View tabBar = findViewById(R.id.tab_bar);
+        final View tab = tabForTab(currentTab);
+        if (tabBar == null || tab == null) {
+            return;
+        }
+        final int targetTab = currentTab;
+        if (tabBar.getWidth() <= 0 || tab.getWidth() <= 0 || bottomDock == null
+                || bottomDock.getHeight() <= 0) {
+            tabBar.post(() -> {
+                if (currentTab == targetTab) {
+                    updateTabIndicator(false);
+                }
+            });
+            return;
+        }
+        int width = Math.max(dp(24), tab.getWidth() - dp(12));
+        int height = Math.max(dp(24), bottomDock.getHeight() - dp(16));
+        android.view.ViewGroup.LayoutParams raw = tabIndicator.getLayoutParams();
+        if (raw instanceof android.widget.FrameLayout.LayoutParams) {
+            android.widget.FrameLayout.LayoutParams lp =
+                    (android.widget.FrameLayout.LayoutParams) raw;
+            if (lp.width != width || lp.height != height || lp.topMargin != dp(8)) {
+                lp.width = width;
+                lp.height = height;
+                lp.topMargin = dp(8);
+                lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+                tabIndicator.setLayoutParams(lp);
+            }
+        }
+        int targetX = tabBar.getLeft() + tab.getLeft() + dp(6);
+        if (tabIndicatorAnimator != null) {
+            tabIndicatorAnimator.cancel();
+            tabIndicatorAnimator = null;
+        }
+        if (!animate || Float.isNaN(tabIndicatorTargetX)) {
+            tabIndicator.setTranslationX(targetX);
+            tabIndicator.setScaleX(1f);
+            tabIndicatorTargetX = targetX;
+            return;
+        }
+        final float from = tabIndicator.getTranslationX();
+        final float to = targetX;
+        tabIndicatorTargetX = to;
+        if (Math.abs(from - to) < 1f) {
+            tabIndicator.setTranslationX(to);
+            tabIndicator.setScaleX(1f);
+            return;
+        }
+        final float travel = Math.min(1f, Math.abs(to - from) / (float) Math.max(1, dp(80)));
+        tabIndicatorAnimator = ValueAnimator.ofFloat(0f, 1f);
+        tabIndicatorAnimator.setDuration(320L);
+        tabIndicatorAnimator.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
+        tabIndicatorAnimator.addUpdateListener(animation -> {
+            float t = (float) animation.getAnimatedValue();
+            tabIndicator.setTranslationX(from + (to - from) * t);
+            tabIndicator.setScaleX(1f + 0.24f * travel * (float) Math.sin(Math.PI * t));
+        });
+        tabIndicatorAnimator.start();
     }
 
     private View panelForTab(int index) {
@@ -323,6 +449,8 @@ public class MainActivity extends Activity {
                 panel.animate().cancel();
                 panel.setAlpha(1f);
                 panel.setTranslationY(0f);
+                panel.setScaleX(1f);
+                panel.setScaleY(1f);
             }
             if (icon != null) {
                 icon.animate().cancel();
@@ -338,23 +466,27 @@ public class MainActivity extends Activity {
         if (target == null) {
             return;
         }
-        float offset = 12f * getResources().getDisplayMetrics().density;
+        float offset = 18f * getResources().getDisplayMetrics().density;
         target.setAlpha(0f);
         target.setTranslationY(offset);
+        target.setScaleX(0.985f);
+        target.setScaleY(0.985f);
         target.animate()
                 .alpha(1f)
                 .translationY(0f)
-                .setDuration(220L)
-                .setInterpolator(new DecelerateInterpolator())
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(340L)
+                .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f))
                 .start();
         if (icon != null) {
-            icon.setScaleX(0.82f);
-            icon.setScaleY(0.82f);
+            icon.setScaleX(0.78f);
+            icon.setScaleY(0.78f);
             icon.animate()
                     .scaleX(1f)
                     .scaleY(1f)
-                    .setDuration(300L)
-                    .setInterpolator(new OvershootInterpolator(1.5f))
+                    .setDuration(420L)
+                    .setInterpolator(new OvershootInterpolator(1.6f))
                     .start();
         }
     }
@@ -397,6 +529,10 @@ public class MainActivity extends Activity {
         return update;
     }
 
+    ToolSheetController tools() {
+        return tools;
+    }
+
     /** Runtime permissions needed to list and delete the public album copies. */
     String[] albumPermissions() {
         if (Build.VERSION.SDK_INT >= 33) {
@@ -436,6 +572,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (tools != null && tools.closeIfOpen()) {
+            return;
+        }
         if (currentTab == TAB_GALLERY && gallery.isWorkOpen()) {
             gallery.closeWork();
             return;
@@ -946,7 +1085,7 @@ public class MainActivity extends Activity {
         clearInputButton.setEnabled(!working);
     }
 
-    private void openImagePicker() {
+    void openImagePicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("image/*");

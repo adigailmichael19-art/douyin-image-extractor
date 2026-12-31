@@ -1,5 +1,22 @@
 # 更新记录
 
+## 4.0 - 2027-01-01
+
+### 变更
+
+- 底部功能区：底部导航改为玻璃导航坞（五栏仍为 提取 / 图库 / 视频库 / 文件 / 设置，右侧新增「工具」入口）；选中胶囊改为共享滑动指示器，切换时沿行程拉伸滑动，页签面板改用贝塞尔缓出淡入上滑 + 轻缩放，图标回弹；工具入口打开底部玻璃工具面板（遮罩淡入、面板上滑缩放、标题自右淡入、8 个工具卡片错峰出现），支持按钮 / 遮罩 / 返回键收起。
+- 高斯模糊：新增 `BlurBackdropView` 截取内容区并缩小采样，Android 12+ 使用系统 `RenderEffect.createBlurEffect`，旧系统使用 Stack Blur（移植自 wasabeef/Blurry，Mario Klingemann 算法，Apache-2.0）；仅当采样画面改变时触发重绘，用于导航坞与工具面板的实时毛玻璃背景。设计与动画分别参考 GitHub 上的 Dimezis/BlurView 与 just-a-FA-for-name/DSHgo（详见 `THIRD_PARTY_NOTICES.md`）。
+- 文档工具：新增底部工具面板与 8 个常用文档处理工具——图片转 PDF、合并 PDF、拆分 PDF（提取指定页码 / 逐页拆分）、页面编辑（`PdfEditorActivity`：缩略图、左/右转、上移/下移、删除，另存 `<原名>_已编辑.pdf`）、添加水印（斜向半透明水印 / 页脚文字）、PDF 转图片（每页 JPG）、压缩 PDF（重渲染 + JPEG 重编码，`JpegPdfWriter` 自写 PDF 1.4 DCTDecode）、文本编辑（`TextEditorActivity`：新建 / 修改 `.txt` / `.md`，UTF-8 保存到 `Documents/douyin_docs/`）。
+- PDF 工具核心：新增 `PdfTools`（基于框架 `PdfRenderer` / `PdfDocument` 的合并、按页复制、水印 / 文字、转图片、压缩）与纯 Java `PdfPagePlan`、`PageRange`、`JpegPdfWriter`、`StackBlur`、`ToolCatalog`；不引入任何第三方二进制依赖。
+- 其他：`ToolSheetController` 管理工具面板动画与各工具选择 / 进度 / 结果提示弹窗；`MainActivity` 新增页签指示器动画、返回键优先关闭工具面板；版本号更新为 `4.0`（versionCode 15）；新增 `THIRD_PARTY_NOTICES.md`。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：94 个用例全部通过（3.0 的 68 项 + 4.0 新增 26 项：`StackBlurTest` 5、`PageRangeTest` 6、`PdfPagePlanTest` 7、`JpegPdfWriterTest` 4、`ToolCatalogTest` 4）。
+- `gradle :app:lintDebug`：0 error / 23 warning（低于 3.0 的 24 warning）；`assembleDebug`、`assembleDebugAndroidTest` 成功。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：`MainActivityV40InstrumentedTest` 13 项、`MainActivityV30InstrumentedTest` 13 项（版本断言改为读取 `BuildConfig.VERSION_NAME`）、`MainActivityV25InstrumentedTest` 13 项、`MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityInstrumentedTest` 6 项、`MainActivityV2InstrumentedTest` 13 项全部通过。
+- 模拟器界面核对（浅色 + 深色）：见 `android/README.md` 验收记录。
+
 ## 3.0 - 2027-01-01
 
 ### 变更

@@ -407,7 +407,7 @@ public class MainActivityV30InstrumentedTest extends MainActivityTestBase {
             assertTrue(activity.update().button().isEnabled());
             assertEquals("检查更新", activity.update().button().getText().toString());
             String status = activity.update().statusView().getText().toString();
-            assertTrue(status, status.contains("9.9.0") && status.contains("3.0"));
+            assertTrue(status, status.contains("9.9.0") && status.contains(BuildConfig.VERSION_NAME));
             AlertDialog dialog = activity.update().dialog();
             assertNotNull("发现新版本应弹出对话框", dialog);
             assertTrue(dialog.isShowing());

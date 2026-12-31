@@ -23,4 +23,8 @@
     <color name="ripple_on_primary">#33FFFFFF</color>
     <color name="ripple_danger">#33A8402C</color>
     <color name="image_selected_fill">#33176C6B</color>
+    <color name="glass_dock_tint">#B3F7FAF9</color>
+    <color name="glass_sheet_tint">#B8F7FBFA</color>
+    <color name="glass_stroke">#99FFFFFF</color>
+    <color name="scrim">#33101817</color>
 </resources>
