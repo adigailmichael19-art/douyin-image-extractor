@@ -23,6 +23,7 @@ class MockPlatformServer:
         self.failures = {}          # path_prefix -> remaining failures
         self.fail_status = 503
         self.files = {}             # path -> bytes
+        self.pages = {}             # path -> (bytes, content_type)
         self.active_requests = 0
         self.max_active_requests = 0
         self.bytes_served = {}      # path -> int
@@ -88,6 +89,11 @@ class MockPlatformServer:
         if not path.startswith("/"):
             path = "/" + path
         self.files[path] = data
+
+    def add_page(self, path: str, html: str, content_type: str = "text/html; charset=utf-8"):
+        if not path.startswith("/"):
+            path = "/" + path
+        self.pages[path] = (html.encode("utf-8"), content_type)
 
     def _record(self, handler, method: str):
         parsed = urlparse(handler.path)
@@ -228,6 +234,10 @@ class MockPlatformServer:
                     self._send_json(handler, 200, {
                         "code": 0, "data": {"list": {"vlist": []},
                                             "page": {"count": 0}}})
+                return
+            page = self.pages.get(path)
+            if page is not None:
+                self._send_bytes(handler, page[0], page[1])
                 return
             data = self.files.get(path)
             if data is None:

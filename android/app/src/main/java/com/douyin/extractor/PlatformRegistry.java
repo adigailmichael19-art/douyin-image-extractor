@@ -9,6 +9,7 @@ final class PlatformRegistry {
 
     static final String DOUYIN = ContentItem.PLATFORM_DOUYIN;
     static final String BILIBILI = ContentItem.PLATFORM_BILIBILI;
+    static final String GENERIC = ContentItem.PLATFORM_GENERIC;
 
     private PlatformRegistry() {
     }
@@ -28,7 +29,14 @@ final class PlatformRegistry {
         if (DOUYIN.equals(platform)) {
             return "抖音";
         }
+        if (GENERIC.equals(platform)) {
+            return "通用平台";
+        }
         return "未知平台";
+    }
+
+    static ContentItem extractGeneric(String rawText, Extractor.Logger logger) throws Exception {
+        return GenericWebAdapter.extract(rawText, logger);
     }
 
     static ContentItem extractBilibili(String rawText, String cookie,

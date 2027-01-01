@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var PLATFORM_LABELS = { douyin: "抖音", bilibili: "B站" };
+  var PLATFORM_LABELS = { douyin: "抖音", bilibili: "B站", generic: "通用平台" };
   var KIND_LABELS = { note: "图文", video: "视频", audio: "音频" };
   var STATUS_META = {
     queued: ["排队中", "pill-muted"],

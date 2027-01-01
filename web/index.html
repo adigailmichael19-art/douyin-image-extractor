@@ -49,8 +49,8 @@
 
           <label class="field-label" for="urlsInput">链接或分享口令（每行一个）</label>
           <textarea id="urlsInput" class="textarea" rows="4" spellcheck="false"
-            placeholder="例如：&#10;https://www.douyin.com/note/7700000000000000001&#10;https://www.bilibili.com/video/BV1xx411c7mD&#10;https://space.bilibili.com/10001/video"></textarea>
-          <p class="hint">支持：抖音图文 / 视频 / 音乐原声 / 账号主页；哔哩哔哩视频 / b23 短链 / UP 主空间。仅处理公开且用户有权保存的内容，不绕过登录、付费、DRM、访问控制或平台风控。</p>
+            placeholder="例如：&#10;https://www.douyin.com/note/7700000000000000001&#10;https://www.bilibili.com/video/BV1xx411c7mD&#10;https://space.bilibili.com/10001/video\nhttps://example.com/post/123"></textarea>
+          <p class="hint">支持：抖音图文 / 视频 / 音乐原声 / 账号主页；哔哩哔哩视频 / b23 短链 / UP 主空间；以及任意公开分享链接（OpenGraph / JSON-LD / 直链媒体与正文抽取）。提取后自动排版输出 content.txt。仅处理公开且用户有权保存的内容，不绕过登录、付费、DRM、访问控制或平台风控。</p>
 
           <div class="composer-actions">
             <button id="previewBtn" class="btn btn-ghost" type="button">解析预览</button>
@@ -163,7 +163,7 @@
           <h2>合规与版权提示</h2>
           <ul class="plain-list">
             <li>仅处理你本人有权访问、保存与使用的内容，保留作者、来源与原始链接。</li>
-            <li>请遵守抖音、哔哩哔哩的平台规则与版权要求，不要绕过登录、付费、DRM、地区限制或风控验证。</li>
+            <li>请遵守抖音、哔哩哔哩及来源平台的规则与版权要求，不要绕过登录、付费、DRM、地区限制或风控验证；盗版/付费/私密内容不予处理。</li>
             <li>任务数据与下载文件仅保存在本服务实例的数据目录中；请勿在公共设备上保存他人隐私内容。</li>
             <li>Android 客户端与本网页版共用同一套跨平台内容模型与后端能力。</li>
           </ul>

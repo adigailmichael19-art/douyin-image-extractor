@@ -2,15 +2,15 @@
 <resources>
     <string name="app_name">抖音图文提取器</string>
     <string name="subtitle">批量保存图文、视频与音乐原声，也能把图片整理成 PDF</string>
-    <string name="header_capabilities">抖音 · 哔哩哔哩 · 原声</string>
+    <string name="header_capabilities">抖音 · 哔哩哔哩 · 任意分享链接</string>
     <string name="links_title">作品链接</string>
-    <string name="links_hint">粘贴抖音 / B站链接或分享口令，每行一个</string>
+    <string name="links_hint">粘贴任意公开分享链接、直链或分享口令，每行一个</string>
     <string name="links_meta">每行一个</string>
-    <string name="links_help">支持抖音作品 / 账号主页与 B站视频 / b23 短链 / UP 主空间</string>
+    <string name="links_help">支持抖音、B站，以及任意公开网页 / 媒体直链（自动解析正文并导出 TXT）</string>
     <string name="access_title">访问与下载</string>
     <string name="cookie_hint">Cookie（可选，遇风控时填写）</string>
     <string name="download_video">同时下载视频作品的 MP4 文件</string>
-    <string name="platform_capability_hint">抖音：图文 · 视频 · 音乐原声 · 账号批量｜B站：视频 · 账号批量（仅公开内容，请遵守平台规则与版权）</string>
+    <string name="platform_capability_hint">抖音：图文 · 视频 · 原声 · 账号批量｜B站：视频 · 账号批量｜任意公开分享链接：媒体与正文抽取，自动排版 TXT（仅公开内容，请遵守平台规则与版权）</string>
     <string name="download_music">同时下载音乐原声（如可用）</string>
     <string name="account_batch_help">账号主页链接会自动分页读取并去重（页数上限可在设置调整）；遇到验证或权限限制会如实提示，不绕过平台风控。</string>
     <string name="pause">暂停</string>
@@ -28,6 +28,7 @@
     <string name="log_work_total">本次共处理 %1$d 个不重复作品</string>
     <string name="log_bilibili_stream_missing">B 站视频未获取到公开视频流: %1$s</string>
     <string name="log_audio_done">原声完成: %1$s</string>
+    <string name="log_text_done">文字排版 TXT: %1$s</string>
     <string name="queue_title">任务队列</string>
     <string name="queue_clear">清理已完成</string>
     <string name="queue_summary_empty">暂无任务</string>
@@ -52,6 +53,7 @@
     <string name="account_pages_changed">账号批量最多读取 %1$d 页</string>
     <string name="platform_douyin">抖音</string>
     <string name="platform_bilibili">B站</string>
+    <string name="platform_generic">通用平台</string>
     <string name="selective_download">选择性下载图文图片</string>
     <string name="selective_download_help">开启后，多图图文会先展示图片列表，可勾选要保存的图片；未选中的图片不会下载，也不会进入自动生成的 PDF。</string>
     <string name="extract">开始提取</string>
@@ -260,7 +262,7 @@
     <!-- 4.0：底部工具坞与文档工具 -->
     <string name="tool_dock_label">工具</string>
     <string name="tool_sheet_title">文档工具</string>
-    <string name="tool_sheet_subtitle">常用文档处理与资源入口，点按即可使用</string>
+    <string name="tool_sheet_subtitle">开源文档处理与资源入口，点按即可使用</string>
     <string name="tool_sheet_close">关闭</string>
     <string name="tool_image_pdf">图片转 PDF</string>
     <string name="tool_image_pdf_sub">多张图片合成 A4</string>
@@ -278,6 +280,8 @@
     <string name="tool_compress_pdf_sub">降低分辨率减小体积</string>
     <string name="tool_text_editor">文本编辑</string>
     <string name="tool_text_editor_sub">新建或修改 TXT / MD</string>
+    <string name="tool_doc_convert">文档排版</string>
+    <string name="tool_doc_convert_sub">HTML / MD 转 TXT 排版</string>
     <string name="tool_library">打开资源库</string>
     <string name="tool_library_sub">图库 · 视频库 · 文件</string>
     <string name="tool_cancel">取消</string>
@@ -312,6 +316,15 @@
     <string name="tool_failed">处理失败：%1$s</string>
     <string name="tool_text_pick_title">打开或新建文本文档</string>
     <string name="tool_text_new">＋ 新建文档</string>
+    <string name="tool_doc_pick_title">选择要排版的文档（或直接粘贴）</string>
+    <string name="tool_doc_paste">粘贴文本 / Markdown / HTML 直接排版</string>
+    <string name="tool_doc_paste_title">粘贴内容</string>
+    <string name="tool_doc_paste_hint">粘贴文字、Markdown 或 HTML 片段…</string>
+    <string name="tool_doc_empty">文档目录还没有 TXT / MD / HTML 文件，可直接粘贴内容排版</string>
+    <string name="tool_doc_working">正在清洗并排版文档…</string>
+    <string name="tool_doc_done">已生成排版 TXT:
+%1$s</string>
+    <string name="tool_doc_failed_empty">内容为空，无法排版</string>
 
     <!-- 5.4：选择性下载图片 -->
     <string name="select_images_title">选择要下载的图片</string>

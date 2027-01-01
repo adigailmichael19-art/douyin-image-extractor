@@ -71,6 +71,9 @@ final class TaskQueue {
         if (low.contains("douyin.com") || low.contains("iesdouyin.com")) {
             return ContentItem.PLATFORM_DOUYIN;
         }
+        if (low.startsWith("http://") || low.startsWith("https://")) {
+            return ContentItem.PLATFORM_GENERIC;
+        }
         return "";
     }
 
@@ -125,6 +128,9 @@ final class TaskQueue {
     static String detectKindFromLink(String link) {
         if (link != null && (link.contains("/note/") || link.contains("/slides/"))) {
             return ContentItem.KIND_NOTE;
+        }
+        if (ContentItem.PLATFORM_GENERIC.equals(detectPlatform(link))) {
+            return ContentItem.KIND_TEXT;
         }
         return ContentItem.KIND_VIDEO;
     }

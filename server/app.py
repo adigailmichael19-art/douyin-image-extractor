@@ -343,7 +343,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             "ok": True,
             "service": "omnimedia-extractor",
             "version": VERSION,
-            "platforms": ["douyin", "bilibili"],
+            "platforms": [adapter.name for adapter in self.server_app.manager.registry.adapters],
             "guest_enabled": True,
             "wechat_configured": wechat.is_configured(),
             "time": time.time(),
@@ -408,7 +408,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         body = self._read_json()
         raw = body.get("url") or body.get("text") or ""
         if not isinstance(raw, str) or not raw.strip():
-            raise ApiError(400, "missing_url", "请粘贴抖音或 B 站链接")
+            raise ApiError(400, "missing_url", "请粘贴抖音、B 站或任意公开分享链接")
         try:
             url = extract_first_url(raw)
         except MediaError:

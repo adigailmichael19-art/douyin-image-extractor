@@ -16,7 +16,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -255,6 +259,9 @@ final class ToolSheetController {
                 break;
             case ToolCatalog.TOOL_LIBRARY:
                 activity.showTab(MainActivity.TAB_LIBRARY);
+                break;
+            case ToolCatalog.TOOL_DOC:
+                pickDocConvert();
                 break;
             default:
                 break;
@@ -532,6 +539,128 @@ final class ToolSheetController {
             }
         });
         return docs;
+    }
+
+    private List<File> listConvertDocs() {
+        File dir = activity.docDirectory();
+        if (!dir.exists()) {
+            dir.mkdirs();
+        }
+        List<File> docs = new ArrayList<>();
+        File[] children = dir.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                if (!child.isFile()) {
+                    continue;
+                }
+                String lower = child.getName().toLowerCase(Locale.ROOT);
+                if (lower.endsWith(".txt") || lower.endsWith(".md")
+                        || lower.endsWith(".html") || lower.endsWith(".htm")) {
+                    docs.add(child);
+                }
+            }
+        }
+        Collections.sort(docs, new Comparator<File>() {
+            @Override
+            public int compare(File a, File b) {
+                int byTime = Long.compare(b.lastModified(), a.lastModified());
+                return byTime != 0 ? byTime : a.getName().compareTo(b.getName());
+            }
+        });
+        return docs;
+    }
+
+    private static String readTextFile(File file) throws IOException {
+        try (FileInputStream in = new FileInputStream(file)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toString(StandardCharsets.UTF_8.name());
+        }
+    }
+
+    private void pickDocConvert() {
+        final List<File> docs = listConvertDocs();
+        String[] names = new String[docs.size() + 1];
+        for (int i = 0; i < docs.size(); i++) {
+            names[i] = docs.get(i).getName();
+        }
+        names[docs.size()] = activity.getString(R.string.tool_doc_paste);
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.tool_doc_pick_title)
+                .setItems(names, (dialog, which) -> {
+                    if (which < docs.size()) {
+                        startDocConvertFile(docs.get(which));
+                    } else {
+                        promptDocPaste();
+                    }
+                })
+                .setNegativeButton(R.string.tool_cancel, null)
+                .show();
+    }
+
+    private void promptDocPaste() {
+        final EditText input = new EditText(activity);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setMinLines(5);
+        input.setMaxLines(10);
+        input.setHint(R.string.tool_doc_paste_hint);
+        FrameLayout container = new FrameLayout(activity);
+        int padding = dp(20);
+        container.setPadding(padding, dp(8), padding, 0);
+        container.addView(input, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.tool_doc_paste_title)
+                .setView(container)
+                .setPositiveButton(R.string.tool_confirm, (dialog, which) ->
+                        startDocConvertPaste(input.getText().toString()))
+                .setNegativeButton(R.string.tool_cancel, null)
+                .show();
+    }
+
+    private void startDocConvertPaste(final String raw) {
+        runAsync(R.string.tool_doc_working, () -> {
+            String text = raw == null ? "" : raw.trim();
+            if (text.isEmpty()) {
+                throw new IllegalArgumentException(activity.getString(R.string.tool_doc_failed_empty));
+            }
+            String lower = text.toLowerCase(Locale.ROOT);
+            String formatted;
+            if (lower.contains("<html") || lower.contains("<body")
+                    || lower.contains("<article") || lower.contains("<p>")) {
+                formatted = DocumentFormatter.htmlToFormattedText(text, DocumentFormatter.DEFAULT_WIDTH);
+            } else {
+                formatted = DocumentFormatter.markdownToFormattedText(text, DocumentFormatter.DEFAULT_WIDTH);
+            }
+            if (formatted == null || formatted.trim().isEmpty()) {
+                throw new IllegalArgumentException(activity.getString(R.string.tool_doc_failed_empty));
+            }
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
+                    .format(new Date());
+            File out = PdfTools.uniqueFile(activity.docDirectory(), "排版_" + stamp, ".txt");
+            DocumentFormatter.writeDocument(out.getParentFile(), out.getName(), formatted + "\n");
+            return activity.getString(R.string.tool_doc_done, out.getAbsolutePath());
+        });
+    }
+
+    private void startDocConvertFile(final File file) {
+        runAsync(R.string.tool_doc_working, () -> {
+            String raw = readTextFile(file);
+            String formatted = DocumentFormatter.convertDocument(
+                    raw, file.getName(), DocumentFormatter.DEFAULT_WIDTH);
+            if (formatted == null || formatted.trim().isEmpty()) {
+                throw new IllegalArgumentException(activity.getString(R.string.tool_doc_failed_empty));
+            }
+            File out = PdfTools.uniqueFile(activity.docDirectory(),
+                    PdfTools.baseName(file) + "_排版", ".txt");
+            DocumentFormatter.writeDocument(out.getParentFile(), out.getName(), formatted + "\n");
+            return activity.getString(R.string.tool_doc_done, out.getAbsolutePath());
+        });
     }
 
     private void openTextPicker() {

@@ -14,10 +14,12 @@ final class ContentItem {
 
     static final String PLATFORM_DOUYIN = "douyin";
     static final String PLATFORM_BILIBILI = "bilibili";
+    static final String PLATFORM_GENERIC = "generic";
 
     static final String KIND_NOTE = "note";
     static final String KIND_VIDEO = "video";
     static final String KIND_AUDIO = "audio";
+    static final String KIND_TEXT = "text";
 
     String id = "";
     String platform = PLATFORM_DOUYIN;

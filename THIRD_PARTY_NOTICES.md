@@ -100,3 +100,23 @@
 - `SocialSisterYi/bilibili-API-collect`（仓库未声明明确许可证且已归档）：仅作背景了解，不作为代码来源。
 
 微信最小实现仅调用微信官方公开接口规范（`sns/jscode2session`、`sns/oauth2/access_token`），不包含微信官方 SDK 或受版权保护的素材；未配置 AppID/AppSecret 时如实返回 503。
+
+
+## 7.0 引入的开源文档处理库与许可证
+
+7.0 起，Android 端为支持任意公开分享链接解析与 TXT 排版，实际引入以下宽松许可的 Maven 依赖（此前 4.0–6.0 的代码均无新增第三方二进制依赖）：
+
+| Maven 依赖 | 版本 | 许可证 | 用途与署名 |
+| --- | --- | --- | --- |
+| `org.jsoup:jsoup` | `1.18.3` | MIT | Copyright (c) 2009-2026 Jonathan Hedley。HTML 抓取与解析（OpenGraph/Twitter Card/媒体标签/正文清洗）、HTML 转纯文本。https://github.com/jhy/jsoup |
+| `org.commonmark:commonmark` 及扩展 `commonmark-ext-gfm-tables`、`commonmark-ext-autolink`、`commonmark-ext-gfm-strikethrough`、`commonmark-ext-task-list-items`、`commonmark-ext-yaml-front-matter`、`commonmark-ext-ins`、`commonmark-ext-image-attributes`、`commonmark-ext-heading-anchor` | `0.22.0` | BSD-2-Clause | Copyright (c) 2015, Robin Stocker。Markdown 解析、扩展语法与 HTML 渲染，用于 Markdown → TXT 排版。https://github.com/commonmark/commonmark-java |
+| `org.apache.commons:commons-text` | `1.11.0` | Apache-2.0 | Copyright The Apache Software Foundation。HTML 实体反转义、文本清洗与折行辅助。https://github.com/apache/commons-text |
+| `org.apache.commons:commons-lang3`（`commons-text` 传递依赖） | `3.13.0` | Apache-2.0 | Copyright The Apache Software Foundation。空白归一化、字符串安全处理。https://github.com/apache/commons-lang |
+
+许可证全文链接：
+
+- MIT：https://github.com/jhy/jsoup/blob/master/LICENSE
+- BSD-2-Clause：https://github.com/commonmark/commonmark-java/blob/main/LICENSE.txt
+- Apache-2.0：https://www.apache.org/licenses/LICENSE-2.0
+
+以上依赖仅作为未修改的 Maven 二进制库使用，未复制或改写其源码；本项目自有代码继续以 MIT 发布。调研但未集成/未采用代码的项目（yt-dlp、you-get、lux、streamlink、mediago、NewPipe、gallery-dl、Ghost-Downloader-3、Readability4J、PdfBox-Android 等）见 `docs/RESEARCH.md` 7.0 章节。

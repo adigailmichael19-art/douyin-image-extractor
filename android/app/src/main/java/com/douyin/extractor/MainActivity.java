@@ -1266,6 +1266,55 @@ public class MainActivity extends Activity {
             updateQueueRunning(entry.key, 0.12, "解析内容");
             renderQueueAsync();
             try {
+                if (PlatformRegistry.GENERIC.equals(entry.platform)) {
+                    ContentItem item = PlatformRegistry.extractGeneric(line, this::postLog);
+                    if (isStopRequested(instance)) {
+                        throw new InterruptedException(getString(R.string.log_task_stopped));
+                    }
+                    resolvedId = item.id;
+                    taskQueue.updateMeta(entry.key, item.title, item.author, item.kind);
+                    int[] selectedIndices = null;
+                    if (selectiveImages && ContentItem.KIND_NOTE.equals(item.kind)
+                            && item.imageCandidates != null && item.imageCandidates.size() > 1) {
+                        postLog(getString(R.string.log_selective_prompt, item.imageCandidates.size()));
+                        postStatus(getString(R.string.status_selecting_images));
+                        Extractor.Result selectionResult = new Extractor.Result();
+                        selectionResult.imageCandidates = new ArrayList<>(item.imageCandidates);
+                        selectedIndices = requestImageSelection(instance, selectionResult);
+                        if (selectedIndices == null || selectedIndices.length == 0) {
+                            throw new InterruptedException(getString(R.string.log_task_stopped));
+                        }
+                        postLog(getString(R.string.log_selective_chosen, selectedIndices.length,
+                                item.imageCandidates.size()));
+                        postStatus(getString(R.string.status_downloading_selected,
+                                selectedIndices.length));
+                    }
+                    updateQueueRunning(entry.key, 0.55, "下载媒体与排版文字");
+                    renderQueueAsync();
+                    boolean includeVideo = downloadVideo == null || downloadVideo.isChecked();
+                    boolean includeAudio = downloadMusic == null || downloadMusic.isChecked();
+                    ContentSaver.SaveResult saved = ContentSaver.save(
+                            item, root, this::postLog, true, includeVideo, includeAudio,
+                            selectedIndices, settings.concurrencyCap(), downloadGate(instance));
+                    if (saved.error != null && !saved.error.isEmpty()) {
+                        throw new Extractor.ExtractorException(saved.error);
+                    }
+                    long linkElapsed = SystemClock.elapsedRealtime() - linkStart;
+                    if (saved.saveDir != null) {
+                        lastSaveDir = saved.saveDir;
+                        if (saved.ok > 0) {
+                            publishToGallery(saved.saveDir);
+                        }
+                    }
+                    if (saved.textFile != null) {
+                        postLog(getString(R.string.log_text_done, saved.textFile.getAbsolutePath()));
+                    }
+                    recordHistory(line, item.id, item.title, item.author, true, "", linkElapsed);
+                    taskQueue.update(entry.key, TaskQueue.STATUS_COMPLETED, 1.0, "完成", "");
+                    postProgress(index + 1, total);
+                    continue;
+                }
+
                 if (PlatformRegistry.BILIBILI.equals(entry.platform)) {
                     ContentItem item = PlatformRegistry.extractBilibili(
                             line, cookie, biliConfig, this::postLog);

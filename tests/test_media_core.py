@@ -19,6 +19,8 @@ from media_core.models import (MediaItem, Task, TASK_PAUSED, TASK_RUNNING,
                                TASK_COMPLETED, TASK_CANCELLED, TASK_FAILED)
 from media_core.network import (DownloadError, DownloadPaused, HttpClient,
                                 download_file)
+from media_core.doc_processing import (format_content_as_txt, html_to_text,
+                                       markdown_to_text, wrap_paragraphs)
 from mock_media_server import (MockPlatformServer, make_bilibili_item,
                                make_douyin_note_item, make_douyin_video_item)
 
@@ -50,6 +52,7 @@ class MediaCoreTestBase(unittest.TestCase):
         return PlatformRegistry(config={
             "douyin": self.server.douyin_config(),
             "bilibili": self.server.bilibili_config(),
+            "generic": {"allow_private": True},
         })
 
     def manager(self, **kwargs):
@@ -112,7 +115,7 @@ class AdapterAndTaskTests(MediaCoreTestBase):
         row = done.items[0]
         self.assertEqual(row.status, "completed")
         names = sorted(f.name for f in row.files)
-        self.assertEqual(names, ["001.jpg", "002.jpg", "003.jpg", "music.mp3"])
+        self.assertEqual(names, ["001.jpg", "002.jpg", "003.jpg", "content.txt", "music.mp3"])
         item_dir = manager.item_dir(task.id, 0)
         for f in row.files:
             self.assertTrue((item_dir / f.name).exists(), f.name)
@@ -137,7 +140,7 @@ class AdapterAndTaskTests(MediaCoreTestBase):
         done = manager.wait_task(task.id, timeout=30)
         self.assertEqual(done.status, TASK_COMPLETED, done.logs)
         names = sorted(f.name for f in done.items[0].files)
-        self.assertEqual(names, ["music.mp3", "video.mp4"])
+        self.assertEqual(names, ["content.txt", "music.mp3", "video.mp4"])
         item_dir = manager.item_dir(task.id, 0)
         self.assertEqual((item_dir / "video.mp4").read_bytes(), blob(8000, 2))
         self.assertEqual((item_dir / "music.mp3").read_bytes(), blob(2500, 3))
@@ -195,7 +198,7 @@ class AdapterAndTaskTests(MediaCoreTestBase):
         done = manager.wait_task(task.id, timeout=30)
         self.assertEqual(done.status, TASK_COMPLETED, done.logs)
         names = sorted(f.name for f in done.items[0].files)
-        self.assertEqual(names, ["music.m4a", "video.mp4"])
+        self.assertEqual(names, ["content.txt", "music.m4a", "video.mp4"])
         item_dir = manager.item_dir(task.id, 0)
         self.assertEqual((item_dir / "video.mp4").read_bytes(), blob(20000, 5))
         self.assertEqual((item_dir / "music.m4a").read_bytes(), blob(6000, 6))
@@ -387,6 +390,116 @@ class DownloadNetworkTests(MediaCoreTestBase):
         manager.cancel_task(task.id, "alice")
         cancelled = manager.wait_task(task.id, timeout=20)
         self.assertEqual(cancelled.status, TASK_CANCELLED)
+
+
+class GenericPlatformAndDocumentTests(MediaCoreTestBase):
+    def add_generic_article(self):
+        html = """<!doctype html><html lang="zh"><head>
+<meta charset="utf-8"><title>页面标题备用</title>
+<meta property="og:title" content="开源文档处理实测">
+<meta property="og:description" content="这是一段用于测试的摘要描述">
+<meta property="og:site_name" content="示例站点">
+<meta property="og:image" content="/media/generic/cover.jpg">
+<meta name="author" content="测试作者">
+<link rel="canonical" href="/generic/article.html">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"开源文档处理实测","description":"JSON-LD 描述","author":{"name":"测试作者"},"articleBody":"JSON-LD 正文第一句。第二句用于验证正文抽取是否优先使用较长内容。"}</script>
+</head><body>
+<nav>导航噪声不应该出现在正文</nav>
+<article><h1>开源文档处理实测</h1>
+<p>第一段：统一内容模型可以把任意公开分享链接解析成图片、视频、音频与正文。</p>
+<p>第二段：提取完成后自动生成排版好的 TXT 文档，保留标题、作者、来源链接与正文。</p>
+<img src="/media/generic/1.jpg" width="800" height="600" alt="插图">
+<img src="/media/generic/icon.png" class="logo" width="32" height="32" alt="图标">
+</article><footer>页脚噪声</footer></body></html>"""
+        self.server.add_page("/generic/article.html", html)
+        self.server.add_file("/media/generic/cover.jpg", blob(5200, 11))
+        self.server.add_file("/media/generic/1.jpg", blob(6100, 12))
+
+    def test_generic_article_og_jsonld_images_text_and_txt_export(self):
+        self.add_generic_article()
+        registry = self.registry()
+        url = self.server.base_url + "/generic/article.html"
+        item = registry.extract("分享一个链接 " + url)
+        self.assertEqual(item.platform, "generic")
+        self.assertEqual(item.kind, "note")
+        self.assertEqual(item.title, "开源文档处理实测")
+        self.assertEqual(item.author, "测试作者")
+        self.assertEqual(item.extra.get("site_name"), "示例站点")
+        self.assertIn("第一段", item.extra.get("content_text", ""))
+        self.assertNotIn("导航噪声", item.extra.get("content_text", ""))
+        self.assertEqual(len(item.image_candidates), 2, item.image_urls)
+        self.assertTrue(any("cover.jpg" in u for u in item.image_urls))
+        self.assertTrue(any("1.jpg" in u for u in item.image_urls))
+        self.assertEqual(item.source_url, self.server.base_url + "/generic/article.html")
+
+        manager = self.manager()
+        task, _ = manager.create_task("alice", [url], {
+            "download_images": True, "download_video": True,
+            "download_audio": True})
+        done = manager.wait_task(task.id, timeout=30)
+        self.assertEqual(done.status, TASK_COMPLETED, done.logs)
+        row = done.items[0]
+        names = sorted(f.name for f in row.files)
+        self.assertEqual(names, ["001.jpg", "002.jpg", "content.txt"], names)
+        item_dir = manager.item_dir(task.id, 0)
+        self.assertTrue((item_dir / "001.jpg").exists())
+        self.assertTrue((item_dir / "002.jpg").exists())
+        txt = (item_dir / "content.txt").read_text(encoding="utf-8")
+        self.assertIn("标题：开源文档处理实测", txt)
+        self.assertIn("平台：通用平台（示例站点）", txt)
+        self.assertIn("链接：" + url, txt)
+        self.assertIn("【正文】", txt)
+        self.assertIn("第二段", txt)
+        self.assertNotIn("导航噪声", txt)
+        text_file = [f for f in row.files if f.name == "content.txt"][0]
+        self.assertEqual(text_file.kind, "text")
+        self.assertTrue(text_file.done)
+
+    def test_generic_direct_media_url_downloads_with_txt(self):
+        data = blob(9000, 21)
+        path = "/media/generic/direct.mp4"
+        self.server.add_file(path, data)
+        url = self.server.base_url + path
+        item = self.registry().extract(url)
+        self.assertEqual(item.platform, "generic")
+        self.assertEqual(item.kind, "video")
+        self.assertIn(url, item.video_urls)
+        self.assertEqual(item.title, "direct.mp4")
+        manager = self.manager()
+        task, _ = manager.create_task("alice", [url],
+                                      {"download_video": True, "download_audio": False})
+        done = manager.wait_task(task.id, timeout=30)
+        self.assertEqual(done.status, TASK_COMPLETED, done.logs)
+        names = sorted(f.name for f in done.items[0].files)
+        self.assertEqual(names, ["content.txt", "video.mp4"])
+        item_dir = manager.item_dir(task.id, 0)
+        self.assertEqual((item_dir / "video.mp4").read_bytes(), data)
+        self.assertIn("direct.mp4", (item_dir / "content.txt").read_text(encoding="utf-8"))
+
+    def test_doc_processing_html_markdown_and_wrap(self):
+        text = html_to_text("<html><head><title>标题</title></head><body>"
+                            "<script>bad()</script><p>第一段 内容</p><p>第二段</p></body></html>")
+        self.assertIn("标题", text)
+        self.assertIn("第一段 内容", text)
+        self.assertNotIn("bad()", text)
+        md = markdown_to_text("# 标题\n\n- 条目一\n- **条目二**\n\n[链接](https://example.com)")
+        self.assertIn("标题", md)
+        self.assertIn("• 条目一", md)
+        self.assertIn("条目二", md)
+        self.assertIn("链接 (https://example.com)", md)
+        wrapped = wrap_paragraphs("这是一个很长的中文段落" * 6, 20)
+        from media_core.doc_processing import display_width
+        for line in wrapped.split("\n"):
+            if line:
+                self.assertLessEqual(display_width(line), 20)
+        formatted = format_content_as_txt({
+            "platform": "generic", "title": "独立排版", "author": "作者",
+            "source_url": "https://example.com/a",
+            "extra": {"site_name": "站点", "content_text": "正文内容"},
+        })
+        self.assertIn("标题：独立排版", formatted)
+        self.assertIn("平台：通用平台（站点）", formatted)
+        self.assertIn("正文内容", formatted)
 
 
 if __name__ == "__main__":

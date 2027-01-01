@@ -15,6 +15,7 @@ PLATFORM_BILIBILI = "bilibili"
 KIND_NOTE = "note"
 KIND_VIDEO = "video"
 KIND_AUDIO = "audio"
+KIND_TEXT = "text"
 
 TASK_QUEUED = "queued"
 TASK_RUNNING = "running"

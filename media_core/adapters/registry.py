@@ -10,6 +10,7 @@ from ..network import HttpClient
 from .base import MediaError, PlatformAdapter
 from .bilibili import BilibiliAdapter
 from .douyin import DouyinAdapter, extract_first_url
+from .generic import GenericAdapter
 
 
 class PlatformRegistry:
@@ -20,6 +21,7 @@ class PlatformRegistry:
         self.adapters: List[PlatformAdapter] = adapters or [
             DouyinAdapter(cfg.get("douyin")),
             BilibiliAdapter(cfg.get("bilibili")),
+            GenericAdapter(cfg.get("generic")),
         ]
         self.client = client or HttpClient()
 
@@ -27,7 +29,7 @@ class PlatformRegistry:
         for adapter in self.adapters:
             if adapter.matches(url):
                 return adapter
-        raise MediaError("暂不支持该链接，目前支持抖音与哔哩哔哩")
+        raise MediaError("仅支持 http(s) 分享链接")
 
     def detect_platform(self, url: str) -> str:
         return self.adapter_for(url).name

@@ -13,8 +13,8 @@ import static org.junit.Assert.assertTrue;
 public class ToolCatalogTest {
 
     @Test
-    public void catalogHasNineUniqueTools() {
-        assertEquals(9, ToolCatalog.ALL.length);
+    public void catalogHasTenUniqueTools() {
+        assertEquals(10, ToolCatalog.ALL.length);
         Set<Integer> ids = new HashSet<>();
         Set<String> glyphs = new HashSet<>();
         for (ToolCatalog.Spec spec : ToolCatalog.ALL) {
@@ -26,6 +26,7 @@ public class ToolCatalogTest {
         assertEquals(0, ToolCatalog.indexOf(ToolCatalog.TOOL_IMAGE_PDF));
         assertEquals(7, ToolCatalog.indexOf(ToolCatalog.TOOL_TEXT));
         assertEquals(8, ToolCatalog.indexOf(ToolCatalog.TOOL_LIBRARY));
+        assertEquals(9, ToolCatalog.indexOf(ToolCatalog.TOOL_DOC));
         assertEquals(-1, ToolCatalog.indexOf(99));
     }
 

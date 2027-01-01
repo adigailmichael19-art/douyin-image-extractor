@@ -42,6 +42,7 @@ class ServerTestBase(unittest.TestCase):
         registry = PlatformRegistry(config={
             "douyin": self.platform.douyin_config(),
             "bilibili": self.platform.bilibili_config(),
+            "generic": {"allow_private": True},
         })
         self.app = create_server(
             "127.0.0.1", 0, data_dir or (self.root / "server-data"),
@@ -129,7 +130,7 @@ class ApiServerTests(ServerTestBase):
         self.assertEqual(status, 200)
         self.assertTrue(health["ok"])
         self.assertEqual(health["version"], "6.0")
-        self.assertEqual(health["platforms"], ["douyin", "bilibili"])
+        self.assertEqual(health["platforms"], ["douyin", "bilibili", "generic"])
         self.assertFalse(health["wechat_configured"])
 
         status, headers, raw = self.http("GET", "/")
@@ -274,7 +275,7 @@ class ApiServerTests(ServerTestBase):
         self.assertEqual(len(done["items"]), 1)
         row = done["items"][0]
         self.assertEqual(sorted(f["name"] for f in row["files"]),
-                         ["001.jpg", "002.jpg"])
+                         ["001.jpg", "002.jpg", "content.txt"])
         self.assertTrue(all(f["done"] for f in row["files"]))
 
         status, listing = self.json_req("GET", "/api/tasks", token=token)
@@ -327,7 +328,7 @@ class ApiServerTests(ServerTestBase):
         done = self.wait_task(data["task"]["id"], token)
         self.assertEqual(done["status"], "completed", done.get("logs"))
         names = sorted(f["name"] for f in done["items"][0]["files"])
-        self.assertEqual(names, ["music.m4a", "video.mp4"])
+        self.assertEqual(names, ["content.txt", "music.m4a", "video.mp4"])
 
         # Bilibili account pagination through the task layer (page size 1 -> 2 pages)
         info_a = self.add_bilibili("BV1aa411c7mD", title="A")
@@ -468,13 +469,12 @@ class ApiServerTests(ServerTestBase):
                                      token=token)
         self.assertEqual(status, 400)
         status, data = self.json_req("POST", "/api/tasks",
-                                     {"urls": ["https://example.com/x"]}, token=token)
-        # Unsupported platform should fail the task rather than crash the API.
-        if status in (200, 201):
-            done = self.wait_task(data["task"]["id"], token)
-            self.assertEqual(done["status"], "failed")
-        else:
-            self.assertEqual(status, 400)
+                                     {"urls": [self.platform.base_url + "/missing-page"]},
+                                     token=token)
+        # A generic link that returns 404 should fail the task rather than crash the API.
+        self.assertIn(status, (200, 201))
+        done = self.wait_task(data["task"]["id"], token)
+        self.assertEqual(done["status"], "failed")
         self.assertEqual(self.json_req("GET", "/api/nope", token=token)[0], 404)
         self.assertEqual(self.json_req("GET", "/api/tasks/nope", token=token)[0], 404)
         # Invalid JSON body
@@ -488,6 +488,46 @@ class ApiServerTests(ServerTestBase):
         except urllib.error.HTTPError as exc:
             self.assertEqual(exc.code, 400)
             self.assertEqual(json.loads(exc.read().decode())["error"], "invalid_json")
+
+
+class GenericPageApiTests(ServerTestBase):
+    def test_generic_share_link_parse_task_and_txt_download(self):
+        html = """<!doctype html><html><head><meta charset="utf-8">
+<meta property="og:title" content="后端通用链接测试">
+<meta property="og:site_name" content="接口测试站">
+<meta property="og:image" content="/media/generic-cover.jpg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"后端通用链接测试","articleBody":"这是后端解析出的正文，用于生成排版 TXT。"}</script>
+</head><body><nav>导航</nav><article><h1>后端通用链接测试</h1><p>第一段正文内容。</p></article></body></html>"""
+        self.platform.add_page("/generic/api", html)
+        self.platform.add_file("/media/generic-cover.jpg", blob(4096, 31))
+        self.start_app()
+        token, _ = self.guest()
+        page_url = self.platform.base_url + "/generic/api"
+        status, data = self.json_req("POST", "/api/parse", {"url": page_url}, token=token)
+        self.assertEqual(status, 200, data)
+        item = data["item"]
+        self.assertEqual(item["platform"], "generic")
+        self.assertEqual(item["kind"], "note")
+        self.assertEqual(item["title"], "后端通用链接测试")
+        self.assertIn("后端解析出的正文", item["extra"]["content_text"])
+        status, created = self.json_req("POST", "/api/tasks", {
+            "urls": [page_url],
+            "options": {"download_images": True, "download_video": False,
+                        "download_audio": False},
+        }, token=token)
+        self.assertEqual(status, 201, created)
+        done = self.wait_task(created["task"]["id"], token)
+        self.assertEqual(done["status"], "completed", done.get("logs"))
+        row = done["items"][0]
+        names = sorted(f["name"] for f in row["files"])
+        self.assertEqual(["001.jpg", "content.txt"], names)
+        status, _headers, raw = self.http(
+            "GET", "/api/tasks/%s/items/0/files/content.txt" % done["id"], token=token)
+        self.assertEqual(status, 200)
+        text = raw.decode("utf-8")
+        self.assertIn("标题：后端通用链接测试", text)
+        self.assertIn("平台：通用平台（接口测试站）", text)
+        self.assertIn("【正文】", text)
 
 
 if __name__ == "__main__":

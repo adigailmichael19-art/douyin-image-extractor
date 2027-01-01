@@ -241,7 +241,7 @@ public class MainActivityV54InstrumentedTest extends MainActivityTestBase {
         assertEquals("提取页不应再保留旧的打开图库按钮", 0,
                 activity.getResources().getIdentifier(
                         "open_gallery_button", "id", activity.getPackageName()));
-        assertEquals(9, activity.tools().toolItemCount());
+        assertEquals(10, activity.tools().toolItemCount());
 
         View libraryItem = activity.tools().toolItem(ToolCatalog.TOOL_LIBRARY);
         assertNotNull("底部工具面板应有资源库入口", libraryItem);

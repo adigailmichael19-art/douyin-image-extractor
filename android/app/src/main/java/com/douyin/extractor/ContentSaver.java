@@ -30,6 +30,7 @@ final class ContentSaver {
 
     static final class SaveResult {
         File saveDir;
+        File textFile;
         final List<File> videoFiles = Collections.synchronizedList(new ArrayList<>());
         final List<File> audioFiles = Collections.synchronizedList(new ArrayList<>());
         final List<File> imageFiles = Collections.synchronizedList(new ArrayList<>());
@@ -67,7 +68,16 @@ final class ContentSaver {
         } catch (IOException e) {
             logger.log("[警告] 写入 info.json 失败: " + e.getMessage());
         }
-        String ua = ContentItem.PLATFORM_BILIBILI.equals(item.platform)
+        try {
+            File txt = new File(dir, "content.txt");
+            writeText(txt, DocumentFormatter.formatContent(item));
+            result.textFile = txt;
+        } catch (IOException e) {
+            logger.log("[警告] 写入 content.txt 失败: " + e.getMessage());
+        }
+        boolean desktopUa = ContentItem.PLATFORM_BILIBILI.equals(item.platform)
+                || ContentItem.PLATFORM_GENERIC.equals(item.platform);
+        String ua = desktopUa
                 ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                 + "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
                 : "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) "
@@ -151,6 +161,9 @@ final class ContentSaver {
         if (result.total == 0) {
             if (item.extra != null && !item.extra.optString("stream_error", "").isEmpty()) {
                 result.error = "未获取到公开视频流: " + item.extra.optString("stream_error", "");
+            } else if (ContentItem.KIND_TEXT.equals(item.kind)
+                    || (result.textFile != null && ContentItem.PLATFORM_GENERIC.equals(item.platform))) {
+                result.error = "";
             } else if (wantImages || wantVideo || wantAudio) {
                 result.error = "没有可下载的媒体";
             }

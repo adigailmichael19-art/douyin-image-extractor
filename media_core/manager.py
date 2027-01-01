@@ -28,6 +28,7 @@ from .models import (ContentPage, MediaItem, Task, TaskFile, TaskItem, TASK_COMP
                      ITEM_QUEUED, ITEM_RUNNING, ITEM_SKIPPED, KIND_NOTE, KIND_VIDEO)
 from .network import (DownloadCancelled, DownloadError, DownloadPaused, HttpClient,
                       download_file)
+from .doc_processing import format_content_as_txt
 
 URL_RE = re.compile(r"https?://[^\s，。；、“”‘’）)】]+")
 
@@ -601,11 +602,30 @@ class MediaManager:
                     json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
             except OSError:
                 pass
+            # 7.0: 自动将内容文字排版为 UTF-8 TXT，随任务一起产出。
+            try:
+                formatted = format_content_as_txt(media)
+                if formatted.strip():
+                    txt_path = item_dir / "content.txt"
+                    txt_path.write_text(formatted, encoding="utf-8")
+                    existing = next((f for f in item.files if f.name == "content.txt"), None)
+                    size = txt_path.stat().st_size
+                    if existing is None:
+                        item.files.append(TaskFile(
+                            kind="text", name="content.txt", url="",
+                            size=size, downloaded=size, done=True))
+                    else:
+                        existing.size = size
+                        existing.downloaded = size
+                        existing.done = True
+                        existing.error = ""
+            except OSError:
+                pass
             item.status = ITEM_DOWNLOADING
             item.message = "准备下载"
             headers = media.extra.get("download_headers") if isinstance(
                 media.extra.get("download_headers"), dict) else {}
-            if not item.files:
+            if not any(f.kind in ("image", "video", "audio") for f in item.files):
                 if media.kind == KIND_NOTE and opts.get("download_images", True):
                     selected = opts.get("selected_images")
                     indexes = selected if selected is not None else list(

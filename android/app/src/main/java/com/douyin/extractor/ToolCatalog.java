@@ -12,6 +12,7 @@ final class ToolCatalog {
     static final int TOOL_COMPRESS = 6;
     static final int TOOL_TEXT = 7;
     static final int TOOL_LIBRARY = 8;
+    static final int TOOL_DOC = 9;
 
     static final class Spec {
         final int id;
@@ -37,6 +38,7 @@ final class ToolCatalog {
             new Spec(TOOL_COMPRESS, "压", R.string.tool_compress_pdf, R.string.tool_compress_pdf_sub),
             new Spec(TOOL_TEXT, "文", R.string.tool_text_editor, R.string.tool_text_editor_sub),
             new Spec(TOOL_LIBRARY, "库", R.string.tool_library, R.string.tool_library_sub),
+            new Spec(TOOL_DOC, "排", R.string.tool_doc_convert, R.string.tool_doc_convert_sub),
     };
 
     private ToolCatalog() {

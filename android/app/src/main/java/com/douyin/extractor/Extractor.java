@@ -875,6 +875,17 @@ public final class Extractor {
             writeText(new File(saveDir, "info.json"), meta.toString(2));
             writeText(new File(saveDir, "caption.txt"),
                     "作者: " + result.author + nl + "文案: " + result.desc + nl + "链接: " + result.sourceUrl + nl);
+            ContentItem textItem = new ContentItem();
+            textItem.id = result.awemeId == null ? "" : result.awemeId;
+            textItem.platform = ContentItem.PLATFORM_DOUYIN;
+            textItem.kind = result.kind == null || result.kind.isEmpty() ? ContentItem.KIND_VIDEO : result.kind;
+            textItem.title = result.desc == null ? "" : result.desc;
+            textItem.author = result.author == null ? "" : result.author;
+            textItem.authorId = result.authorId == null ? "" : result.authorId;
+            textItem.sourceUrl = result.sourceUrl == null ? "" : result.sourceUrl;
+            textItem.extra.put("description", textItem.title);
+            textItem.extra.put("content_text", textItem.title);
+            writeText(new File(saveDir, "content.txt"), DocumentFormatter.formatContent(textItem));
 
             List<File> imageFiles = new ArrayList<>();
             List<File> audioFiles = new ArrayList<>();

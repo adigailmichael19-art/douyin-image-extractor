@@ -1,5 +1,23 @@
 # 更新记录
 
+## 7.0 - 2027-01-01
+
+### 新增与变更
+
+- **任意平台分享链接（通用适配层）**：Python `media_core/adapters/generic.py` 与 Android `GenericWebAdapter.java` 加入统一 `generic` 平台。支持任意公开 http(s) 分享链接与直链媒体：直链按扩展名 / Content-Type 识别图片、视频、音频；网页通过 OpenGraph、Twitter Card、JSON-LD（Article / VideoObject / ImageObject / AudioObject）、`<video>/<audio>/<img>`、`<link rel=canonical>` 与 Readability 风格正文抽取标题、作者、站点名、正文、封面与媒体候选；过滤 logo/头像/小图标等噪声；HLS/DASH 只记录 `extra.hls_urls` 不下载分片流；遇到 401/402/403/407/429/451、验证码、登录墙、付费墙时如实报错，不绕过任何访问控制或 DRM。Python 后端默认启用 SSRF 防护（拒绝 loopback / 内网 / 保留地址，测试通过 `generic.allow_private=True` 访问本地 Mock）。
+- **文字自动转 TXT 排版**：新增 Python `media_core/doc_processing.py` 与 Android `DocumentFormatter.java`：提取内容自动生成 `content.txt`（标题、作者、平台/站点、链接、字数、生成时间、【正文】、按中文显示宽度 38 列折行）；Python `MediaManager` 将 `content.txt` 作为 `TaskFile(kind=text)` 纳入任务文件列表并可经 API 下载；Android `ContentSaver` 与抖音 `Extractor.saveResult` 同样自动写出 `content.txt`，纯文字通用页面也可以无媒体任务成功完成。`ContentSaver` 支持通用平台桌面 UA 与 Referer。
+- **开源文档处理代码集成**：Android 实际引入 Maven 宽松许可依赖：`org.jsoup:jsoup:1.18.3`（MIT）、`org.commonmark:commonmark:0.22.0` 与 gfm-tables / autolink / gfm-strikethrough / task-list-items / yaml-front-matter / ins / image-attributes / heading-anchor 扩展（BSD-2-Clause）、`org.apache.commons:commons-text:1.11.0` + `commons-lang3:3.13.0`（Apache-2.0）。用于 HTML 抓取去噪、Markdown 解析渲染为纯文本、HTML 实体反转义与空白规范化；未引入 GPL/AGPL 代码。调研记录见 `docs/RESEARCH.md` 7.0 章节与 `THIRD_PARTY_NOTICES.md`。
+- **底部工具区扩充**：`ToolCatalog` 增加第 10 项「文档排版」（`TOOL_DOC`，字形「排」，副标题「HTML / MD 转 TXT 排版」）。`ToolSheetController` 支持选择文档目录中的 `.txt` / `.md` / `.html` / `.htm` 文件或直接粘贴文本 / Markdown / HTML，转换后保存 `<原名>_排版.txt` 或 `排版_<时间戳>.txt` 到 `docDirectory/douyin_docs`；文本编辑工具保留。
+- **APK 体积达到约 1MB**：通过真实集成上述文档处理库，APK 从 6.0 的约 0.34 MB 提升到约 1.05 MB（本地 debug 构建 1,051,986 字节，versionCode 22 / versionName 7.0），其中 classes.dex 体积增长来自实际依赖，并非空资源填充。applicationId `com.douyin.extractor`、minSdk 24 / targetSdk 34 与签名配置未改。
+- **网页版与后端**：`/api/health` 平台列表动态返回 `douyin / bilibili / generic`；`/api/parse`、任务队列与文件下载支持通用链接及 `content.txt`；网页版平台标签增加「通用平台」，首屏说明与占位示例更新为任意公开分享链接与自动 TXT 输出。
+- **Android UI 文案**：首屏标题能力条改为「抖音 · 哔哩哔哩 · 任意分享链接」，链接提示/帮助/平台能力提示说明通用公开链接与自动 TXT 导出；队列平台识别将任意 http(s) 链接归入 `generic`（初始 kind 为 `text`，解析后更新为 note/video/audio/text），重复链接按 `generic:url:<链接>` 去重；多图通用图文同样支持「选择性下载图文图片」缩略图选择。
+
+### 验证
+
+- Python：`test_media_core.py` 16/16（新增通用页面 OpenGraph/JSON-LD/正文抽取、直链媒体、HTML/Markdown/TXT 排版折行等 3 项）；`test_server.py` 10/10（健康检查平台列表、通用链接解析与任务 TXT 文件下载）。
+- Android：JVM 单测 152/152（新增 `MediaCoreV7Test` 8 项：通用页面解析与噪声过滤、直链媒体与纯文字类型、403 不绕过限制、通用 ContentSaver 媒体 + TXT、纯文字通用保存、HTML/Markdown 排版与中文折行、TXT 头部字段、平台注册与队列识别）；`ToolCatalogTest` 更新为 10 项。
+- 设备端（API 28 x86 无 KVM 模拟器）：新增 `MainActivityV70InstrumentedTest` 3/3 通过（64.054 s）：通用分享链接解析并保存 2 张图片 + `content.txt`（含标题/作者/平台/正文/不含导航噪声）、纯文字通用链接完成并输出 TXT、底部工具面板 10 项与「文档排版」入口 + 设备端排版 API 实测。工具数量断言更新为 10 项。
+
 ## 6.0 - 2027-01-01
 
 ### 新增与变更

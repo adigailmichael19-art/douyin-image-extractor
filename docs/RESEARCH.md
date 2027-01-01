@@ -19,3 +19,31 @@
 - `TikTokDownloader`、`yutto`、`aria2` 为 GPL 许可：仅记录设计思路，不复制代码、不引入其代码或构建产物。
 - `SocialSisterYi/bilibili-API-collect`（仓库元数据未声明明确许可证且已归档）：不作为代码来源；本项目 B 站适配器只使用公开网页/公开 API 的基础请求方式，任何接口变动都以实际返回与错误提示为准。
 - 所有平台适配器都**不实现登录绕过、验证码识别、付费内容解析、DRM 解密或平台风控绕过**；遇到风控/验证/权限错误时保留原始提示并停止该路径，保留作者、原始链接与来源平台，提示用户遵守平台规则与版权要求。
+
+
+## 7.0 补充调研：任意分享链接与开源文档处理
+
+检索时间：2027-01-01。7.0 的目标是「任意公开分享链接可解析 + 提取文字自动排版 TXT + 融入 GitHub 开源文档处理代码 + APK 达到约 1MB」。以下为本轮补充检索的项目、版本、许可证及实际采用情况：
+
+| 项目 | 链接 | 版本 | 许可证 | 与本项目的兼容性、借鉴或集成 |
+| --- | --- | --- | --- | --- |
+| yt-dlp | https://github.com/yt-dlp/yt-dlp | `2026.12.12` | Unlicense（公有领域） | 调研其 `generic` extractor 对 OpenGraph、Twitter Card、JSON-LD、内嵌播放器与直链媒体的优先级策略。本项目 Python `GenericAdapter` 与 Android `GenericWebAdapter` 独立实现同样的「直链优先 → 元数据 → JSON-LD → 正文」分层，不复制源码。 |
+| soimort/you-get | https://github.com/soimort/you-get | `v0.4.1743` | MIT | 调研多站点适配器组织、直链媒体按扩展名/Content-Type 识别、页面标题/站点名提取。本项目用统一平台适配层和 `ContentItem` 模型独立实现。 |
+| iawia002/lux | https://github.com/iawia002/lux | `v0.24.1` | MIT | 调研多平台 extractor 命名、候选媒体流列表与清晰度选择呈现；本项目只收集公开可用候选并在 UI 中如实提示，不绕过任何访问限制。 |
+| streamlink/streamlink | https://github.com/streamlink/streamlink | `8.7.0` | BSD-2-Clause | 调研 HLS/DASH 流识别与限制边界。本项目只识别 `.m3u8`/`.mpd` 并保留在 `extra.hls_urls`，不下载分片流，避免误导与版权风险。 |
+| mediago-dev/mediago | https://github.com/mediago-dev/mediago | `v3.6.0-beta.2` | MIT | 竞品体验调研（m3u8 嗅探、下载列表与任务状态），未复制代码。 |
+| TeamNewPipe/NewPipe | https://github.com/TeamNewPipe/NewPipe | `v0.29.4` | GPL-3.0 | **仅作 Android 客户端架构与信息层级调研，不采用任何代码**（GPL 与本项目 MIT 不兼容）。 |
+| mikf/gallery-dl | https://github.com/mikf/gallery-dl | `v1.32.23` | GPL-2.0 | **仅作多图站点提取流程调研，不采用任何代码**。 |
+| XiaoYouChR/Ghost-Downloader-3 | https://github.com/XiaoYouChR/Ghost-Downloader-3 | `v4.7.3` | GPL-3.0 | **仅作下载队列交互与状态呈现调研，不采用任何代码**。 |
+| dankito/Readability4J | https://github.com/dankito/Readability4J | `v1.0.8` | Apache-2.0 | 调研 Mozilla Readability 的「去噪声标签 + 文本块评分」正文抽取思路。因其依赖 Kotlin stdlib 体积较大，本轮未引入二进制，Android/Python 各自实现轻量评分算法。 |
+| TomRoush/PdfBox-Android | https://github.com/TomRoush/PdfBox-Android | `v2.0.27.0` | Apache-2.0 | 调研 Android 端 PDF 文字抽取能力；因 AAR 约 3.2MB 会使 APK 明显超过 1MB 目标，本轮未集成，保留现有自研 PDF 工具。 |
+| jhy/jsoup | https://github.com/jhy/jsoup | `1.18.3` | MIT | **实际集成（Maven `org.jsoup:jsoup:1.18.3`）**：Android `GenericWebAdapter` 的 HTML 抓取/解析（OpenGraph、Twitter Card、`video/audio/img` 标签、正文抽取）与 `DocumentFormatter` 的 HTML 转纯文本、去除脚本/导航噪声。 |
+| commonmark-java | https://github.com/commonmark/commonmark-java | `0.22.0` | BSD-2-Clause | **实际集成（Maven `org.commonmark:commonmark:0.22.0` 及 gfm-tables、autolink、gfm-strikethrough、task-list-items、yaml-front-matter、ins、image-attributes、heading-anchor 扩展）**：Android `DocumentFormatter.markdownToFormattedText()` 将 Markdown 渲染为 HTML 再由 jsoup 输出排版纯文本。 |
+| Apache Commons Text / Lang | https://github.com/apache/commons-text / https://github.com/apache/commons-lang | Text `1.11.0` / Lang `3.13.0` | Apache-2.0 | **实际集成（Maven `org.apache.commons:commons-text:1.11.0`，传递依赖 `commons-lang3:3.13.0`）**：HTML 实体反转义（`StringEscapeUtils.unescapeHtml4`）、空白归一化与字段截断（`StringUtils`），支撑 TXT 排版。 |
+| mozilla/readability | https://github.com/mozilla/readability | 现行 | Apache-2.0 | 仅阅读其公开算法说明（去噪声标签、段落文本密度评分），用于 Android/Python 正文块抽取的设计参考，未复制代码。 |
+
+### 7.0 许可结论
+
+- **实际引入的二进制依赖全部为宽松许可**：jsoup（MIT）、commonmark-java 及扩展（BSD-2-Clause）、Apache Commons Text/Lang（Apache-2.0）；许可证文本与署名已记录在 `THIRD_PARTY_NOTICES.md`，未引入 GPL/AGPL 代码或二进制。
+- **仅调研、未使用代码**：NewPipe、gallery-dl、Ghost-Downloader-3、yutto、TikTokDownloader、aria2（GPL/AGPL 系）。
+- **安全与合规边界**：通用适配器只抓取公开可访问页面；Python 后端默认启用 SSRF 防护，拒绝 loopback、内网、链路本地与保留地址（测试环境通过配置将 `allow_private=True` 仅用于本地 Mock）。遇到 401/402/403/407/429/451、验证码、登录墙、付费墙时直接返回清晰错误，不绕过访问控制、DRM 或平台风控。
