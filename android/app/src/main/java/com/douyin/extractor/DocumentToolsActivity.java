@@ -209,9 +209,19 @@ public class DocumentToolsActivity extends Activity {
 
     // ------------------------------------------------------------ UI build
     private void buildUi() {
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackgroundColor(COLOR_BG);
+        shell.setFitsSystemWindows(true);
+
+        // 1.11 统一顶部三段切换栏，文档工具页高亮中间项；点击可横切提取器/大模型评论区。
+        TopSectionBar topBar = new TopSectionBar(this);
+        TopSectionNav.attach(this, topBar, TopSectionBar.SECTION_DOCUMENTS);
+        shell.addView(topBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(TopSectionBar.BAR_HEIGHT_DP)));
+
         FrameLayout host = new FrameLayout(this);
         host.setBackgroundColor(COLOR_BG);
-        host.setFitsSystemWindows(true);
         homeView = buildHomeView();
         editorView = buildEditorView();
         editorView.setVisibility(View.GONE);
@@ -220,8 +230,10 @@ public class DocumentToolsActivity extends Activity {
         host.addView(editorView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         contentHost = host;
-        rootView = host;
-        setContentView(host);
+        shell.addView(host, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        rootView = shell;
+        setContentView(shell);
     }
 
     private LinearLayout buildHomeView() {
@@ -1152,7 +1164,8 @@ public class DocumentToolsActivity extends Activity {
             showHome();
             return;
         }
-        super.onBackPressed();
+        // 1.11：文档工具首页返回统一回到顶部「提取器」主页面。
+        TopSectionNav.open(this, TopSectionBar.SECTION_EXTRACT);
     }
 
     // ------------------------------------------------------------ Editor history & formatting

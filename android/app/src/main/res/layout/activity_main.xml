@@ -7,10 +7,23 @@
     android:fitsSystemWindows="true"
     tools:ignore="TooManyViews">
 
-    <FrameLayout
-        android:id="@+id/content_root"
+    <!-- 1.11 顶部三段切换（提取器 / 文档工具 / 大模型评论区），参考抖音顶部页签 -->
+    <LinearLayout
+        android:id="@+id/main_shell"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <com.douyin.extractor.TopSectionBar
+            android:id="@+id/top_section_bar"
+            android:layout_width="match_parent"
+            android:layout_height="52dp" />
+
+        <FrameLayout
+            android:id="@+id/content_root"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
         <!-- ============================ 提取 ============================ -->
         <LinearLayout
@@ -204,42 +217,6 @@
                             android:textColor="@color/accent"
                             android:textSize="11sp" />
 
-                        <!-- 1.02 独立的文档处理与评论分析入口，与提取流程分离 -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <Button
-                                android:id="@+id/open_document_tools"
-                                android:layout_width="0dp"
-                                android:layout_height="42dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/button_chip"
-                                android:minWidth="0dp"
-                                android:paddingStart="8dp"
-                                android:paddingEnd="8dp"
-                                android:text="@string/wps_tools_entry"
-                                android:textAllCaps="false"
-                                android:textColor="@color/accent"
-                                android:textSize="12.5sp" />
-
-                            <Button
-                                android:id="@+id/open_comment_analysis"
-                                android:layout_width="0dp"
-                                android:layout_height="42dp"
-                                android:layout_marginStart="8dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/button_chip"
-                                android:minWidth="0dp"
-                                android:paddingStart="8dp"
-                                android:paddingEnd="8dp"
-                                android:text="@string/comment_tools_entry"
-                                android:textAllCaps="false"
-                                android:textColor="@color/accent"
-                                android:textSize="12.5sp" />
-                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- 最近提取（3.0） -->
@@ -1707,7 +1684,8 @@
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
-    </FrameLayout>
+        </FrameLayout>
+    </LinearLayout>
 
     <!-- ============================ 底部玻璃导航坞 + 工具入口 ============================ -->
     <FrameLayout

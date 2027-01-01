@@ -187,6 +187,12 @@ public class CommentAnalysisActivity extends Activity {
         root.setBackgroundColor(COLOR_BG);
         root.setFitsSystemWindows(true);
 
+        // 1.11 统一顶部三段切换栏，大模型评论区页高亮右侧项；点击可横切提取器/文档工具。
+        TopSectionBar topBar = new TopSectionBar(this);
+        TopSectionNav.attach(this, topBar, TopSectionBar.SECTION_COMMENTS);
+        root.addView(topBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(TopSectionBar.BAR_HEIGHT_DP)));
+
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -344,6 +350,12 @@ public class CommentAnalysisActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         rootView = root;
         setContentView(root);
+    }
+
+    @Override
+    public void onBackPressed() {
+        // 1.11：评论区分析返回统一回到顶部「提取器」主页面。
+        TopSectionNav.open(this, TopSectionBar.SECTION_EXTRACT);
     }
 
     private void refreshEngineInfo() {

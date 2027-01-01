@@ -222,6 +222,19 @@ public class MainActivity extends Activity {
         settings = AppSettings.from(this);
         contentRoot = findViewById(R.id.content_root);
         bottomDock = findViewById(R.id.bottom_dock);
+        TopSectionBar topBar = findViewById(R.id.top_section_bar);
+        if (topBar != null) {
+            topBar.setActiveSection(TopSectionBar.SECTION_EXTRACT);
+            topBar.setOnSectionClickListener(section -> {
+                if (section == TopSectionBar.SECTION_EXTRACT) {
+                    if (currentTab != TAB_EXTRACT) {
+                        showTab(TAB_EXTRACT);
+                    }
+                } else {
+                    TopSectionNav.open(this, section);
+                }
+            });
+        }
         tabIndicator = findViewById(R.id.tab_indicator);
         applyRoundOutline(bottomDock, 24f);
         applyRoundOutline(findViewById(R.id.tool_sheet), 28f);
@@ -309,7 +322,10 @@ public class MainActivity extends Activity {
         HistoryStore historyStore = new HistoryStore(this);
         history = new HistoryController(this, historyStore.load(), historyStore);
         update = new UpdateController(this, panelSettings);
-        tools = new ToolSheetController(this, (View) contentRoot.getParent());
+        // 1.11：content_root 被包进 main_shell 后，工具面板/遮罩仍挂在 Activity 内容根下，
+        // 必须从 android.R.id.content 查找，不能再用 contentRoot.getParent()。
+        View sheetRoot = findViewById(android.R.id.content);
+        tools = new ToolSheetController(this, sheetRoot != null ? sheetRoot : (View) contentRoot.getParent());
 
         extractButton.setOnClickListener(v -> startExtraction());
         pauseButton.setOnClickListener(v -> togglePause());
@@ -384,16 +400,6 @@ public class MainActivity extends Activity {
         PlatformApp initial = PlatformApp.forId(selectedPlatformId);
         platformWheel.selectPlatform(initial.id, false);
         updatePlatformHint(initial);
-        View docTools = findViewById(R.id.open_document_tools);
-        if (docTools != null) {
-            docTools.setOnClickListener(v -> startActivity(
-                    new Intent(MainActivity.this, DocumentToolsActivity.class)));
-        }
-        View commentTools = findViewById(R.id.open_comment_analysis);
-        if (commentTools != null) {
-            commentTools.setOnClickListener(v -> startActivity(
-                    new Intent(MainActivity.this, CommentAnalysisActivity.class)));
-        }
     }
 
     private void updatePlatformHint(PlatformApp app) {
@@ -1075,6 +1081,10 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) {
+            // 1.11：从文档工具 / 大模型评论区顶部切回「提取器」时回到提取首页。
+            showTab(TAB_EXTRACT);
+        }
         handleIncomingIntent(intent);
     }
 
