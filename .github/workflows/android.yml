@@ -1,5 +1,5 @@
 name: Android APK
-# 5.2：推送到 main 后按 APK 里读出的 versionName 发布 v<versionName> 发行版，并刷新 android-debug 预发布。
+# 5.3：推送到 main 后按 APK 里读出的 versionName 发布 v<versionName> 发行版，并刷新 android-debug 预发布。
 
 on:
   push:
