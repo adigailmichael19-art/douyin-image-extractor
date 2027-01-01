@@ -68,13 +68,17 @@
   - `aapt2`：`application-label:'Omni'`，`versionCode='26'`，`versionName='1.04'`
 - 设备端仪器测试：当前环境无可用 Android 模拟器，未执行真机测试；已通过单测、Lint、构建与 `aapt2` 静态校验。
 
-### 3.2 GitHub Actions 发布验证
+### 3.2 GitHub Actions 发布验证（2027-01-01）
 
-- 触发提交：待回填
-- 工作流：`Android APK`（run id 待回填）
-- Release：待回填
-- CI APK 大小 / SHA-256 / 签名证书：待回填
-- 应用标签校验：待回填
+- 触发提交：`dfaad73e16898d04e7645253a1cc630f89cd7ff1`（`ci(1.04): Omni release titles and workflow note`，其前为 1.04 内容提交 `feat(1.04): Omni label, wheel icons/theme colors/pop animation, 25MB fonts, control fixes`）
+- 工作流：`Android APK`，run id `53119564401`（run #56），耗时 `2m 17s`，结论成功
+- Release：`v1.04`（标题「Omni 提取器 1.04」）与 `android-debug` 预发布（标题「Omni 调试版 APK」）均已刷新
+- 下载地址：`https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.04/douyin-image-extractor-1.04.apk`
+- CI APK：**24,960,231 字节（约 24.96 MB / 23.80 MiB）**
+  - SHA-256：`f0566c3f147abbd64a5e3feb9738014a2340ab28afb5cf1b49e3c1bfb607a798`
+  - 签名证书 SHA-256：`bde8a730a392e7c7c19b0395c63d1d362f5144ca8e5fe00736fac77c80d61ed8`（Android Debug，每次 CI 证书不同，升级前需先卸载旧版）
+- 应用标签校验：`aapt2 dump badging` 确认 `application-label:'Omni'`、`versionCode='26'`、`versionName='1.04'`
+- 本地验收 APK 与 CI APK 因签名/构建时间戳差异字节数略有不同（本地 24,960,207 字节 / SHA-256 `67a6c7ec…`），应用内容一致。
 
 ## 4. 已知限制与后续建议
 
