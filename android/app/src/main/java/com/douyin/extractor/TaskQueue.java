@@ -73,6 +73,10 @@ final class TaskQueue {
             String detected = PlatformApp.detect(raw);
             return detected == null || detected.isEmpty() ? ContentItem.PLATFORM_GENERIC : detected;
         }
+        String detected = PlatformApp.detect(raw);
+        if (detected != null && !detected.isEmpty()) {
+            return detected;
+        }
         if (BilibiliAdapter.matches(low)) {
             return ContentItem.PLATFORM_BILIBILI;
         }
@@ -127,6 +131,12 @@ final class TaskQueue {
                 return "xgif:" + tweetId;
             }
         }
+        if (ContentItem.PLATFORM_YOUTUBE.equals(platform)) {
+            String videoId = YouTubeAdapter.extractVideoId(raw);
+            if (!videoId.isEmpty()) {
+                return "youtube:" + videoId;
+            }
+        }
         if (ContentItem.PLATFORM_DOUYIN.equals(platform)) {
             Matcher user = DOUYIN_USER.matcher(raw);
             if (user.find() && !raw.contains("/note/") && !raw.contains("/video/")) {
@@ -170,7 +180,7 @@ final class TaskQueue {
                 ? detectPlatform(raw) : platform;
         Entry entry = new Entry(key, raw, actualPlatform, isAccountLink(raw));
         entry.id = key.startsWith("douyin:") || key.startsWith("bilibili:")
-                || key.startsWith("xgif:")
+                || key.startsWith("xgif:") || key.startsWith("youtube:")
                 ? key.substring(key.indexOf(':') + 1) : "";
         entry.kind = detectKindFromLink(raw);
         entry.title = raw;

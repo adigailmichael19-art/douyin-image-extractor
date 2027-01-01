@@ -81,7 +81,7 @@ final class PlatformApp {
             "https://www.toutiao.com/article/…", true,
             "toutiao.com");
     static final PlatformApp YOUTUBE = new PlatformApp("youtube", "YouTube", "YT", 0xFFFF0000,
-            "YouTube：公开页基础信息与公开媒体链接；受签名/DRM 保护的流不绕过",
+            "YouTube：公开视频元数据与带音轨 MP4 提取（360p/720p 渐进流）；登录/会员/DRM/签名流不绕过",
             "https://www.youtube.com/watch?v=… / youtu.be/…", true,
             "youtube.com", "youtu.be");
     static final PlatformApp TIKTOK = new PlatformApp("tiktok", "TikTok", "TT", 0xFF111827,

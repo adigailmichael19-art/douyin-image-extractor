@@ -48,6 +48,10 @@ final class PlatformRegistry {
         if (ContentItem.PLATFORM_XGIF.equals(platform)) {
             return XGifAdapter.extract(rawText, null, logger);
         }
+        if (ContentItem.PLATFORM_YOUTUBE.equals(platform)
+                || (GENERIC.equals(platform) && YouTubeAdapter.matches(rawText))) {
+            return YouTubeAdapter.extract(rawText, null, logger);
+        }
         ContentItem item = GenericWebAdapter.extract(rawText, logger);
         if (item != null && platform != null && !platform.isEmpty()
                 && !GENERIC.equals(platform)) {

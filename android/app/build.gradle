@@ -19,8 +19,8 @@ android {
         applicationId "com.douyin.extractor"
         minSdk 24
         targetSdk 34
-        versionCode 29
-        versionName "1.052"
+        versionCode 30
+        versionName "1.06"
         multiDexEnabled true
         // OCR 原生库仅打包手机常见的 arm64-v8a / armeabi-v7a，控制 APK 体积。
         ndk {

@@ -159,3 +159,8 @@ OCR 集成代码（`OcrEngine`、语言数据解压、图片扩展名判断、�
 ## 1.052 新增参考项目声明
 
 1.052 的 X 备用解析接入 FxTwitter 公开只读 API（`https://api.fxtwitter.com/status/{id}`），后端项目 FxEmbed / FxTwitter（https://github.com/FxEmbed/FxEmbed ）采用 **MIT License**。本项目仅通过 HTTP 调用其公开 API 并按其公开响应结构独立实现 `XGifAdapter.extractViaFxTwitter` 解析逻辑，未复制其源代码。该 API 为第三方服务，可能随时调整或不可用；受限、受保护或已删除帖子仍会报错，不会绕过任何访问控制。
+
+
+## 1.06 参考项目声明
+
+1.06 的 YouTube 适配器（`YouTubeAdapter`）为独立实现，未新增 Maven 依赖、未复制任何第三方代码。协议字段调研参考了公开项目 yt-dlp（https://github.com/yt-dlp/yt-dlp ，Unlicense）与 NewPipe（https://github.com/TeamNewPipe/NewPipe ，GPL-3.0）的公开文档/行为说明；GPL 项目仅作边界参考，未复用源码或二进制。默认仅访问公开 watch 页面；不内置任何 API Key，不破解签名/PO Token，不下载 DRM 流，受限内容明确报错。

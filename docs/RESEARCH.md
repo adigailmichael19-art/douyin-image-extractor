@@ -101,3 +101,15 @@
 
 - 实测（2027-01-01）：主接口 `cdn.syndication.twimg.com/tweet-result` 在本环境返回 HTTP 503 / 上游超时，`api.fxtwitter.com/status/2138687927471223073` 返回 200 与公开视频元数据；`api.fxtwitter.com/status/20` 返回纯文字帖子。
 - FxTwitter 是第三方公开镜像，不保证长期可用；解析失败时仍按 HTTP 状态明确报错，不尝试绕过登录、风控或受保护账号。
+
+
+## 1.06 YouTube 调研与资源记录
+
+| 项目 / 资料 | 链接 | 版本 / 快照 | 许可证 | 实际借鉴 / 集成情况 |
+| --- | --- | --- | --- | --- |
+| yt-dlp | https://github.com/yt-dlp/yt-dlp | `main`（协议字段调研，2027-01-02） | Unlicense | 仅作为公开协议资料，了解 YouTube 公开 watch 页内嵌 `ytInitialPlayerResponse` 与 InnerTube player 响应结构（`playabilityStatus`、`videoDetails`、`streamingData.formats/adaptiveFormats`、`microformat.playerMicroformatRenderer`、`signatureCipher`、`drmInfos` 等字段含义）。本项目 `YouTubeAdapter` 独立实现（jsoup 抓取 + `org.json` 解析 + 括号配对提取），未复制任何 yt-dlp 源码，也不调用其可执行文件。 |
+| NewPipe | https://github.com/TeamNewPipe/NewPipe | `main`（仅产品/限制边界参考，2027-01-02） | GPL-3.0 | 仅参考「公开内容解析、遇到登录/年龄/DRM 限制明确拒绝」的边界思路；不复制代码、不引入依赖，与 MIT 项目无许可证冲突。 |
+| YouTube 公开 watch 页面 / InnerTube 协议 | https://www.youtube.com/watch | 2027-01-02 调研 | 平台服务条款约束 | 默认路径仅 GET 公开 watch 页面并解析页面内嵌 JSON；可选路径为公开 InnerTube player 端点，不登录、不写 Cookie、不提交 API Key（默认空配置），不破解签名/PO Token，不绕过平台限制。 |
+
+- 1.06 未新增任何 Maven / 原生二进制依赖，APK 体积变化来自实际 Java 代码。
+- 本构建环境到 `www.youtube.com` 出口返回 HTTP 503，无法完成真实网络验证；解析逻辑通过 MockHttpServer 覆盖公开 watch 页、可选 InnerTube 客户端、DRM/签名/登录限制等分支。

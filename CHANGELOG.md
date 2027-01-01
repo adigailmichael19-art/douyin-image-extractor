@@ -1,5 +1,20 @@
 # 更新记录
 
+## 1.06 - 2027-01-02
+
+> 版本 `1.06`（`versionCode 30`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容，显示名仍为 Omni。
+
+### 新增 YouTube 公开视频提取
+
+- **专用平台适配器**：新增 `YouTubeAdapter`（独立于页面逻辑），支持 `youtube.com/watch?v=`、`youtu.be/`、`/shorts/`、`/live/`、`/embed/`、`/v/`、`m.youtube.com`、`music.youtube.com`、`youtube-nocookie.com` 与带分享文案的链接；`PlatformRegistry.extractWebPlatform` 将 `youtube` 平台路由到该适配器，`ContentItem` 新增 `PLATFORM_YOUTUBE`，`PlatformApp.YOUTUBE` 提示更新为专用能力说明。
+- **默认无需 API Key**：默认抓取公开 `watch` 页面并解析内嵌 `ytInitialPlayerResponse`（括号配对 + 字符串转义解析），项目源码与仓库默认不包含任何 Google API Key；`Config` 预留可选的公开 InnerTube 客户端 key 配置项（默认空，仅本地配置，不提交密钥），配置后可依次尝试 ANDROID / IOS 公开客户端，失败再回退到公开 watch 页面。
+- **统一内容模型**：解析并写入标题、作者、频道 ID、时长、观看次数、简介、发布日期、最高分辨率封面、原始链接、`video_id`、`platform_name=YouTube`、`quality_label`、`format_itag`、`mime_type`、`available_formats` 等字段；`ContentSaver` 将带音轨 MP4 保存为 `video.mp4` 并用 `DocumentFormatter` 自动排版 `content.txt`（含标题/作者/平台/链接/正文）与 `info.json`。
+- **只选带音轨渐进 MP4**：从 `streamingData.formats`（及少数出现在 `adaptiveFormats` 的带音轨条目）中筛选 `video/mp4` 且含音频编码（`mp4a` / `audioQuality` 等）且有直链的格式，按分辨率/码率降序提供最多 6 个候补直链（常见 360p/720p），跳过无音轨视频流、HLS/DASH、DRM 与仅有 `signatureCipher`/`cipher` 的条目；不写 `download_referer`，下载端沿用桌面 UA 直连。
+- **受限内容明确拒绝**：`LOGIN_REQUIRED`（登录/年龄/会员/私密/风控）、`AGE_VERIFICATION_REQUIRED`、`UNPLAYABLE`、`ERROR`、`LIVE_STREAM_OFFLINE`、DRM（`drmInfos`/`licenseInfos`）、仅签名/PO Token 流、仅分离音视频流、正在进行的直播、无视频数据的同意/验证页均给出明确中文错误并提示「不绕过限制」，不伪造可用性。
+- **队列去重与识别**：`TaskQueue` 支持分享文案中的 YouTube 链接识别，`canonicalKey` 归并为 `youtube:<videoId>`（`watch` / `youtu.be` / `shorts` 同视频判重），条目 `id` 取视频 ID、类型为 `video`。
+- **验证**：JVM **194/194** 通过（新增 `V106ReleaseTest` 6 项与 `YouTubeAdapterV106Test` 10 项：URL 形态识别、选项解析与多候选排序、ANDROID 登录限制回退 IOS、登录限制不绕过、DRM 拒绝、仅签名流拒绝、队列判重、`ContentSaver` 端到端写 MP4/TXT/`info.json`、默认无 Key 解析公开 watch 页并校验源码无 `AIzaSy` 字面量、无视频数据页面拒绝）；Lint **0 error / 75 warning**；`clean assembleDebug` 通过；本地 APK **27,902,063 字节（约 27.90 MB / 26.61 MiB）**，SHA-256 `ebb90ceb1d1008588c2dee0f97133c77bfe354fc13b72879b5ce6eb463dc9dcb`，`application-label:'Omni'`、`versionCode='30'`、`versionName='1.06'`。
+- **网络验证限制**：本构建环境访问 `www.youtube.com/watch?v=...` 与 `youtu.be/...` 返回 HTTP 503（`upstream connect error`），无法完成真实 YouTube 网络/真机实测；当前验证基于 MockHttpServer 单测、Lint、构建与 aapt2 静态校验，未绕过网络出口限制。
+
 ## 1.052 - 2027-01-01
 
 > 版本 `1.052`（`versionCode 29`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容。

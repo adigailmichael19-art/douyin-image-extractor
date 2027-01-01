@@ -3,6 +3,7 @@ package com.douyin.extractor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -13,8 +14,8 @@ import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 
-/** 1.052 发布基线：版本号、轮盘、单一字体与 OCR 数据、评论区返回按钮回归检查。 */
-public class V1052ReleaseTest {
+/** 1.06 发布基线：版本号、轮盘、单一字体与 OCR 数据、评论区返回按钮回归检查。 */
+public class V106ReleaseTest {
 
     @Test
     public void wheelPlatformsHaveThemeColorsAndIcons() {
@@ -79,8 +80,21 @@ public class V1052ReleaseTest {
     }
 
     @Test
-    public void releaseVersionIs1052() {
-        assertEquals("1.052", BuildConfig.VERSION_NAME);
-        assertEquals(29, BuildConfig.VERSION_CODE);
+    public void releaseVersionIs106() {
+        assertEquals("1.06", BuildConfig.VERSION_NAME);
+        assertEquals(30, BuildConfig.VERSION_CODE);
+    }
+
+    @Test
+    public void youtubePlatformIsRegisteredForWheelAndRouting() {
+        PlatformApp app = PlatformApp.forId("youtube");
+        assertNotNull(app);
+        assertEquals("YouTube", app.label);
+        assertTrue(app.inWheel);
+        assertTrue(YouTubeAdapter.matches("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+        assertTrue(YouTubeAdapter.matches("https://youtu.be/dQw4w9WgXcQ?si=abc"));
+        assertEquals("youtube", TaskQueue.detectPlatform("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
+        assertEquals("youtube:dQw4w9WgXcQ",
+                TaskQueue.canonicalKey("https://youtu.be/dQw4w9WgXcQ?si=abc"));
     }
 }
