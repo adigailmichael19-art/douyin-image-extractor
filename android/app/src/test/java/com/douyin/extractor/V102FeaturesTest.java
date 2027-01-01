@@ -41,6 +41,12 @@ public class V102FeaturesTest {
         assertEquals("vimeo", PlatformApp.detect("https://vimeo.com/123456789"));
         assertEquals(ContentItem.PLATFORM_GENERIC, PlatformApp.detect("https://example.com/article/1"));
         assertEquals("", PlatformApp.detect("plain text no link"));
+        // 分享口令带前缀文字、多行链接时，应按第一条完整 URL 选平台。
+        assertEquals("bilibili", PlatformApp.detect("【B站】 https://b23.tv/abc123 复制打开"));
+        assertEquals("xgif", PlatformApp.detect("看看这个 https://x.com/demo/status/1?s=20"));
+        assertEquals("generic", PlatformApp.detect("标题 https://example.com/a?b=1"));
+        assertEquals("youtube", PlatformApp.detect(
+                "第一行 https://youtu.be/dQw4w9WgXcQ\n第二行 https://www.bilibili.com/video/BV1xx411c7mD"));
         assertTrue(PlatformApp.wheelApps().size() >= 10);
         assertFalse(PlatformApp.wheelApps().isEmpty());
         // 轮盘平台 id 与 label/示例、颜色都完整，避免 UI 显示空项。

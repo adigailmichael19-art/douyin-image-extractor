@@ -15,7 +15,6 @@ import android.view.animation.DecelerateInterpolator;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * 1.02 轮盘式平台选择器：扇区随手指旋转并吸附到顶部指针，中央玻璃枢纽
@@ -44,6 +43,7 @@ public class PlatformWheelView extends View {
     private float lastTouchAngle;
     private boolean dragging;
     private boolean moved;
+    private boolean downInRing;
 
     public PlatformWheelView(Context context) {
         this(context, null);
@@ -67,6 +67,7 @@ public class PlatformWheelView extends View {
         if (platformApps != null) apps.addAll(platformApps);
         if (selectedIndex >= apps.size()) selectedIndex = 0;
         rotationDeg = WheelMath.rotationForIndex(selectedIndex, apps.size());
+        updateContentDescription();
         invalidate();
     }
 
@@ -93,19 +94,27 @@ public class PlatformWheelView extends View {
                 break;
             }
         }
-        if (target < 0) target = apps.size() - 1;
+        if (target < 0) {
+            target = apps.size() - 1;
+            for (int i = 0; i < apps.size(); i++) {
+                if (ContentItem.PLATFORM_GENERIC.equals(apps.get(i).id)) {
+                    target = i;
+                    break;
+                }
+            }
+        }
         boolean changed = target != selectedIndex;
         selectedIndex = target;
         float targetRotation = WheelMath.rotationForIndex(target, apps.size());
+        cancelAnimator();
         if (animate && isAttachedToWindow()) {
-            animateRotationBy(WheelMath.shortestDelta(rotationDeg, targetRotation), 260L, true);
+            animateRotationBy(WheelMath.shortestDelta(rotationDeg, targetRotation), 260L);
         } else {
-            cancelAnimator();
             rotationDeg = targetRotation;
             invalidate();
         }
-        if (changed && listener != null) listener.onPlatformSelected(getSelectedApp(), false);
         updateContentDescription();
+        if (changed && listener != null) listener.onPlatformSelected(getSelectedApp(), false);
     }
 
     private void updateContentDescription() {
@@ -120,7 +129,8 @@ public class PlatformWheelView extends View {
         }
     }
 
-    private void animateRotationBy(float delta, long duration, final boolean notify) {
+    private void animateRotationBy(float delta, long duration) {
+        if (apps.isEmpty()) return;
         cancelAnimator();
         final float start = rotationDeg;
         animator = ValueAnimator.ofFloat(0f, 1f);
@@ -134,23 +144,31 @@ public class PlatformWheelView extends View {
         animator.start();
     }
 
-    private void snapToIndex(int index) {
-        selectedIndex = ((index % apps.size()) + apps.size()) % apps.size();
+    private void snapToIndex(int index, boolean notify) {
+        if (apps.isEmpty()) return;
+        int next = ((index % apps.size()) + apps.size()) % apps.size();
+        boolean changed = next != selectedIndex;
+        selectedIndex = next;
         float target = WheelMath.rotationForIndex(selectedIndex, apps.size());
         float delta = WheelMath.shortestDelta(rotationDeg, target);
         cancelAnimator();
-        final float start = rotationDeg;
-        animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(220L);
-        animator.setInterpolator(new DecelerateInterpolator(1.8f));
-        animator.addUpdateListener(animation -> {
-            float t = (float) animation.getAnimatedValue();
-            rotationDeg = WheelMath.normalize(start + delta * t);
+        if (Math.abs(delta) > 0.01f) {
+            final float start = rotationDeg;
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setDuration(changed ? 220L : 160L);
+            animator.setInterpolator(new DecelerateInterpolator(1.8f));
+            animator.addUpdateListener(animation -> {
+                float t = (float) animation.getAnimatedValue();
+                rotationDeg = WheelMath.normalize(start + delta * t);
+                invalidate();
+            });
+            animator.start();
+        } else {
+            rotationDeg = target;
             invalidate();
-        });
-        animator.start();
+        }
         updateContentDescription();
-        if (listener != null) listener.onPlatformSelected(getSelectedApp(), true);
+        if (notify && changed && listener != null) listener.onPlatformSelected(getSelectedApp(), true);
     }
 
     @Override
@@ -164,17 +182,34 @@ public class PlatformWheelView extends View {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    private float centerX() {
+        return getWidth() / 2f;
+    }
+
+    private float centerY() {
+        return getHeight() / 2f + dp(4);
+    }
+
+    /** 半径预留顶部指针与底部安全边距，避免 286dp 卡片里指针被裁切。 */
+    private float wheelRadius() {
+        float cy = centerY();
+        float maxByHeight = Math.min(cy - dp(18), getHeight() - cy - dp(6));
+        return Math.max(dp(32), Math.min(centerX() * 0.84f, maxByHeight));
+    }
+
+    private float innerRadius() {
+        return wheelRadius() * 0.52f;
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         int count = apps.size();
         if (count == 0) return;
-        float width = getWidth();
-        float height = getHeight();
-        float cx = width / 2f;
-        float cy = height / 2f + dp(4);
-        float radius = Math.max(dp(40), Math.min(width * 0.42f, height * 0.47f));
-        float inner = radius * 0.52f;
+        float cx = centerX();
+        float cy = centerY();
+        float radius = wheelRadius();
+        float inner = innerRadius();
         float sector = 360f / count;
 
         // 底板与玻璃环
@@ -256,9 +291,12 @@ public class PlatformWheelView extends View {
     }
 
     private float touchAngle(float x, float y) {
-        float cx = getWidth() / 2f;
-        float cy = getHeight() / 2f + dp(4);
-        return WheelMath.normalize((float) Math.toDegrees(Math.atan2(y - cy, x - cx)));
+        return WheelMath.normalize((float) Math.toDegrees(
+                Math.atan2(y - centerY(), x - centerX())));
+    }
+
+    private void setParentIntercept(boolean disallow) {
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(disallow);
     }
 
     @Override
@@ -266,15 +304,22 @@ public class PlatformWheelView extends View {
         if (apps.isEmpty()) return false;
         float x = event.getX();
         float y = event.getY();
+        float distance = (float) Math.hypot(x - centerX(), y - centerY());
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                if (distance > wheelRadius() + dp(12)) {
+                    dragging = false;
+                    return false;
+                }
+                setParentIntercept(true);
                 cancelAnimator();
                 lastTouchAngle = touchAngle(x, y);
+                downInRing = distance >= innerRadius() * 0.92f;
                 dragging = true;
                 moved = false;
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (!dragging) return true;
+                if (!dragging) return false;
                 float angle = touchAngle(x, y);
                 float delta = WheelMath.shortestDelta(lastTouchAngle, angle);
                 if (Math.abs(delta) > 1.2f) moved = true;
@@ -283,17 +328,24 @@ public class PlatformWheelView extends View {
                 invalidate();
                 return true;
             case MotionEvent.ACTION_UP:
+                if (!dragging) return false;
+                dragging = false;
+                setParentIntercept(false);
+                if (moved) {
+                    snapToIndex(WheelMath.nearestIndex(rotationDeg, apps.size()), true);
+                } else if (downInRing) {
+                    int tapped = WheelMath.indexForTouch(touchAngle(x, y), rotationDeg, apps.size());
+                    snapToIndex(tapped, true);
+                } else {
+                    invalidate();
+                }
+                performClick();
+                return true;
             case MotionEvent.ACTION_CANCEL:
                 if (!dragging) return false;
                 dragging = false;
-                if (moved) {
-                    snapToIndex(WheelMath.nearestIndex(rotationDeg, apps.size()));
-                } else {
-                    float tapAngle = touchAngle(x, y);
-                    int tapped = WheelMath.indexForTouch(tapAngle, rotationDeg, apps.size());
-                    snapToIndex(tapped);
-                }
-                performClick();
+                setParentIntercept(false);
+                snapToIndex(selectedIndex, false);
                 return true;
             default:
                 return super.onTouchEvent(event);
@@ -308,6 +360,8 @@ public class PlatformWheelView extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        setParentIntercept(false);
+        dragging = false;
         cancelAnimator();
         super.onDetachedFromWindow();
     }

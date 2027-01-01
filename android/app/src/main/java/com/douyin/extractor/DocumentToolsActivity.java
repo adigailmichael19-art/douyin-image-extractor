@@ -41,6 +41,13 @@ public class DocumentToolsActivity extends Activity {
     private File sourceFile;
     private Typeface docFont;
     private View rootView;
+    private Button openButton;
+    private Button replaceButton;
+    private Button exportDocxButton;
+    private Button exportXlsxButton;
+    private Button exportTxtButton;
+    private boolean busy;
+    private String lastLoadedText = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,16 +60,18 @@ public class DocumentToolsActivity extends Activity {
 
     /** 8MB 中文字体异步加载，避免首屏在主线程解析字体造成卡顿。 */
     private void loadFontAsync() {
+        final android.content.res.AssetManager assets = getAssets();
         new Thread(() -> {
             Typeface loaded = null;
             try {
-                loaded = Typeface.createFromAsset(getAssets(), "fonts/NotoSansSC-Regular.otf");
+                loaded = Typeface.createFromAsset(assets, "fonts/NotoSansSC-Regular.otf");
             } catch (Throwable ignored) {
                 // Fall back to system font.
             }
             final Typeface result = loaded;
             if (result == null) return;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 docFont = result;
                 applyTypeface(rootView, result);
             });
@@ -162,21 +171,26 @@ public class DocumentToolsActivity extends Activity {
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
         row1.setPadding(0, dp(10), 0, 0);
-        row1.addView(actionButton("打开文档", true, v -> openDocument()), rowParams());
-        row1.addView(actionButton("查找替换", false, v -> showReplaceDialog()), rowParams());
+        openButton = actionButton("打开文档", true, v -> openDocument());
+        replaceButton = actionButton("查找替换", false, v -> showReplaceDialog());
+        row1.addView(openButton, rowParams());
+        row1.addView(replaceButton, rowParams());
         body.addView(row1);
 
         LinearLayout row2 = new LinearLayout(this);
         row2.setOrientation(LinearLayout.HORIZONTAL);
         row2.setPadding(0, dp(8), 0, 0);
-        row2.addView(actionButton("导出 DOCX", false, v -> exportDocx()), rowParams());
-        row2.addView(actionButton("导出 XLSX", false, v -> exportXlsx()), rowParams());
+        exportDocxButton = actionButton("导出 DOCX", false, v -> exportDocx());
+        exportXlsxButton = actionButton("导出 XLSX", false, v -> exportXlsx());
+        row2.addView(exportDocxButton, rowParams());
+        row2.addView(exportXlsxButton, rowParams());
         body.addView(row2);
 
         LinearLayout row3 = new LinearLayout(this);
         row3.setOrientation(LinearLayout.HORIZONTAL);
         row3.setPadding(0, dp(8), 0, 0);
-        row3.addView(actionButton("排版 TXT", false, v -> exportTxt()), rowParams());
+        exportTxtButton = actionButton("排版 TXT", false, v -> exportTxt());
+        row3.addView(exportTxtButton, rowParams());
         row3.addView(actionButton("统计字数", false, v -> refreshStats()), rowParams());
         body.addView(row3);
 
@@ -233,20 +247,7 @@ public class DocumentToolsActivity extends Activity {
                 || data.getData() == null) {
             return;
         }
-        Uri uri = data.getData();
-        String name = displayName(uri);
-        File cache = new File(getCacheDir(), "wps_input_" + System.currentTimeMillis() + "_" + name);
-        try (InputStream in = getContentResolver().openInputStream(uri);
-             OutputStream out = new FileOutputStream(cache)) {
-            if (in == null) throw new java.io.IOException("无法读取所选文件");
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) >= 0) out.write(buffer, 0, read);
-        } catch (Exception e) {
-            toast("复制文件失败：" + e.getMessage());
-            return;
-        }
-        loadFile(cache);
+        openFromUri(data.getData(), displayName(data.getData()));
     }
 
     private String displayName(Uri uri) {
@@ -265,30 +266,65 @@ public class DocumentToolsActivity extends Activity {
         if ("document".equals(name) && uri.getLastPathSegment() != null) {
             name = uri.getLastPathSegment().replace('/', '_');
         }
-        return name.replace('/', '_');
+        return name.replace('/', '_').replace('\\', '_');
     }
 
-    private void loadFile(final File file) {
-        status.setText("正在解析 " + file.getName() + " …");
+    /** 在后台线程复制并解析所选文档，避免大文件阻塞主线程或重复点击串台。 */
+    private void openFromUri(final Uri uri, final String name) {
+        if (busy) return;
+        setBusy(true);
+        status.setText("正在解析 " + name + " …");
         new Thread(() -> {
-            try {
-                final String text = OfficeDocumentToolkit.extractText(file);
-                runOnUiThread(() -> {
-                    sourceFile = file;
+            final File cache = new File(getCacheDir(),
+                    "wps_input_" + System.currentTimeMillis() + "_" + name);
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 OutputStream out = new FileOutputStream(cache)) {
+                if (in == null) throw new java.io.IOException("无法读取所选文件");
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) >= 0) out.write(buffer, 0, read);
+                final String text = OfficeDocumentToolkit.extractText(cache);
+                postUi(() -> {
+                    sourceFile = cache;
+                    lastLoadedText = text;
                     editor.setText(text);
-                    status.setText("已打开 " + file.getName() + " · " + text.length() + " 字符（可编辑后导出）");
+                    status.setText("已打开 " + cache.getName() + " · " + text.length() + " 字符（可编辑后导出）");
                     refreshStats();
+                    setBusy(false);
                 });
             } catch (final Exception e) {
-                runOnUiThread(() -> {
+                //noinspection ResultOfMethodCallIgnored
+                cache.delete();
+                postUi(() -> {
                     status.setText("解析失败：" + e.getMessage());
                     toast("解析失败：" + e.getMessage());
+                    setBusy(false);
                 });
             }
-        }).start();
+        }, "doc-open").start();
+    }
+
+    private void postUi(Runnable action) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            action.run();
+        });
+    }
+
+    /** 任务进行中锁定打开/替换/导出与编辑区，避免并发写同一文件或旧结果覆盖新内容。 */
+    private void setBusy(boolean value) {
+        busy = value;
+        Button[] buttons = {openButton, replaceButton, exportDocxButton, exportXlsxButton, exportTxtButton};
+        for (Button button : buttons) {
+            if (button == null) continue;
+            button.setEnabled(!value);
+            button.setAlpha(value ? 0.45f : 1f);
+        }
+        if (editor != null) editor.setEnabled(!value);
     }
 
     private void showReplaceDialog() {
+        if (busy) return;
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(8), dp(20), 0);
@@ -308,35 +344,65 @@ public class DocumentToolsActivity extends Activity {
     }
 
     private void applyReplace(final String find, final String replace) {
+        if (busy) return;
         if (find == null || find.isEmpty()) {
             toast("查找内容不能为空");
             return;
         }
-        String ext = OfficeDocumentToolkit.extension(sourceFile);
-        if (sourceFile != null && (ext.equals("docx") || ext.equals("xlsx") || ext.equals("pptx"))) {
-            status.setText("正在保留原格式替换…");
-            new Thread(() -> {
-                try {
-                    File out = outputFile("edited_" + System.currentTimeMillis() + "." + ext);
-                    int count = OfficeDocumentToolkit.replaceTextInArchive(sourceFile, out, find, replace);
-                    String text = OfficeDocumentToolkit.extractText(out);
-                    runOnUiThread(() -> {
-                        sourceFile = out;
-                        editor.setText(text);
-                        status.setText("已替换 " + count + " 处并保留原格式 → " + out.getName());
-                        refreshStats();
-                    });
-                } catch (final Exception e) {
-                    runOnUiThread(() -> status.setText("替换失败：" + e.getMessage()));
-                }
-            }).start();
+        final File currentFile = sourceFile;
+        String ext = OfficeDocumentToolkit.extension(currentFile);
+        if (currentFile != null && (ext.equals("docx") || ext.equals("xlsx") || ext.equals("pptx"))) {
+            String currentText = editor.getText().toString();
+            if (!currentText.equals(lastLoadedText)) {
+                new AlertDialog.Builder(this)
+                        .setTitle("文本有未保存的编辑")
+                        .setMessage("保留格式替换会基于原文件重新生成，编辑区里手工修改的内容将被替换结果覆盖。是否继续？")
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("继续替换", (dialog, which) ->
+                                replaceInArchive(currentFile, ext, find, replace))
+                        .show();
+            } else {
+                replaceInArchive(currentFile, ext, find, replace);
+            }
         } else {
             String before = editor.getText().toString();
             int count = countOccurrences(before, find);
-            editor.setText(before.replace(find, replace));
-            status.setText("已替换 " + count + " 处（文本模式）");
+            String after = before.replace(find, replace);
+            editor.setText(after);
+            lastLoadedText = after;
+            status.setText(count == 0 ? "未找到匹配内容（文本模式）"
+                    : "已替换 " + count + " 处（文本模式）");
             refreshStats();
         }
+    }
+
+    private void replaceInArchive(final File source, final String ext,
+                                  final String find, final String replace) {
+        if (busy) return;
+        setBusy(true);
+        status.setText("正在保留原格式替换…");
+        new Thread(() -> {
+            File out = outputFile("edited_" + System.currentTimeMillis() + "." + ext);
+            try {
+                int count = OfficeDocumentToolkit.replaceTextInArchive(source, out, find, replace);
+                final String text = OfficeDocumentToolkit.extractText(out);
+                postUi(() -> {
+                    sourceFile = out;
+                    lastLoadedText = text;
+                    editor.setText(text);
+                    status.setText("已替换 " + count + " 处并保留原格式 → " + out.getName());
+                    refreshStats();
+                    setBusy(false);
+                });
+            } catch (final Exception e) {
+                //noinspection ResultOfMethodCallIgnored
+                out.delete();
+                postUi(() -> {
+                    status.setText("替换失败：" + e.getMessage());
+                    setBusy(false);
+                });
+            }
+        }, "doc-replace").start();
     }
 
     private static int countOccurrences(String text, String needle) {
@@ -352,61 +418,85 @@ public class DocumentToolsActivity extends Activity {
     }
 
     private void exportDocx() {
+        if (busy) return;
         final String text = editor.getText().toString();
         if (text.trim().isEmpty()) {
             toast("内容为空，无法导出");
             return;
         }
+        setBusy(true);
         status.setText("正在生成 DOCX…");
         new Thread(() -> {
             try {
                 String[] lines = text.split("\\r?\\n", 2);
                 String title = lines.length > 1 ? lines[0].trim() : "";
                 String body = lines.length > 1 ? lines[1] : text;
-                File out = outputFile("wps_" + stamp() + ".docx");
+                final File out = outputFile("wps_" + stamp() + ".docx");
                 OfficeDocumentToolkit.writeDocx(out, title, body);
-                runOnUiThread(() -> status.setText("已导出 DOCX：" + out.getAbsolutePath()));
+                postUi(() -> {
+                    status.setText("已导出 DOCX：" + out.getAbsolutePath());
+                    setBusy(false);
+                });
             } catch (final Exception e) {
-                runOnUiThread(() -> status.setText("导出 DOCX 失败：" + e.getMessage()));
+                postUi(() -> {
+                    status.setText("导出 DOCX 失败：" + e.getMessage());
+                    setBusy(false);
+                });
             }
-        }).start();
+        }, "doc-export-docx").start();
     }
 
     private void exportXlsx() {
+        if (busy) return;
         final String text = editor.getText().toString();
         if (text.trim().isEmpty()) {
             toast("内容为空，无法导出");
             return;
         }
+        setBusy(true);
         status.setText("正在生成 XLSX…");
         new Thread(() -> {
             try {
-                File out = outputFile("wps_" + stamp() + ".xlsx");
+                final File out = outputFile("wps_" + stamp() + ".xlsx");
                 OfficeDocumentToolkit.writeXlsx(out, text);
-                runOnUiThread(() -> status.setText("已导出 XLSX：" + out.getAbsolutePath()));
+                postUi(() -> {
+                    status.setText("已导出 XLSX：" + out.getAbsolutePath());
+                    setBusy(false);
+                });
             } catch (final Exception e) {
-                runOnUiThread(() -> status.setText("导出 XLSX 失败：" + e.getMessage()));
+                postUi(() -> {
+                    status.setText("导出 XLSX 失败：" + e.getMessage());
+                    setBusy(false);
+                });
             }
-        }).start();
+        }, "doc-export-xlsx").start();
     }
 
     private void exportTxt() {
+        if (busy) return;
         final String text = editor.getText().toString();
         if (text.trim().isEmpty()) {
             toast("内容为空，无法导出");
             return;
         }
+        setBusy(true);
         status.setText("正在按 38 字宽排版…");
         new Thread(() -> {
             try {
                 String formatted = DocumentFormatter.formatPlainText(text, 38);
-                File out = outputFile("wps_" + stamp() + ".txt");
+                final File out = outputFile("wps_" + stamp() + ".txt");
                 OfficeDocumentToolkit.writeText(out, formatted);
-                runOnUiThread(() -> status.setText("已导出排版 TXT：" + out.getAbsolutePath()));
+                postUi(() -> {
+                    status.setText("已导出排版 TXT：" + out.getAbsolutePath());
+                    setBusy(false);
+                });
             } catch (final Exception e) {
-                runOnUiThread(() -> status.setText("导出 TXT 失败：" + e.getMessage()));
+                postUi(() -> {
+                    status.setText("导出 TXT 失败：" + e.getMessage());
+                    setBusy(false);
+                });
             }
-        }).start();
+        }, "doc-export-txt").start();
     }
 
     private void refreshStats() {
@@ -427,7 +517,7 @@ public class DocumentToolsActivity extends Activity {
     }
 
     private static String stamp() {
-        return new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(new Date());
+        return new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.ROOT).format(new Date());
     }
 
     private void toast(String message) {

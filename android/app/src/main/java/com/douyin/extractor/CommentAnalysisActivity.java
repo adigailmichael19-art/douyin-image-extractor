@@ -29,6 +29,7 @@ public class CommentAnalysisActivity extends Activity {
     private EditText cookieInput;
     private TextView status;
     private EditText reportView;
+    private Button fetchButton;
     private Button saveButton;
     private Typeface font;
     private View rootView;
@@ -46,16 +47,18 @@ public class CommentAnalysisActivity extends Activity {
 
     /** 8MB 中文字体异步加载，避免首屏主线程阻塞。 */
     private void loadFontAsync() {
+        final android.content.res.AssetManager assets = getAssets();
         new Thread(() -> {
             Typeface loaded = null;
             try {
-                loaded = Typeface.createFromAsset(getAssets(), "fonts/NotoSansSC-Regular.otf");
+                loaded = Typeface.createFromAsset(assets, "fonts/NotoSansSC-Regular.otf");
             } catch (Throwable ignored) {
                 // Fall back to system font.
             }
             final Typeface result = loaded;
             if (result == null) return;
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 font = result;
                 applyTypeface(rootView, result);
             });
@@ -160,10 +163,12 @@ public class CommentAnalysisActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setPadding(0, dp(10), 0, 0);
-        Button fetchButton = button("抓取并分析", true, v -> startFetch());
+        fetchButton = button("抓取并分析", true, v -> startFetch());
         actions.addView(fetchButton, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         saveButton = button("保存报告 TXT", false, v -> saveReport());
+        saveButton.setEnabled(false);
+        saveButton.setAlpha(0.45f);
         LinearLayout.LayoutParams saveLp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         saveLp.setMargins(dp(8), 0, 0, 0);
@@ -187,6 +192,20 @@ public class CommentAnalysisActivity extends Activity {
         reportView.setBackground(rounded(0xFFFFFFFF, 16f));
         reportView.setPadding(dp(14), dp(14), dp(14), dp(14));
         reportView.setMinHeight(dp(360));
+        reportView.addTextChangedListener(new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(android.text.Editable s) {
+                if (saveButton != null) updateSaveEnabled();
+            }
+        });
         body.addView(reportView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -205,6 +224,7 @@ public class CommentAnalysisActivity extends Activity {
         }
         final String cookie = cookieInput.getText().toString().trim();
         working = true;
+        setBusyUi(true);
         status.setText("正在抓取公开评论并分析…");
         new Thread(() -> {
             try {
@@ -214,11 +234,14 @@ public class CommentAnalysisActivity extends Activity {
                         result.comments, result.sourceTitle.isEmpty()
                                 ? result.sourceUrl : result.sourceTitle + " · " + result.sourceUrl);
                 final String report = analysis.report;
-                runOnUiThread(() -> {
+                postUi(() -> {
                     working = false;
+                    setBusyUi(false);
                     lastReport = report;
                     lastSource = link;
                     reportView.setText(report);
+                    saveButton.setEnabled(!report.trim().isEmpty());
+                    saveButton.setAlpha(1f);
                     String title = result.sourceTitle.isEmpty() ? "" : result.sourceTitle + " · ";
                     status.setText("抓取完成：" + title + result.comments.size() + " 条公开评论"
                             + (result.totalReported > result.comments.size()
@@ -226,16 +249,46 @@ public class CommentAnalysisActivity extends Activity {
                             + " · 正面 " + analysis.positive + " / 负面 " + analysis.negative);
                 });
             } catch (final Exception e) {
-                runOnUiThread(() -> {
+                postUi(() -> {
                     working = false;
+                    setBusyUi(false);
                     status.setText("抓取失败：" + e.getMessage());
                     toast("抓取失败：" + e.getMessage());
+                    updateSaveEnabled();
                 });
             }
-        }).start();
+        }, "comment-fetch").start();
+    }
+
+    private void postUi(Runnable action) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            action.run();
+        });
+    }
+
+    private void setBusyUi(boolean value) {
+        if (fetchButton != null) {
+            fetchButton.setEnabled(!value);
+            fetchButton.setAlpha(value ? 0.45f : 1f);
+            fetchButton.setText(value ? "抓取中…" : "抓取并分析");
+        }
+        if (saveButton != null) {
+            saveButton.setEnabled(!value && !reportView.getText().toString().trim().isEmpty());
+            saveButton.setAlpha(saveButton.isEnabled() ? 1f : 0.45f);
+        }
+        if (linkInput != null) linkInput.setEnabled(!value);
+        if (cookieInput != null) cookieInput.setEnabled(!value);
+    }
+
+    private void updateSaveEnabled() {
+        boolean hasText = !reportView.getText().toString().trim().isEmpty();
+        saveButton.setEnabled(!working && hasText);
+        saveButton.setAlpha(saveButton.isEnabled() ? 1f : 0.45f);
     }
 
     private void saveReport() {
+        if (working) return;
         final String report = reportView.getText().toString().trim();
         if (report.isEmpty()) {
             toast("报告为空，请先抓取分析");
@@ -244,8 +297,10 @@ public class CommentAnalysisActivity extends Activity {
         try {
             File base = getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS);
             File dir = new File(base == null ? getFilesDir() : base, "comment_reports");
-            if (!dir.exists()) dir.mkdirs();
-            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(new Date());
+            if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) {
+                throw new java.io.IOException("无法创建报告目录");
+            }
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.ROOT).format(new Date());
             File out = new File(dir, "comments_" + stamp + ".txt");
             OfficeDocumentToolkit.writeText(out, report);
             status.setText("报告已保存：" + out.getAbsolutePath());

@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -115,6 +116,8 @@ final class PlatformApp {
             BILIBILI, DOUYIN, XGIF, XIAOHONGSHU, WEIBO, KUAISHOU, WECHAT, ZHIHU, TOUTIAO,
             YOUTUBE, TIKTOK, INSTAGRAM, FACEBOOK, REDDIT, PINTEREST, VIMEO, GENERIC));
 
+    private static final Pattern URL_PATTERN = Pattern.compile(
+            "https?://[^\\s\"'<>]+", Pattern.CASE_INSENSITIVE);
     private static final int CACHE_LIMIT = 64;
     private static final Map<String, String> CACHE = Collections.synchronizedMap(
             new LinkedHashMap<String, String>(16, 0.75f, true) {
@@ -150,11 +153,14 @@ final class PlatformApp {
         if (cached != null) return cached;
         String low = raw.toLowerCase(Locale.ROOT);
         String result;
-        if (low.startsWith("http://") || low.startsWith("https://")) {
+        Matcher urlMatcher = URL_PATTERN.matcher(low);
+        if (urlMatcher.find()) {
+            // 分享口令常带前缀文字和多行链接：只按第一条完整 URL 识别平台。
+            String url = urlMatcher.group();
             result = ContentItem.PLATFORM_GENERIC;
             for (PlatformApp app : ALL) {
                 if (app == GENERIC) continue;
-                if (app.linkPattern.matcher(low).find()) {
+                if (app.linkPattern.matcher(url).find()) {
                     result = app.id;
                     break;
                 }

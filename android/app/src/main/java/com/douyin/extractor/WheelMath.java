@@ -23,7 +23,7 @@ final class WheelMath {
         if (count <= 0) return 0;
         float sector = 360f / count;
         float pointer = normalize(-90f - rotationDeg);
-        int index = (int) Math.floor((pointer + sector / 2f) / sector);
+        int index = (int) Math.floor(pointer / sector);
         return ((index % count) + count) % count;
     }
 
@@ -44,7 +44,7 @@ final class WheelMath {
         if (count <= 0) return 0;
         float sector = 360f / count;
         float local = normalize(touchAngleDeg - rotationDeg);
-        int index = (int) Math.floor((local + sector / 2f) / sector);
+        int index = (int) Math.floor(local / sector);
         return ((index % count) + count) % count;
     }
 

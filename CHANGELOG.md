@@ -2,6 +2,16 @@
 
 ## 1.02 - 2027-01-01
 
+### 修复（应用名与内部控件）
+
+- **应用显示名改为 Omni**：`strings.xml` 的 `app_name` 由「抖音图文提取器」改为 `Omni`，README 标题同步为 `# Omni`；包名 `com.douyin.extractor`、`applicationId`、`versionCode 25 / versionName 1.02` 与签名配置保持不变。
+- **修复轮盘控件索引错位**：`WheelMath.indexAt` / `indexForTouch` 多加了半个扇区偏移，导致点按扇区和拖拽吸附都落到相邻平台；改为按 `floor(local / sector)` 映射，并补充 `WheelMathTest` 覆盖 1–24 个扇区的选中/指针/触摸中心与边界回归。
+- **修复轮盘手势与裁剪**：轮盘位于 ScrollView 内时纵向拖动会被页面抢走手势，现于轮盘按下期间 `requestDisallowInterceptTouchEvent(true)`；点击中央枢纽不再误选扇区；`ACTION_CANCEL` 取消拖动时不提交平台切换；半径按高度预留指针空间，修复顶部指针被裁切；外置 `selectPlatform` 与扇区吸附后同步无障碍描述。
+- **修复分享口令平台识别**：`PlatformApp.detect` 只识别以 `http(s)://` 开头的整段文本，带前缀文字或多行链接时无法联动轮盘；现提取第一条完整 URL 再匹配域名，并在单测中覆盖 B 站分享口令、X 链接、通用链接与多行链接。
+- **修复文档工具箱控件并发与串台**：`DocumentToolsActivity` 打开文档改为后台复制+解析；打开/替换/导出期间锁定按钮与编辑区，防止重复点击写同一文件或旧回调覆盖新文档；保留格式替换对“编辑区有未保存手工修改”先确认再覆盖，并固定替换源文件快照；导出文件名精确到毫秒；异步回调与字体加载增加生命周期保护。
+- **修复评论区分析控件状态**：抓取期间锁定抓取/保存按钮与输入框并显示「抓取中…」；保存按钮在报告为空时禁用、输入内容后自动启用；报告文件名精确到毫秒并校验目录创建；异步回调与字体加载增加生命周期保护。
+- **验证**：Android JVM **173/173** 通过（新增 `WheelMathTest` 4 项 + 平台识别补充断言），Lint **0 error / 67 warning**，`assembleDebug` 通过，`aapt2` 校验应用标签 `Omni`、版本 `1.02（versionCode 25）`；详细记录见 `docs/CONTROLS_FIX_1.02.md`。
+
 ### 新增
 
 - **轮盘式平台布局**：提取页新增自绘 `PlatformWheelView`（14 个平台扇区 + 中央枢纽 + 指针 + 手势旋转/吸附，纯 Java `WheelMath`），输入链接时自动识别平台并旋转到对应扇区，能力提示随平台更新；平台描述统一在 `PlatformApp`，不把 host 判断散落在页面。
