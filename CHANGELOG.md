@@ -1,5 +1,18 @@
 # 更新记录
 
+## 1.052 - 2027-01-01
+
+> 版本 `1.052`（`versionCode 29`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容。
+
+### 修复 X（Twitter / XGIF）HTTP 403
+
+- **解析主接口回退**：`XGifAdapter` 主接口 `cdn.syndication.twimg.com/tweet-result` 返回 HTTP 403 / 429 / 5xx、网络失败、空响应或非 JSON 时，自动切换 FxTwitter 公开只读备用接口 `https://api.fxtwitter.com/status/{id}`（MIT 开源项目 FxEmbed/FxTwitter API，仅返回公开帖子，不绕过受保护账号、登录或访问控制）。
+- **FxTwitter 响应解析**：新增 `extractViaFxTwitter`，支持 `tweet.media.all` / `photos` / `videos`：图片、`mosaic_photo`、视频与 `animated_gif`（`type=gif` 标记为动图，保存时仍转 GIF89a）；从 `formats` / `variants` 选择最高码率 MP4，兼容秒制 `duration` 并转换为毫秒；保留作者、正文、原始链接与 `published_at` 等统一字段。
+- **受限内容仍明确拒绝**：主接口与 FxTwitter 均返回 401/403 时报告包含 HTTP 403 与「不绕过限制」的明确错误；404/429 同样给出清晰提示；仅在备用接口成功且为公开帖子时恢复解析。
+- **下载端 403 安全回退**：`ResumableDownloader` 在首次 Range 探测返回 403 且请求带 `Referer` 时，去掉 `Referer` 再探测一次（不绕过任何鉴权或访问控制），成功后后续分段/流式请求沿用无 Referer 头；`XGifAdapter` 不再为 X 公开 CDN 写入 `download_referer`，避免部分网络下带 `x.com` Referer 触发 403。
+- **验证**：JVM **183/183** 通过（`V1052ReleaseTest` 5 项 + `XGifFallbackV1052Test` 5 项：403 回退解析 GIF、503 回退解析图文/mosaic、纯文字帖子、双 403 拒绝、下载 403 去 Referer 回退）；Lint **0 error / 75 warning**；`assembleDebug` 通过；本地 APK **27,889,779 字节**，SHA-256 `78f59f7309cee6b31f125392a9fc6b935cb2285fec213c25f00421c8ddb3b666`，`application-label:'Omni'`、`versionCode='29'`、`versionName='1.052'`。
+- **真实网络验证（2027-01-01）**：默认配置解析 NASA 公开视频帖 `x.com/NASA/status/2138687927471223073` 时主接口返回 HTTP 503，自动回退 FxTwitter 成功得到视频与 1920×1080 MP4；解析 `x.com/jack/status/20` 得到纯文字帖子。受限/删除帖子不会因备用接口绕过限制。
+
 ## 1.051 - 2027-01-01
 
 > 版本 `1.051`（`versionCode 28`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容。

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -71,14 +72,28 @@ final class ResumableDownloader {
                 return result;
             }
             String candidateError = lastError;
+            Map<String, String> activeHeaders = headers;
             for (int attempt = 1; attempt <= attempts; attempt++) {
                 if (!waitWhilePausedSafe(gate)) {
                     result.error = "任务已停止";
                     return result;
                 }
                 try {
-                    RangeInfo info = probe(url, headers, userAgent);
+                    RangeInfo info = probe(url, activeHeaders, userAgent);
                     result.requestCount++;
+                    // 部分公开 CDN（如 X 的 pbs.twimg.com / video.twimg.com）带错 Referer 会返回 403；
+                    // 仅在首次探测 403 且请求带 Referer 时，去掉 Referer 再探测一次，不绕过任何鉴权或访问控制。
+                    if (!info.supported && info.status == HttpURLConnection.HTTP_FORBIDDEN
+                            && activeHeaders != null && activeHeaders.containsKey("Referer")) {
+                        Map<String, String> withoutReferer = new LinkedHashMap<>(activeHeaders);
+                        withoutReferer.remove("Referer");
+                        RangeInfo retry = probe(url, withoutReferer, userAgent);
+                        result.requestCount++;
+                        if (retry.supported || retry.status == HttpURLConnection.HTTP_OK) {
+                            info = retry;
+                            activeHeaders = withoutReferer;
+                        }
+                    }
                     if (!info.supported && info.status >= 400 && info.status != 416) {
                         candidateError = "HTTP " + info.status;
                         if (!info.retryable) {
@@ -96,7 +111,7 @@ final class ResumableDownloader {
                         resumedFrom = 0L;
                     }
                     if (info.supported && total > 0) {
-                        boolean ok = downloadRanged(url, part, headers, userAgent,
+                        boolean ok = downloadRanged(url, part, activeHeaders, userAgent,
                                 listener, gate, total, chunkSize);
                         result.requestCount++;
                         if (!ok) {
@@ -123,7 +138,7 @@ final class ResumableDownloader {
                         return result;
                     }
                     // 不支持 Range：流式下载（暂停 / 中断后只能重新开始）。
-                    boolean ok = downloadStream(url, part, headers, userAgent,
+                    boolean ok = downloadStream(url, part, activeHeaders, userAgent,
                             listener, gate, total);
                     result.requestCount++;
                     if (!ok) {

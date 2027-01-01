@@ -91,3 +91,13 @@
 | AndroidX Annotation | https://developer.android.com/jetpack/androidx/releases/annotation | `1.3.0`（Tesseract4Android 传递依赖） | Apache-2.0 | **实际集成**：启用 `android.useAndroidX=true`，仅引入注解库，不迁移现有界面体系。 |
 
 1.05 移除了 1.04 的两套额外字体与字体切换控件；OCR 识别、语言数据解压、图片类型分流与文档工具箱接入均为本项目独立实现，未复制第三方源码。
+
+
+## 1.052 X HTTP 403 修复调研
+
+| 项目 | 链接 | 版本 / 快照 | 许可证 | 实际参考 |
+| --- | --- | --- | --- | --- |
+| FxEmbed / FxTwitter | https://github.com/FxEmbed/FxEmbed | `main` 源码快照（2027-01-01 获取） | MIT | 通过其公开只读 API `https://api.fxtwitter.com/status/{id}` 作为 X 主接口 403/5xx 时的备用解析源；参考 `packages/atmosphere/src/types/api-schemas.ts` 的 `APIMediaContainerSchema` / `APIVideoSchema` 字段结构（`media.all/photos/videos`、`formats`、`variants`、`type=photo/video/gif`、`duration`、`thumbnail_url`），在 `XGifAdapter.extractViaFxTwitter` 中独立实现解析；未复制代码。 |
+
+- 实测（2027-01-01）：主接口 `cdn.syndication.twimg.com/tweet-result` 在本环境返回 HTTP 503 / 上游超时，`api.fxtwitter.com/status/2138687927471223073` 返回 200 与公开视频元数据；`api.fxtwitter.com/status/20` 返回纯文字帖子。
+- FxTwitter 是第三方公开镜像，不保证长期可用；解析失败时仍按 HTTP 状态明确报错，不尝试绕过登录、风控或受保护账号。

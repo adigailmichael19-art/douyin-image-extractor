@@ -154,3 +154,8 @@
 | `androidx.annotation:annotation` | `1.3.0`（Tesseract4Android 传递依赖） | Apache-2.0 | 仅作为注解依赖打包；项目启用 `android.useAndroidX=true`。https://developer.android.com/jetpack/androidx/releases/annotation |
 
 OCR 集成代码（`OcrEngine`、语言数据解压、图片扩展名判断、文档工具箱接入）为本项目独立实现，Tesseract4Android 仅作为未修改的 Maven 依赖使用。
+
+
+## 1.052 新增参考项目声明
+
+1.052 的 X 备用解析接入 FxTwitter 公开只读 API（`https://api.fxtwitter.com/status/{id}`），后端项目 FxEmbed / FxTwitter（https://github.com/FxEmbed/FxEmbed ）采用 **MIT License**。本项目仅通过 HTTP 调用其公开 API 并按其公开响应结构独立实现 `XGifAdapter.extractViaFxTwitter` 解析逻辑，未复制其源代码。该 API 为第三方服务，可能随时调整或不可用；受限、受保护或已删除帖子仍会报错，不会绕过任何访问控制。
