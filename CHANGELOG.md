@@ -25,7 +25,7 @@
 - **JVM 单测**：**245/245** 通过（新增 `V110LocalModelTest` 11 项：语法动态数量、提示词数量/长度/Qwen3 非思考格式、后处理情感/证据/真实提问/前缀清理/泄漏标签替换、Fake LlamaRuntime 端到端与句柄复用、引擎失败回退、模型目录/存储/GGUF 魔数、下载器 404/半途断开续传/多源回退/重定向/SHA 失败拒绝、既有版本与 UI 断言；`V110ReleaseTest` 10 项替换 `V1063ReleaseTest`）。
 - **Lint**：**0 error / 68 warning**（1.063 为 0 error / 64 warning）；`:app:testDebugUnitTest`、`:app:lintDebug`、clean `:app:assembleDebug` 通过。
 - **本地 debug APK**：56,636,053 字节（约 54.01 MiB / 56.64 MB），SHA-256 `1529ef4dc2275b4e42d23e184d9231f3b7acd0ec85cbb47fd01abb04dcd04322`；`aapt2` 确认 `versionCode='34'`、`versionName='1.10'`、`application-label:'Omni'`、`minSdk 24`、`targetSdk 34`；debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`。
-- **GitHub Actions 发布**：（待 GitHub Actions 发布完成后回填 CI 运行编号、APK 字节、SHA-256 与证书指纹）。
+- **GitHub Actions 发布**：GitHub Actions `Android APK` run #64（2m 41s）已发布 `v1.10` 并刷新 `android-debug`，CI APK 56,636,053 字节、SHA-256 `0e4a84c87a2543701dddef7ed3df66cc8ff0215147bb4e2be2902ebe4adf1ff8`、证书 SHA-256 `d6a98302753c014151d18a00bb7a46d7a272e6ab3b896c6860cf0d56dbeba5f1`。
 - **验证边界**：当前环境无 Android 模拟器/真机，未做设备端仪器测试与真机 JNI 端到端推理；模型质量/耗时来自 2 核 Linux 主机 CLI（含模型加载），与 Gradle 编译并发时耗时受影响，仅用于同轮相对比较；模型下载源可达性依赖网络，模型不随 APK 分发。
 
 ## 1.063 - 2027-01-02

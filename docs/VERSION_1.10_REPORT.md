@@ -137,7 +137,7 @@
   5. `LocalTextAnalysisBackend.isAvailable()` 与 `analyze()` 锁对象不一致，删除模型时可能释放正在推理的句柄 → 统一到同一把锁；
   6. JNI 原使用 Modified UTF-8 的 `GetStringUTFChars/NewStringUTF`，评论或输出中的 emoji 存在乱码/CheckJNI 风险 → 改为显式 UTF-16 ↔ 标准 UTF-8 转换并重新编译原生库。
 - **本地 debug APK**：56,636,053 字节（约 54.01 MiB / 56.64 MB），SHA-256 `1529ef4dc2275b4e42d23e184d9231f3b7acd0ec85cbb47fd01abb04dcd04322`；`aapt2` 确认 `package='com.douyin.extractor' versionCode='34' versionName='1.10'`、`application-label:'Omni'`、`minSdk 24`、`targetSdk 34`；本地 debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`。
-- **GitHub Actions 发布**：（待 GitHub Actions 发布完成后回填 CI 运行编号、APK 字节、SHA-256 与证书指纹）。
+- **GitHub Actions 发布**：GitHub Actions `Android APK` run #64（2m 41s）已发布 `v1.10` 并刷新 `android-debug`，CI APK 56,636,053 字节、SHA-256 `0e4a84c87a2543701dddef7ed3df66cc8ff0215147bb4e2be2902ebe4adf1ff8`、证书 SHA-256 `d6a98302753c014151d18a00bb7a46d7a272e6ab3b896c6860cf0d56dbeba5f1`。
 
 ## 5. 验证边界与已知限制
 
