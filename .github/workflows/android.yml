@@ -1,5 +1,5 @@
 name: Android APK
-# 5.4：推送到 main 后按 APK 里读出的 versionName 发布 v<versionName> 发行版，并刷新 android-debug 预发布。
+# 6.0：推送到 main 后按 APK 里读出的 versionName 发布 v<versionName> 发行版，并刷新 android-debug 预发布。
 
 on:
   push:
@@ -139,9 +139,9 @@ jobs:
             "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA" "$KEY_NOTE")
 
           if gh release view android-debug >/dev/null 2>&1; then
-            gh release edit android-debug --title "Android 调试版 APK" --notes "$NOTES"
+            gh release edit android-debug --title "OmniMedia 调试版 APK" --notes "$NOTES"
           else
-            gh release create android-debug --prerelease --title "Android 调试版 APK" --notes "$NOTES"
+            gh release create android-debug --prerelease --title "OmniMedia 调试版 APK" --notes "$NOTES"
           fi
           gh release upload android-debug "$APK" --clobber
 
@@ -151,9 +151,9 @@ jobs:
           UPGRADE_NOTE="- 使用 Android debug 密钥签名；若与已安装版本的签名不同，请先卸载旧版再安装。"
           RELEASE_NOTES=$(printf '%s\n\n### 升级说明\n%s' "$NOTES" "$UPGRADE_NOTE")
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "抖音图文提取器 ${VERSION_NAME}" --notes "$RELEASE_NOTES" --draft=false --prerelease=false
+            gh release edit "$TAG" --title "OmniMedia 提取器 ${VERSION_NAME}" --notes "$RELEASE_NOTES" --draft=false --prerelease=false
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "抖音图文提取器 ${VERSION_NAME}" --notes "$RELEASE_NOTES"
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "OmniMedia 提取器 ${VERSION_NAME}" --notes "$RELEASE_NOTES"
           fi
           gh release upload "$TAG" "$RELEASE_APK" --clobber
           echo "已发布发行版 ${TAG}（${RELEASE_APK}）"
