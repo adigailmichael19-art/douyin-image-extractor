@@ -1,0 +1,722 @@
+{
+ "A_base15__phone_review__qwen25": {
+  "scenario": "phone_review",
+  "variant": "A_base15",
+  "format": "qwen25",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__phone_review__qwen25.txt",
+  "chars": 1011
+ },
+ "A_base15__phone_review__qwen3": {
+  "scenario": "phone_review",
+  "variant": "A_base15",
+  "format": "qwen3",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__phone_review__qwen3.txt",
+  "chars": 1030
+ },
+ "B_v2full24__phone_review__qwen25": {
+  "scenario": "phone_review",
+  "variant": "B_v2full24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__phone_review__qwen25.txt",
+  "chars": 1481
+ },
+ "B_v2full24__phone_review__qwen3": {
+  "scenario": "phone_review",
+  "variant": "B_v2full24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__phone_review__qwen3.txt",
+  "chars": 1500
+ },
+ "C_fewshot24__phone_review__qwen25": {
+  "scenario": "phone_review",
+  "variant": "C_fewshot24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__phone_review__qwen25.txt",
+  "chars": 2007
+ },
+ "C_fewshot24__phone_review__qwen3": {
+  "scenario": "phone_review",
+  "variant": "C_fewshot24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__phone_review__qwen3.txt",
+  "chars": 2026
+ },
+ "A_base15__ielts_study__qwen25": {
+  "scenario": "ielts_study",
+  "variant": "A_base15",
+  "format": "qwen25",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__ielts_study__qwen25.txt",
+  "chars": 1021
+ },
+ "A_base15__ielts_study__qwen3": {
+  "scenario": "ielts_study",
+  "variant": "A_base15",
+  "format": "qwen3",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__ielts_study__qwen3.txt",
+  "chars": 1040
+ },
+ "B_v2full24__ielts_study__qwen25": {
+  "scenario": "ielts_study",
+  "variant": "B_v2full24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__ielts_study__qwen25.txt",
+  "chars": 1507
+ },
+ "B_v2full24__ielts_study__qwen3": {
+  "scenario": "ielts_study",
+  "variant": "B_v2full24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__ielts_study__qwen3.txt",
+  "chars": 1526
+ },
+ "C_fewshot24__ielts_study__qwen25": {
+  "scenario": "ielts_study",
+  "variant": "C_fewshot24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__ielts_study__qwen25.txt",
+  "chars": 2033
+ },
+ "C_fewshot24__ielts_study__qwen3": {
+  "scenario": "ielts_study",
+  "variant": "C_fewshot24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__ielts_study__qwen3.txt",
+  "chars": 2052
+ },
+ "A_base15__food_explore__qwen25": {
+  "scenario": "food_explore",
+  "variant": "A_base15",
+  "format": "qwen25",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__food_explore__qwen25.txt",
+  "chars": 949
+ },
+ "A_base15__food_explore__qwen3": {
+  "scenario": "food_explore",
+  "variant": "A_base15",
+  "format": "qwen3",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__food_explore__qwen3.txt",
+  "chars": 968
+ },
+ "B_v2full24__food_explore__qwen25": {
+  "scenario": "food_explore",
+  "variant": "B_v2full24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__food_explore__qwen25.txt",
+  "chars": 1431
+ },
+ "B_v2full24__food_explore__qwen3": {
+  "scenario": "food_explore",
+  "variant": "B_v2full24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__food_explore__qwen3.txt",
+  "chars": 1450
+ },
+ "C_fewshot24__food_explore__qwen25": {
+  "scenario": "food_explore",
+  "variant": "C_fewshot24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__food_explore__qwen25.txt",
+  "chars": 1957
+ },
+ "C_fewshot24__food_explore__qwen3": {
+  "scenario": "food_explore",
+  "variant": "C_fewshot24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__food_explore__qwen3.txt",
+  "chars": 1976
+ },
+ "A_base15__drama_review__qwen25": {
+  "scenario": "drama_review",
+  "variant": "A_base15",
+  "format": "qwen25",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__drama_review__qwen25.txt",
+  "chars": 926
+ },
+ "A_base15__drama_review__qwen3": {
+  "scenario": "drama_review",
+  "variant": "A_base15",
+  "format": "qwen3",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__drama_review__qwen3.txt",
+  "chars": 945
+ },
+ "B_v2full24__drama_review__qwen25": {
+  "scenario": "drama_review",
+  "variant": "B_v2full24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__drama_review__qwen25.txt",
+  "chars": 1396
+ },
+ "B_v2full24__drama_review__qwen3": {
+  "scenario": "drama_review",
+  "variant": "B_v2full24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__drama_review__qwen3.txt",
+  "chars": 1415
+ },
+ "C_fewshot24__drama_review__qwen25": {
+  "scenario": "drama_review",
+  "variant": "C_fewshot24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__drama_review__qwen25.txt",
+  "chars": 1922
+ },
+ "C_fewshot24__drama_review__qwen3": {
+  "scenario": "drama_review",
+  "variant": "C_fewshot24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__drama_review__qwen3.txt",
+  "chars": 1941
+ },
+ "A_base15__game_update__qwen25": {
+  "scenario": "game_update",
+  "variant": "A_base15",
+  "format": "qwen25",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__game_update__qwen25.txt",
+  "chars": 959
+ },
+ "A_base15__game_update__qwen3": {
+  "scenario": "game_update",
+  "variant": "A_base15",
+  "format": "qwen3",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__game_update__qwen3.txt",
+  "chars": 978
+ },
+ "B_v2full24__game_update__qwen25": {
+  "scenario": "game_update",
+  "variant": "B_v2full24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__game_update__qwen25.txt",
+  "chars": 1422
+ },
+ "B_v2full24__game_update__qwen3": {
+  "scenario": "game_update",
+  "variant": "B_v2full24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__game_update__qwen3.txt",
+  "chars": 1441
+ },
+ "C_fewshot24__game_update__qwen25": {
+  "scenario": "game_update",
+  "variant": "C_fewshot24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__game_update__qwen25.txt",
+  "chars": 1948
+ },
+ "C_fewshot24__game_update__qwen3": {
+  "scenario": "game_update",
+  "variant": "C_fewshot24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__game_update__qwen3.txt",
+  "chars": 1967
+ },
+ "A_base15__travel_city__qwen25": {
+  "scenario": "travel_city",
+  "variant": "A_base15",
+  "format": "qwen25",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__travel_city__qwen25.txt",
+  "chars": 948
+ },
+ "A_base15__travel_city__qwen3": {
+  "scenario": "travel_city",
+  "variant": "A_base15",
+  "format": "qwen3",
+  "max_tokens": 420,
+  "grammar": "schema4.gbnf",
+  "comments": 15,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/A_base15__travel_city__qwen3.txt",
+  "chars": 967
+ },
+ "B_v2full24__travel_city__qwen25": {
+  "scenario": "travel_city",
+  "variant": "B_v2full24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__travel_city__qwen25.txt",
+  "chars": 1422
+ },
+ "B_v2full24__travel_city__qwen3": {
+  "scenario": "travel_city",
+  "variant": "B_v2full24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/B_v2full24__travel_city__qwen3.txt",
+  "chars": 1441
+ },
+ "C_fewshot24__travel_city__qwen25": {
+  "scenario": "travel_city",
+  "variant": "C_fewshot24",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__travel_city__qwen25.txt",
+  "chars": 1948
+ },
+ "C_fewshot24__travel_city__qwen3": {
+  "scenario": "travel_city",
+  "variant": "C_fewshot24",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/C_fewshot24__travel_city__qwen3.txt",
+  "chars": 1967
+ },
+ "D_counts__phone_review__qwen25": {
+  "scenario": "phone_review",
+  "variant": "D_counts",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__phone_review__qwen25.txt",
+  "chars": 1613
+ },
+ "D_counts__phone_review__qwen3": {
+  "scenario": "phone_review",
+  "variant": "D_counts",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__phone_review__qwen3.txt",
+  "chars": 1632
+ },
+ "D_counts__ielts_study__qwen25": {
+  "scenario": "ielts_study",
+  "variant": "D_counts",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__ielts_study__qwen25.txt",
+  "chars": 1639
+ },
+ "D_counts__ielts_study__qwen3": {
+  "scenario": "ielts_study",
+  "variant": "D_counts",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__ielts_study__qwen3.txt",
+  "chars": 1658
+ },
+ "D_counts__food_explore__qwen25": {
+  "scenario": "food_explore",
+  "variant": "D_counts",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__food_explore__qwen25.txt",
+  "chars": 1563
+ },
+ "D_counts__food_explore__qwen3": {
+  "scenario": "food_explore",
+  "variant": "D_counts",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__food_explore__qwen3.txt",
+  "chars": 1582
+ },
+ "D_counts__drama_review__qwen25": {
+  "scenario": "drama_review",
+  "variant": "D_counts",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__drama_review__qwen25.txt",
+  "chars": 1528
+ },
+ "D_counts__drama_review__qwen3": {
+  "scenario": "drama_review",
+  "variant": "D_counts",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__drama_review__qwen3.txt",
+  "chars": 1547
+ },
+ "D_counts__game_update__qwen25": {
+  "scenario": "game_update",
+  "variant": "D_counts",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__game_update__qwen25.txt",
+  "chars": 1554
+ },
+ "D_counts__game_update__qwen3": {
+  "scenario": "game_update",
+  "variant": "D_counts",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__game_update__qwen3.txt",
+  "chars": 1573
+ },
+ "D_counts__travel_city__qwen25": {
+  "scenario": "travel_city",
+  "variant": "D_counts",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__travel_city__qwen25.txt",
+  "chars": 1554
+ },
+ "D_counts__travel_city__qwen3": {
+  "scenario": "travel_city",
+  "variant": "D_counts",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/D_counts__travel_city__qwen3.txt",
+  "chars": 1573
+ },
+ "E_counts_ex__phone_review__qwen25": {
+  "scenario": "phone_review",
+  "variant": "E_counts_ex",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__phone_review__qwen25.txt",
+  "chars": 2164
+ },
+ "E_counts_ex__phone_review__qwen3": {
+  "scenario": "phone_review",
+  "variant": "E_counts_ex",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__phone_review__qwen3.txt",
+  "chars": 2183
+ },
+ "E_counts_ex__ielts_study__qwen25": {
+  "scenario": "ielts_study",
+  "variant": "E_counts_ex",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__ielts_study__qwen25.txt",
+  "chars": 2190
+ },
+ "E_counts_ex__ielts_study__qwen3": {
+  "scenario": "ielts_study",
+  "variant": "E_counts_ex",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__ielts_study__qwen3.txt",
+  "chars": 2209
+ },
+ "E_counts_ex__food_explore__qwen25": {
+  "scenario": "food_explore",
+  "variant": "E_counts_ex",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__food_explore__qwen25.txt",
+  "chars": 2114
+ },
+ "E_counts_ex__food_explore__qwen3": {
+  "scenario": "food_explore",
+  "variant": "E_counts_ex",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__food_explore__qwen3.txt",
+  "chars": 2133
+ },
+ "E_counts_ex__drama_review__qwen25": {
+  "scenario": "drama_review",
+  "variant": "E_counts_ex",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__drama_review__qwen25.txt",
+  "chars": 2079
+ },
+ "E_counts_ex__drama_review__qwen3": {
+  "scenario": "drama_review",
+  "variant": "E_counts_ex",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__drama_review__qwen3.txt",
+  "chars": 2098
+ },
+ "E_counts_ex__game_update__qwen25": {
+  "scenario": "game_update",
+  "variant": "E_counts_ex",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__game_update__qwen25.txt",
+  "chars": 2105
+ },
+ "E_counts_ex__game_update__qwen3": {
+  "scenario": "game_update",
+  "variant": "E_counts_ex",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__game_update__qwen3.txt",
+  "chars": 2124
+ },
+ "E_counts_ex__travel_city__qwen25": {
+  "scenario": "travel_city",
+  "variant": "E_counts_ex",
+  "format": "qwen25",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__travel_city__qwen25.txt",
+  "chars": 2105
+ },
+ "E_counts_ex__travel_city__qwen3": {
+  "scenario": "travel_city",
+  "variant": "E_counts_ex",
+  "format": "qwen3",
+  "max_tokens": 560,
+  "grammar": "schema5.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/E_counts_ex__travel_city__qwen3.txt",
+  "chars": 2124
+ },
+ "F_counts_strict__phone_review__qwen25": {
+  "scenario": "phone_review",
+  "variant": "F_counts_strict",
+  "format": "qwen25",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__phone_review__qwen25.txt",
+  "chars": 1565
+ },
+ "F_counts_strict__phone_review__qwen3": {
+  "scenario": "phone_review",
+  "variant": "F_counts_strict",
+  "format": "qwen3",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__phone_review__qwen3.txt",
+  "chars": 1584
+ },
+ "F_counts_strict__ielts_study__qwen25": {
+  "scenario": "ielts_study",
+  "variant": "F_counts_strict",
+  "format": "qwen25",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__ielts_study__qwen25.txt",
+  "chars": 1591
+ },
+ "F_counts_strict__ielts_study__qwen3": {
+  "scenario": "ielts_study",
+  "variant": "F_counts_strict",
+  "format": "qwen3",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__ielts_study__qwen3.txt",
+  "chars": 1610
+ },
+ "F_counts_strict__food_explore__qwen25": {
+  "scenario": "food_explore",
+  "variant": "F_counts_strict",
+  "format": "qwen25",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__food_explore__qwen25.txt",
+  "chars": 1515
+ },
+ "F_counts_strict__food_explore__qwen3": {
+  "scenario": "food_explore",
+  "variant": "F_counts_strict",
+  "format": "qwen3",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__food_explore__qwen3.txt",
+  "chars": 1534
+ },
+ "F_counts_strict__drama_review__qwen25": {
+  "scenario": "drama_review",
+  "variant": "F_counts_strict",
+  "format": "qwen25",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__drama_review__qwen25.txt",
+  "chars": 1480
+ },
+ "F_counts_strict__drama_review__qwen3": {
+  "scenario": "drama_review",
+  "variant": "F_counts_strict",
+  "format": "qwen3",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__drama_review__qwen3.txt",
+  "chars": 1499
+ },
+ "F_counts_strict__game_update__qwen25": {
+  "scenario": "game_update",
+  "variant": "F_counts_strict",
+  "format": "qwen25",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__game_update__qwen25.txt",
+  "chars": 1506
+ },
+ "F_counts_strict__game_update__qwen3": {
+  "scenario": "game_update",
+  "variant": "F_counts_strict",
+  "format": "qwen3",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__game_update__qwen3.txt",
+  "chars": 1525
+ },
+ "F_counts_strict__travel_city__qwen25": {
+  "scenario": "travel_city",
+  "variant": "F_counts_strict",
+  "format": "qwen25",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__travel_city__qwen25.txt",
+  "chars": 1506
+ },
+ "F_counts_strict__travel_city__qwen3": {
+  "scenario": "travel_city",
+  "variant": "F_counts_strict",
+  "format": "qwen3",
+  "max_tokens": 720,
+  "grammar": "schema6.gbnf",
+  "comments": 24,
+  "path": "/home/user/Doubao/chats/38453829667983106/text_model_bench/prompts/F_counts_strict__travel_city__qwen3.txt",
+  "chars": 1525
+ }
+}

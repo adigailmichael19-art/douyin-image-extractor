@@ -14,8 +14,8 @@ import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 
-/** 1.063 发布基线：版本号、评论区文字可见性、独立文字分析大模型接口、既有 WPS/OCR/单字体回归。 */
-public class V1063ReleaseTest {
+/** 1.10 发布基线：版本号、本地文字分析大模型（JNI/模型目录/下载管理/入口）、既有 WPS/OCR/单字体回归。 */
+public class V110ReleaseTest {
 
     @Test
     public void wheelPlatformsHaveThemeColorsAndIcons() {
@@ -90,9 +90,82 @@ public class V1063ReleaseTest {
     }
 
     @Test
-    public void releaseVersionIs1063() {
-        assertEquals("1.063", BuildConfig.VERSION_NAME);
-        assertEquals(33, BuildConfig.VERSION_CODE);
+    public void releaseVersionIs110() {
+        assertEquals("1.10", BuildConfig.VERSION_NAME);
+        assertEquals(34, BuildConfig.VERSION_CODE);
+    }
+
+    @Test
+    public void bundledLlamaRuntimeIsArm64AndSmall() throws Exception {
+        File so = new File("src/main/jniLibs/arm64-v8a/libomni_llm.so");
+        assertTrue("缺少 arm64-v8a llama.cpp JNI", so.isFile());
+        assertTrue("本地推理原生库应被 strip 到 10MB 内", so.length() > 5_000_000L && so.length() < 10_000_000L);
+        byte[] head = new byte[20];
+        try (java.io.FileInputStream in = new java.io.FileInputStream(so)) {
+            assertEquals(20, in.read(head));
+        }
+        assertEquals(0x7F, head[0] & 0xFF);
+        assertEquals('E', head[1]);
+        assertEquals('L', head[2]);
+        assertEquals('F', head[3]);
+        // ELF e_machine 偏移 18，AArch64 = 0xB7 小端
+        assertEquals(0xB7, head[18] & 0xFF);
+        assertEquals(0x00, head[19] & 0xFF);
+        assertFalse(new File("src/main/jniLibs/armeabi-v7a/libomni_llm.so").exists());
+        String jni = new String(Files.readAllBytes(new File(
+                "../llama-jni/llama_engine.cpp").toPath()), StandardCharsets.UTF_8);
+        assertTrue(jni.contains("llama_sampler_init_grammar"));
+        assertTrue(jni.contains("llama_model_load_from_file"));
+        assertTrue(jni.contains("llama_batch_ext_add_token"));
+        String jniBridge = new String(Files.readAllBytes(new File(
+                "../llama-jni/omni_llm_jni.cpp").toPath()), StandardCharsets.UTF_8);
+        assertTrue("JNI 需用标准 UTF-8 转换，避免 emoji 等增补字符乱码", jniBridge.contains("GetStringChars"));
+        assertTrue(jniBridge.contains("env->NewString("));
+    }
+
+    @Test
+    public void localModelCatalogAndUiAreWired() throws Exception {
+        assertEquals("qwen3-1.7b-q3km", LocalModelCatalog.RECOMMENDED_ID);
+        assertEquals(2, LocalModelCatalog.all().size());
+        LocalModelCatalog.ModelSpec rec = LocalModelCatalog.recommended();
+        assertNotNull(rec);
+        assertEquals(939539008L, rec.sizeBytes);
+        assertEquals("8070f21b9763ef653289e20252592d0aab6680948f36eb5b4362d403fef09170", rec.sha256);
+        assertEquals(64, rec.sha256.length());
+        assertTrue(rec.urls.get(0).contains("modelscope.cn"));
+        assertTrue(rec.urls.get(1).contains("hf-mirror.com"));
+        assertTrue(rec.urls.get(2).contains("huggingface.co"));
+        assertTrue(rec.urls.get(0).endsWith("Qwen3-1.7B-Q3_K_M.gguf"));
+        LocalModelCatalog.ModelSpec fast = LocalModelCatalog.byId(LocalModelCatalog.FAST_ID);
+        assertNotNull(fast);
+        assertEquals(396705472L, fast.sizeBytes);
+        assertTrue(fast.urls.get(0).endsWith("Qwen3-0.6B-Q4_K_M.gguf"));
+
+        String activity = new String(Files.readAllBytes(new File(
+                "src/main/java/com/douyin/extractor/CommentAnalysisActivity.java").toPath()), StandardCharsets.UTF_8);
+        assertTrue(activity.contains("LocalTextAnalysisBackend.install(getApplicationContext())"));
+        assertTrue(activity.contains("LocalModelActivity.class"));
+        assertTrue(activity.contains("本地模型管理"));
+        assertTrue(activity.contains("TextAnalysisEngine.run(result, analysis"));
+        assertTrue(activity.contains("TextAnalysisEngine.engineDescription()"));
+        String modelUi = new String(Files.readAllBytes(new File(
+                "src/main/java/com/douyin/extractor/LocalModelActivity.java").toPath()), StandardCharsets.UTF_8);
+        for (String token : new String[]{"startDownload", "startImport", "cancelActiveTask", "ACTION_OPEN_DOCUMENT",
+                "SHA-256", "设为当前模型", "删除", "继续下载", "Qwen3 1.7B"}) {
+            assertTrue("本地模型管理页缺少: " + token, modelUi.contains(token));
+        }
+        String downloader = new String(Files.readAllBytes(new File(
+                "src/main/java/com/douyin/extractor/LocalModelDownloader.java").toPath()), StandardCharsets.UTF_8);
+        for (String token : new String[]{"Range", "SHA-256", "renameTo", "HTTP_PARTIAL", "重定向"}) {
+            assertTrue("下载器缺少: " + token, downloader.contains(token));
+        }
+        String backend = new String(Files.readAllBytes(new File(
+                "src/main/java/com/douyin/extractor/LocalTextAnalysisBackend.java").toPath()), StandardCharsets.UTF_8);
+        assertTrue(backend.contains("implements TextAnalysisBackend"));
+        assertTrue(backend.contains("LocalPromptBuilder.build"));
+        assertTrue(backend.contains("LocalOutputPostProcessor.process"));
+        assertTrue(new File("../llama-jni/build-android.sh").isFile());
+        assertTrue(new File("../llama-jni/README.md").isFile());
     }
 
     @Test

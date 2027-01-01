@@ -1,5 +1,33 @@
 # 更新记录
 
+## 1.10 - 2027-01-02
+
+> 版本 `1.10`（`versionCode 34`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体；1.10 包大小不限，新增已 strip 的 arm64-v8a llama.cpp JNI（`libomni_llm.so` 7,406,296 B），**不把 GGUF 模型打包进 APK**；模型按需下载/导入，用最小安装包体积获得可用的本地文字分析能力。
+
+### 独立文字分析大模型（完全本地离线）
+
+- **llama.cpp JNI 运行时**：固定上游 `ggml-org/llama.cpp` 提交 `02c61cb395bddf6fd516077b73d95982cfd18b29`，用 NDK r27d 编译为最小 `libomni_llm.so`（`BUILD_SHARED_LIBS=OFF`、`GGML_OPENMP/LLAMAFILE/NATIVE=OFF`，关闭 common/tools/examples/tests/server/openssl/kleidiai，只链接 `llama` 与 ggml CPU 后端；arm64-v8a、已 strip）；源码与构建脚本在 `android/llama-jni/`，许可证见 `android/llama-jni/LICENSE-llama.cpp.txt`。
+- **JNI 链路**：新增 `LlamaBridge` / `LlamaRuntime` / `NativeLlamaRuntime`，使用当前 llama.cpp C API（`llama_model_load_from_file`、`llama_init_from_model`、`llama_batch_ext_*`、`llama_process(DECODE)`、`llama_sampler_init_grammar`）；JNI 侧显式做 UTF-16 ↔ 标准 UTF-8 转换（`GetStringChars` + `NewString`），避免评论/模型输出中的 emoji 等增补字符按 Modified UTF-8 解析导致乱码。
+- **模型目录与按需管理**：`LocalModelCatalog` 固定两个官方 Qwen3 GGUF 规格（SHA-256 与字节数固定）：推荐 `Qwen3 1.7B · Q3_K_M`（939,539,008 B / 896 MB，`8070f21b…`），极速 `Qwen3 0.6B · Q4_K_M`（396,705,472 B / 378 MB，`ac2d9771…`）；`LocalModelDownloader` 纯 Java 实现 HTTPS 重定向、Range 断点续传、ModelScope → hf-mirror → HuggingFace 多源回退、取消、SHA-256 校验与 `.part` 原子替换；`LocalModelStore` 校验 GGUF 魔数；`LocalModelManager` 维护全局下载/导入状态与当前模型；`LocalModelActivity` 提供模型卡片、进度、下载/继续/取消/删除/设为当前、从系统文件选择器导入本地 GGUF，并在 `AndroidManifest.xml` 注册。
+- **提示词与语法约束**：`LocalPromptBuilder` 选取点赞前 24 条评论（单条 ≤140 字、总 ≤1400 字），用 Qwen3 ChatML 非思考模式（空 `<think>` 块）以适配 2048 上下文；`LocalGrammar` 按样本动态生成 GBNF，强制 7 字段 JSON、主题/ highlights/ questions / suggestions 数量与字符串长度、情感计数与 `#编号` 证据格式，避免小模型长重复、缺字段与非法 JSON。
+- **后处理校验**：`LocalOutputPostProcessor` 归一化情感比例为占比并输出 `mixed（正/中/负）`；按关键词/主题名/摘要与评论匹配度重排 evidence 并附原句摘录；优先从评论原句抽取真实疑问句；清理 `#N [赞X] @作者：` 前缀、替换照搬提示词的“3到4个主题”标签、过滤纯数字/无意义风险项；修复 `LEADING_REF` 误截断“3999 起步…”这类以数字开头正文的问题。
+- **引擎接入与回退**：`LocalTextAnalysisBackend` 实现 `TextAnalysisBackend`，缓存模型句柄并按路径+大小+mtime 重载；`CommentAnalysisActivity` 接入「本地模型管理」入口与模型状态提示；模型未下载、设备非 arm64-v8a 或推理异常时由 `TextAnalysisEngine` 自动回退离线规则，并在报告中写明失败原因。`TextAnalysisBackend` 新增默认 `statusDetail()`，`TextAnalysisResult` 增加情感比例与主题依据展示。
+
+### 多轮模型实测与选型（非真机数据）
+
+- 评测集 `docs/model_bench_1.10/dataset.json`：6 个中文评论场景 × 24 条评论；正式横向对比覆盖 6 个模型 × 3 个代表场景（phone_review / ielts_study / drama_review）= 18 次推理，固定 F_counts_strict 提示词 + schema6 语法（ctx 2048、max_tokens 720、temperature 0.2、top_k 40、top_p 0.9、min_p 0.05、repeat_penalty 1.1、seed 42）。
+- **Round 1 模型对比**：原始综合分 Qwen3 1.7B Q3_K_M 78.0 最高，Qwen3 0.6B Q4_K_M 72.5、Qwen3 0.6B Q3_K_M 70.9、Qwen2.5 0.5B Q4_K_M 62.8、Qwen2.5 1.5B Q4_K_M 62.5、Qwen2.5 0.5B Q4_0 57.7（已含提示词泄漏标签扣分）；平均主机耗时 1.7B 79.0s、0.6B Q4_K_M 68.8s、0.5B 约 28–33s。0.5B 常复述标题、编造论据或输出乱码风险项，1.5B 偶尔只输出 1 个主题、情感计数离谱，因此推荐 1.7B Q3_K_M、极速备选 0.6B Q4_K_M。
+- **Round 2 后处理前后对比**：同一 18 份原始输出送入真实 Java `LocalOutputPostProcessor` 后统一重算：综合均分 67.4 → 77.7（+10.3），情感准确率 0.611 → 0.667，提问召回 0.209 → 0.400，提问精度 0.519 → 0.889，证据编号有效率 0.938 → 1.000，证据接地 0.507 → 1.000；期间修正“用计数推导 overall 反而降低准确率”和“提示词标签泄漏”两个问题。
+- 原始输出、提示词、评分脚本、Round 2 逐条对比与汇总：`docs/model_bench_1.10/`（`results_round1_models.json`、`results_round2_compare.json`、`benchmark_summary_1.10.json`、`methodology.md`）。
+
+### 测试、APK 与发布
+
+- **JVM 单测**：**245/245** 通过（新增 `V110LocalModelTest` 11 项：语法动态数量、提示词数量/长度/Qwen3 非思考格式、后处理情感/证据/真实提问/前缀清理/泄漏标签替换、Fake LlamaRuntime 端到端与句柄复用、引擎失败回退、模型目录/存储/GGUF 魔数、下载器 404/半途断开续传/多源回退/重定向/SHA 失败拒绝、既有版本与 UI 断言；`V110ReleaseTest` 10 项替换 `V1063ReleaseTest`）。
+- **Lint**：**0 error / 68 warning**（1.063 为 0 error / 64 warning）；`:app:testDebugUnitTest`、`:app:lintDebug`、clean `:app:assembleDebug` 通过。
+- **本地 debug APK**：56,636,053 字节（约 54.01 MiB / 56.64 MB），SHA-256 `1529ef4dc2275b4e42d23e184d9231f3b7acd0ec85cbb47fd01abb04dcd04322`；`aapt2` 确认 `versionCode='34'`、`versionName='1.10'`、`application-label:'Omni'`、`minSdk 24`、`targetSdk 34`；debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`。
+- **GitHub Actions 发布**：（待 GitHub Actions 发布完成后回填 CI 运行编号、APK 字节、SHA-256 与证书指纹）。
+- **验证边界**：当前环境无 Android 模拟器/真机，未做设备端仪器测试与真机 JNI 端到端推理；模型质量/耗时来自 2 核 Linux 主机 CLI（含模型加载），与 Gradle 编译并发时耗时受影响，仅用于同轮相对比较；模型下载源可达性依赖网络，模型不随 APK 分发。
+
 ## 1.063 - 2027-01-02
 
 > 版本 `1.063`（`versionCode 33`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；未新增依赖与字体，仍是唯一一套 Noto Sans SC；包大小不限，本次仅因功能代码增加约 28 KB，APK 为 49.19 MB。

@@ -6,17 +6,20 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * 独立文字分析大模型的输出模型（1.063 预留）：容错解析模型返回的 JSON，并转成报告段落。
- * 下一版本地模型只需返回 summary / sentiment / topics / highlights / questions / suggestions /
- * risk_flags 这些字段，即可直接由 {@link #fromJson(String)} 接入现有评论区报告。
+ * 独立文字分析大模型的输出模型（1.063 引入，1.10 增强）：
+ * 容错解析模型返回的 JSON，支持情感比例与主题证据摘录，并转成报告段落。
  */
 final class TextAnalysisResult {
     String summary = "";
     String overallSentiment = "";
     String modelId = "";
     long latencyMs = 0;
+    double positiveRatio = -1;
+    double neutralRatio = -1;
+    double negativeRatio = -1;
     final List<String> topics = new ArrayList<>();
     final List<String> highlights = new ArrayList<>();
     final List<String> questions = new ArrayList<>();
@@ -46,15 +49,43 @@ final class TextAnalysisResult {
         if (sentiment instanceof JSONObject) {
             JSONObject s = (JSONObject) sentiment;
             result.overallSentiment = clean(s.optString("overall", ""));
-            if (result.overallSentiment.isEmpty()) {
-                double p = s.optDouble("positive", 0d);
-                double n = s.optDouble("neutral", 0d);
-                double g = s.optDouble("negative", 0d);
-                if (p + n + g > 0) {
-                    if (p >= n && p >= g) result.overallSentiment = "positive";
-                    else if (g >= p && g >= n) result.overallSentiment = "negative";
-                    else result.overallSentiment = "neutral";
+            double p = s.optDouble("positive", Double.NaN);
+            double n = s.optDouble("neutral", Double.NaN);
+            double g = s.optDouble("negative", Double.NaN);
+            if (!Double.isNaN(p) && !Double.isNaN(n) && !Double.isNaN(g)) {
+                double sum = p + n + g;
+                if (sum > 0 && p >= 0 && n >= 0 && g >= 0) {
+                    boolean ratio = p <= 1.001 && n <= 1.001 && g <= 1.001 && sum <= 1.5;
+                    result.positiveRatio = p / sum;
+                    result.neutralRatio = n / sum;
+                    result.negativeRatio = g / sum;
+                    if (!ratio) {
+                        // 计数形式也归一化为比例。
+                    }
+                    if (result.overallSentiment.isEmpty()) {
+                        if (result.positiveRatio >= 0.20 && result.negativeRatio >= 0.20) {
+                            result.overallSentiment = "mixed";
+                        } else if (result.positiveRatio >= result.neutralRatio
+                                && result.positiveRatio >= result.negativeRatio) {
+                            result.overallSentiment = "positive";
+                        } else if (result.negativeRatio >= result.positiveRatio
+                                && result.negativeRatio >= result.neutralRatio) {
+                            result.overallSentiment = "negative";
+                        } else {
+                            result.overallSentiment = "neutral";
+                        }
+                    }
                 }
+            } else if (result.overallSentiment.isEmpty()) {
+                double sum = 0, max = 0;
+                String best = "neutral";
+                String[] names = {"positive", "neutral", "negative"};
+                for (String name : names) {
+                    double v = s.optDouble(name, 0);
+                    sum += v;
+                    if (v > max) { max = v; best = name; }
+                }
+                result.overallSentiment = sum > 0 ? best : "";
             }
         } else if (sentiment != null) {
             result.overallSentiment = clean(String.valueOf(sentiment));
@@ -70,11 +101,22 @@ final class TextAnalysisResult {
         return result;
     }
 
+    boolean hasSentimentRatios() {
+        return positiveRatio >= 0 && neutralRatio >= 0 && negativeRatio >= 0;
+    }
+
     String toJson() {
         JSONObject obj = new JSONObject();
         try {
             obj.put("summary", summary);
-            obj.put("sentiment", new JSONObject().put("overall", overallSentiment));
+            JSONObject sentiment = new JSONObject();
+            sentiment.put("overall", overallSentiment);
+            if (hasSentimentRatios()) {
+                sentiment.put("positive", positiveRatio);
+                sentiment.put("neutral", neutralRatio);
+                sentiment.put("negative", negativeRatio);
+            }
+            obj.put("sentiment", sentiment);
             obj.put("topics", new JSONArray(topics));
             obj.put("highlights", new JSONArray(highlights));
             obj.put("questions", new JSONArray(questions));
@@ -99,7 +141,15 @@ final class TextAnalysisResult {
         if (latencyMs > 0) out.append(modelId.isEmpty() ? "" : " · ").append("耗时 ").append(latencyMs).append(" ms");
         if (!modelId.isEmpty() || latencyMs > 0) out.append('\n');
         if (!summary.isEmpty()) out.append("摘要：").append(summary).append('\n');
-        if (!overallSentiment.isEmpty()) out.append("整体情感：").append(overallSentiment).append('\n');
+        if (!overallSentiment.isEmpty()) {
+            out.append("整体情感：").append(overallSentiment);
+            if (hasSentimentRatios()) {
+                out.append(String.format(Locale.ROOT, "（正 %d%% / 中 %d%% / 负 %d%%）",
+                        Math.round(positiveRatio * 100), Math.round(neutralRatio * 100),
+                        Math.round(negativeRatio * 100)));
+            }
+            out.append('\n');
+        }
         appendList(out, "讨论主题", topics, true);
         appendList(out, "代表性观点", highlights, false);
         appendList(out, "高频提问", questions, false);
@@ -126,10 +176,12 @@ final class TextAnalysisResult {
                 String label = clean(o.optString("label", ""));
                 String summary = clean(o.optString("summary", ""));
                 String keywords = joinArray(o.optJSONArray("keywords"));
+                String evidence = joinArray(o.optJSONArray("evidence"));
                 StringBuilder line = new StringBuilder();
                 if (!label.isEmpty()) line.append("「").append(label).append("」");
                 if (!summary.isEmpty()) line.append("：").append(summary);
                 if (!keywords.isEmpty()) line.append("（关键词：").append(keywords).append("）");
+                if (!evidence.isEmpty()) line.append("（依据：").append(evidence).append("）");
                 if (line.length() > 0) out.add(line.toString());
             } else if (item != null) {
                 String s = clean(String.valueOf(item));

@@ -164,3 +164,15 @@ OCR 集成代码（`OcrEngine`、语言数据解压、图片扩展名判断、�
 ## 1.06 参考项目声明
 
 1.06 的 YouTube 适配器（`YouTubeAdapter`）为独立实现，未新增 Maven 依赖、未复制任何第三方代码。协议字段调研参考了公开项目 yt-dlp（https://github.com/yt-dlp/yt-dlp ，Unlicense）与 NewPipe（https://github.com/TeamNewPipe/NewPipe ，GPL-3.0）的公开文档/行为说明；GPL 项目仅作边界参考，未复用源码或二进制。默认仅访问公开 watch 页面；不内置任何 API Key，不破解签名/PO Token，不下载 DRM 流，受限内容明确报错。
+
+
+## 1.10 新增开源组件与模型声明
+
+1.10 接入本地文字分析大模型运行时，不把 GGUF 模型文件打进 APK；以下组件/模型按需使用：
+
+| 组件 | 版本 / 提交 | 许可证 | 用途与署名 |
+| --- | --- | --- | --- |
+| llama.cpp（ggml-org/llama.cpp） | 固定提交 `02c61cb395bddf6fd516077b73d95982cfd18b29` | MIT | Copyright (c) 2023-2026 The ggml authors。以 NDK r27d 编译为最小 JNI 运行时 `android/app/src/main/jniLibs/arm64-v8a/libomni_llm.so`（仅链接 `llama` 与 ggml CPU 后端，已 strip），许可证全文见 `android/llama-jni/LICENSE-llama.cpp.txt`。JNI 封装与模型目录/下载器/提示词/语法/后处理为 Omni 自有代码。https://github.com/ggml-org/llama.cpp |
+| Qwen3 系列 GGUF 模型（unsloth 量化仓库） | `Qwen3-1.7B-Q3_K_M.gguf`、`Qwen3-0.6B-Q4_K_M.gguf`（发布时快照） | Apache-2.0（模型） | Copyright Alibaba Cloud / Qwen team。模型文件不随 APK 分发，仅在用户主动点击「下载模型」或自行导入 GGUF 时从 ModelScope / hf-mirror / Hugging Face 下载到应用私有目录；下载前后均按目录中固定 SHA-256 校验，用户可随时删除。https://github.com/QwenLM/Qwen3 、https://huggingface.co/unsloth/Qwen3-1.7B-GGUF 、https://huggingface.co/unsloth/Qwen3-0.6B-GGUF |
+
+构建脚本 `android/llama-jni/build-android.sh` 固定上游提交并排除 common/tools/examples/tests/server/OpenSSL/kleidiai，不修改 llama.cpp 源码；模型下载源为第三方托管服务，网络可达性由用户网络环境决定。

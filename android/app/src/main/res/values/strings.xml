@@ -429,4 +429,5 @@
     <string name="platform_wheel_desc">平台轮盘，旋转选择要解析的应用</string>
     <string name="wps_tools_entry">WPS 文档工具箱</string>
     <string name="comment_tools_entry">评论区分析</string>
+    <string name="local_model_entry">本地文字大模型</string>
 </resources>

@@ -50,6 +50,8 @@ public class CommentAnalysisActivity extends Activity {
     private TextView status;
     private TextView reportLabel;
     private TextView engineInfo;
+    private TextView modelStatus;
+    private Button modelButton;
     private EditText reportView;
     private Button fetchButton;
     private Button saveButton;
@@ -69,6 +71,7 @@ public class CommentAnalysisActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         font = Typeface.DEFAULT;
+        LocalTextAnalysisBackend.install(getApplicationContext());
         buildUi();
         loadFontAsync();
     }
@@ -209,7 +212,7 @@ public class CommentAnalysisActivity extends Activity {
         scroll.addView(body);
 
         TextView intro = new TextView(this);
-        intro.setText("公开评论区抓取与分析：支持 B 站视频公开评论（含 b23.tv 短链，可填 Cookie 提高额度）、Reddit 公开帖子评论及静态公开网页评论区。输出概览、讨论主题、高频关键词、高频提问、情感倾向与完整评论摘录；报告区可编辑/复制，也可导出给下个版本独立文字分析大模型的结构化 AI 数据。抖音与 X 的评论接口需要签名/登录，本工具不绕过访问控制。");
+        intro.setText("公开评论区抓取与分析：支持 B 站视频公开评论（含 b23.tv 短链，可填 Cookie 提高额度）、Reddit 公开帖子评论及静态公开网页评论区。输出概览、讨论主题、高频关键词、高频提问、情感倾向与完整评论摘录；报告区可编辑/复制；在「本地模型管理」下载 Qwen3 GGUF 后可启用独立文字分析大模型离线分析，也可导出 AI 数据。抖音与 X 的评论接口需要签名/登录，本工具不绕过访问控制。");
         intro.setTextSize(12.5f);
         intro.setTextColor(COLOR_MUTED);
         intro.setTypeface(font);
@@ -247,6 +250,21 @@ public class CommentAnalysisActivity extends Activity {
         engineInfo.setTypeface(font);
         engineInfo.setPadding(0, dp(8), 0, 0);
         body.addView(engineInfo);
+
+        LinearLayout modelRow = new LinearLayout(this);
+        modelRow.setOrientation(LinearLayout.HORIZONTAL);
+        modelRow.setGravity(Gravity.CENTER_VERTICAL);
+        modelRow.setPadding(0, dp(4), 0, 0);
+        modelStatus = new TextView(this);
+        modelStatus.setTextColor(COLOR_MUTED);
+        modelStatus.setTextSize(11.5f);
+        modelStatus.setTypeface(font);
+        modelRow.addView(modelStatus, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        modelButton = compactButton("本地模型管理", v ->
+                startActivity(new android.content.Intent(this, LocalModelActivity.class)));
+        modelRow.addView(modelButton, new LinearLayout.LayoutParams(dp(112), dp(44)));
+        body.addView(modelRow);
         refreshEngineInfo();
 
         LinearLayout actions = new LinearLayout(this);
@@ -330,6 +348,9 @@ public class CommentAnalysisActivity extends Activity {
 
     private void refreshEngineInfo() {
         if (engineInfo != null) engineInfo.setText(TextAnalysisEngine.engineDescription());
+        if (modelStatus != null) {
+            modelStatus.setText(LocalModelManager.get(getApplicationContext()).statusLine());
+        }
     }
 
     private void pasteFromClipboard() {
@@ -383,6 +404,13 @@ public class CommentAnalysisActivity extends Activity {
                         message -> postUi(() -> {
                             if (working && status != null) status.setText(message);
                         }));
+                if (TextAnalysisEngine.isModelAvailable()) {
+                    postUi(() -> {
+                        if (working && status != null) {
+                            status.setText("评论已抓取，正在调用本地文字分析大模型（约需 20–60 秒）…");
+                        }
+                    });
+                }
                 CommentAnalyzer.Analysis analysis = CommentAnalyzer.analyze(result, now);
                 TextAnalysisEngine.Output output = TextAnalysisEngine.run(result, analysis, now);
                 final String report = output.report;

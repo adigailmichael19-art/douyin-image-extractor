@@ -77,6 +77,11 @@
             android:label="@string/comment_tools_entry"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".LocalModelActivity"
+            android:exported="false"
+            android:label="@string/local_model_entry"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".TextEditorActivity"
             android:configChanges="orientation|keyboardHidden"
             android:exported="false"

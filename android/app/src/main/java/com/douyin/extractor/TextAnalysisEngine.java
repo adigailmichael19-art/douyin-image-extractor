@@ -6,8 +6,9 @@ package com.douyin.extractor;
  * 下个版本注册 TextAnalysisBackend 后会自动在报告末尾追加模型分析段落，失败时回退离线规则。
  */
 final class TextAnalysisEngine {
-    static final String ENGINE_ID = "offline-rules-1.063";
-    static final String ENGINE_LABEL = "离线规则引擎 1.063";
+    static final String ENGINE_ID = "offline-rules-1.10";
+    static final String ENGINE_LABEL = "离线规则引擎 1.10";
+    static final String TEXT_MODEL_VERSION = "local-llama.cpp-1.10";
 
     static final class Output {
         final String report;
@@ -52,8 +53,19 @@ final class TextAnalysisEngine {
 
     static String engineDescription() {
         TextAnalysisBackend backend = modelBackend;
-        if (backend != null && isModelAvailable()) {
-            return "分析引擎：" + ENGINE_LABEL + " · 文字分析大模型：" + safeModelName(backend);
+        if (backend != null) {
+            if (isModelAvailable()) {
+                return "分析引擎：" + ENGINE_LABEL + " · 文字分析大模型：" + safeModelName(backend);
+            }
+            String detail = "";
+            try {
+                detail = backend.statusDetail();
+            } catch (Throwable ignored) {
+                // 使用默认提示。
+            }
+            if (detail != null && !detail.trim().isEmpty()) {
+                return "分析引擎：" + ENGINE_LABEL + " · 文字分析大模型：" + detail.trim();
+            }
         }
         return "分析引擎：" + ENGINE_LABEL + " · 文字分析大模型接口已预留（" + TextAnalysisContract.PROMPT_VERSION + "）";
     }
