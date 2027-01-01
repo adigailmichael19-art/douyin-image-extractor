@@ -1,5 +1,19 @@
 # 更新记录
 
+## 5.3 - 2027-01-01
+
+### 修复
+
+- 开始提取按钮不可见：4.0 引入玻璃导航坞后，`panel_extract` 仍占满整屏，主操作栏排在面板最底部，恰好被浮在上层的导航坞（高 64dp + 底部外边距 8dp）盖住，仅顶部 8dp 表面露出。5.3 给 `panel_extract` 增加 `paddingBottom="84dp"` 为导航坞留位；主操作栏改为 `extract_action_bar`（左右 16dp、上方 8dp 间距，内含 56dp 圆角主按钮与 4dp 阴影，提取中同一位置切换为 56dp「停止」按钮），固定在导航坞上方 16dp；提取页滚动区新增 ID `extract_scroll`，底部内边距从 104dp 调为 20dp，只滚动卡片内容，不再被按钮或导航坞压住；原有控件 ID 与提取 / 停止 / 历史 / 图库跳转逻辑不变。
+- 底部栏模糊异常：旧 `BlurBackdropView` 只截取导航坞自身 64dp 高度范围，直接把被遮住的白色操作栏底与青色「开始提取」按钮一起模糊成色块；在 Android 12+ 上 `RenderEffect.createBlurEffect(..., CLAMP)` 只对坞内像素做高斯模糊，短条四边被边缘像素拉伸，出现沿边色带，且与旧系统回退的 Stack Blur 观感不一致。5.3 重写 `BlurBackdropView`：采样范围四周外扩一个模糊半径（`bleed = round(radiusDp × density)`），按原降采样比例缩小后统一用 Stack Blur 模糊，`onDraw` 只裁切与坞体重合的中间矩形绘制；Android 7–15 走同一条模糊路径，消除边缘拉伸色带与版本差异。同时提取页主按钮已移出导航坞覆盖区，导航坞背后不再出现操作栏白条 / 按钮色块。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：122 个用例全部通过（与 5.2 相同，本轮为界面与模糊修复，无新增 JVM 规则）。
+- `gradle :app:lintDebug`：0 error / 23 warning（与 5.1 / 5.2 持平）；`assembleDebug` / `assembleDebugAndroidTest` 成功，本地 debug APK 288,132 字节。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：新增 `MainActivityV53InstrumentedTest` 3 项——`testExtractButtonIsFullyVisibleAboveBottomDock`（首屏按钮可见、尺寸非零、底边在导航坞顶边上方 ≥ 8dp、全局可见矩形完整）、`testExtractButtonStaysAboveDockAfterScrollingToBottom`（滚动到底后按钮仍固定在导航坞上方）、`testDockBlurSamplesExpandedBorderForCleanEdges`（模糊快照宽高包含 18dp 外扩边缘且使用 StackBlur）。
+- 回归（最终构建）：`MainActivityV50InstrumentedTest` 8 项、`MainActivityV40InstrumentedTest` 13 项、`MainActivityV30InstrumentedTest` 13 项、`MainActivityV25InstrumentedTest` 13 项、`MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityV2InstrumentedTest` 13 项、`MainActivityInstrumentedTest` 6 项、`ShareV52InstrumentedTest` 9 项、`MainActivityV53InstrumentedTest` 3 项，共 10 套 98 项全部通过；`VideoPlayerV51InstrumentedTest` 7 项单独运行通过（7/7），设备端合计 105 项。首轮在单核测试 AVD 上同时开启每 3 秒一次 `dumpsys window` 的 ANR 轮询，无 KVM 模拟器负载过高导致 `system_server` 被看门狗重启（`INSTRUMENTATION_ABORTED: System has crashed`，播放器套件进行到第 6 项中断、V50 未完成）；改用双核测试 AVD（`-cores 2`）并停掉高频轮询后，播放器 7/7 与其余 10 套 98/98 全部通过，产品代码未因此改动。
+- 模拟器界面核对（320×640、160dpi）：提取页首屏「开始提取」完整显示在玻璃导航坞上方，与导航坞间有 16dp 间距，不再被遮挡或只露一条边；向上滚动后「访问与下载」「任务进度」「工具」「运行日志」卡片依次经过滚动区，按钮始终固定可见；浅色与深色模式（`cmd uimode night yes/no`）下按钮、卡片与导航坞对比清晰，导航坞为干净圆角玻璃，不再透出白色条带或按钮色块；工具面板模糊背景正常；推送 3 张演示图片到图库后核对资源库列表、作品详情底部 4 个操作按钮与导航坞间距正常。本轮未调用 DSH。
 ## 5.2 - 2027-01-01
 
 ### 变更

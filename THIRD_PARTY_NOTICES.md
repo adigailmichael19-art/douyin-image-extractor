@@ -6,9 +6,11 @@
   （`Stack Blur Algorithm by Mario Klingemann <mario@quasimondo.com>`），Java 移植参考
   [wasabeef/Blurry](https://github.com/wasabeef/Blurry)（Copyright (C) 2020 Wasabeef,
   Apache License 2.0），并按原要求保留署名。
-- **玻璃背景模糊方案**：`BlurBackdropView.java` 采用「截取目标视图 → 缩小采样 → 模糊」的通用做法，
-  参考 [Dimezis/BlurView](https://github.com/dimezis/blurview) 的公开设计：Android 12+ 使用系统
-  `RenderEffect.createBlurEffect`（高斯模糊），旧系统回退到上面的 Stack Blur；未复制其库代码。
+- **玻璃背景模糊方案**：`BlurBackdropView.java` 采用「截取目标视图（含模糊半径外扩边缘）→ 缩小采样 →
+  模糊 → 裁切中间区域」的通用做法，参考 [Dimezis/BlurView](https://github.com/dimezis/blurview) 与
+  [wasabeef/Blurry](https://github.com/wasabeef/Blurry) 的公开设计。5.3 起所有 Android 版本统一使用上面的
+  Stack Blur 处理带外扩边缘的快照，避免只采样导航坞自身范围时在边缘产生拉伸色带，也避免不同系统版本模糊
+  观感不一致；未复制上述项目库代码。
 - **动画节奏参考**：[just-a-FA-for-name/DSHgo](https://github.com/just-a-FA-for-name/DSHgo)
   （MIT）的开机与抽屉动画：三次缓出、自右向左的位移淡入、层叠错峰出现。本项目的底部工具坞、
   工具面板与页签切换动画参考了这一节奏，但由原生 Android 属性动画重新实现。

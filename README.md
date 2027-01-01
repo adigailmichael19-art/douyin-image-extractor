@@ -5,7 +5,7 @@
 
 ## 安装
 
-- Android（7.0+）：[v5.2 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v5.2/douyin-image-extractor-5.2.apk)（versionCode 18）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
+- Android（7.0+）：[v5.3 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v5.3/douyin-image-extractor-5.3.apk)（versionCode 19）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
 - Windows（10/11，Python 3.12+）：
 
 ```powershell
@@ -15,7 +15,7 @@ src\douyin_gui.py             # 或双击 launch.vbs 静默启动
 
 ## 用法
 
-Android 5.2 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧是「工具」入口；图库、视频库、文件合并进「资源库」的多功能区，用毛玻璃分段控件切换；界面跟随系统深浅色。
+Android 5.3 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧是「工具」入口；图库、视频库、文件合并进「资源库」的多功能区，用毛玻璃分段控件切换；提取页的「开始提取」固定在导航坞上方；界面跟随系统深浅色。
 
 1. 在抖音里「分享 → 复制链接」，切回 App 会自动填进输入框（每行一个，可批量）；提取页的「最近提取」卡片保留最近 50 条记录，点一条可回填链接，也能单条删除或清空。
 2. 点「开始提取」。原图自动进系统相册 `Pictures/DouyinExtractor`，图文作品按原顺序合成一个 PDF，存到应用外部目录 `Documents/douyin_pdfs/`。
@@ -33,7 +33,7 @@ Android 5.2 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧�
    - 压缩 PDF（重渲染后以 JPEG 重编码，减小体积）
    - 文本编辑（新建或修改 `.txt` / `.md`，UTF-8，保存在 `Documents/douyin_docs/`）
 
-工具面板与导航坞带实时背景模糊：Android 12+ 用系统 `RenderEffect` 高斯模糊，旧系统回退到 Stack Blur（算法来源、分段 / 并行 / Bandit 参考见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
+工具面板与导航坞带实时背景模糊：5.3 起采样范围向四周外扩一个模糊半径，再统一用 Stack Blur 缩小模糊并裁切中间区域，所有 Android 版本观感一致、边缘不出现拉伸色带（算法来源、分段 / 并行 / Bandit 参考见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）。
 
 Windows 版流程相同：粘贴链接 → 选输出目录 → 开始提取；「图片转 PDF」把本地多张图片合并成 A4 PDF（自动铺白底、校正 EXIF 方向）。
 
@@ -89,7 +89,7 @@ cd android && gradle :app:testDebugUnitTest --no-daemon    # 122 个 JVM 用例
 cd android && gradle :app:assembleDebug --no-daemon        # 产物 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-设备端测试（5.2 分享 9 项 + 5.1 播放器 7 项 + 5.0 新功能 8 项 + 4.0 13 项 + 3.0 13 项 + 2.5 13 项 + 2.3 10 项 + 2.1 10 项 + 2.0 13 项 + 1.7 6 项，共 102 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
+设备端测试（5.3 布局与模糊 3 项 + 5.2 分享 9 项 + 5.1 播放器 7 项 + 5.0 新功能 8 项 + 4.0 13 项 + 3.0 13 项 + 2.5 13 项 + 2.3 10 项 + 2.1 10 项 + 2.0 13 项 + 1.7 6 项，共 105 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 推送到 `main` 后 CI 依次跑单测、lint、构建，再把 APK 发布到 `android-debug` 预发布，并按 APK 里的版本号发布 `v<版本号>` 发行版。只改文档或 `LICENSE` 不会触发构建。
 

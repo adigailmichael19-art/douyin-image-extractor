@@ -17,7 +17,8 @@
             android:id="@+id/panel_extract"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingBottom="84dp">
 
             <FrameLayout
                 android:layout_width="match_parent"
@@ -73,6 +74,7 @@
             </FrameLayout>
 
             <ScrollView
+                android:id="@+id/extract_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
@@ -81,7 +83,7 @@
                 android:paddingStart="16dp"
                 android:paddingTop="14dp"
                 android:paddingEnd="16dp"
-                android:paddingBottom="104dp">
+                android:paddingBottom="20dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -504,21 +506,24 @@
                 </LinearLayout>
             </ScrollView>
 
+            <!-- 5.3：主操作按钮固定在玻璃导航坞上方，提取面板为底部导航坞预留 84dp -->
             <FrameLayout
+                android:id="@+id/extract_action_bar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@color/surface"
-                android:elevation="8dp"
-                android:paddingStart="16dp"
-                android:paddingTop="12dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="12dp">
+                android:layout_marginStart="16dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginEnd="16dp"
+                android:clipToPadding="false"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
 
                 <Button
                     android:id="@+id/extract_button"
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:background="@drawable/button_primary"
+                    android:elevation="4dp"
                     android:text="@string/extract"
                     android:textAllCaps="false"
                     android:textColor="@color/on_primary"
@@ -530,6 +535,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
                     android:background="@drawable/button_stop"
+                    android:elevation="4dp"
                     android:enabled="false"
                     android:text="@string/stop"
                     android:textAllCaps="false"
