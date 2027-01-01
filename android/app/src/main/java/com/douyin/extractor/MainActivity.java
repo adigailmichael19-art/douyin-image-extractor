@@ -57,10 +57,12 @@ public class MainActivity extends Activity {
     static final int TAB_VIDEOS = 4;
     /** 虚拟主入口：资源库（内部恢复上次的图库/视频库/文件子页）。 */
     static final int TAB_LIBRARY = 5;
+    /** 1.12 工具箱：原右下角工具按钮整合为底部第四个主入口。 */
+    static final int TAB_TOOLBOX = 6;
 
-    /** Every panel/sheet that takes part in tab transitions. */
+    /** Every panel that takes part in tab transitions. */
     private static final int[] RESET_TABS = {
-            TAB_EXTRACT, TAB_GALLERY, TAB_VIDEOS, TAB_FILES, TAB_SETTINGS, TAB_LIBRARY,
+            TAB_EXTRACT, TAB_GALLERY, TAB_VIDEOS, TAB_FILES, TAB_SETTINGS, TAB_LIBRARY, TAB_TOOLBOX,
     };
 
     private static final int REQUEST_PDF_IMAGES = 1001;
@@ -115,24 +117,28 @@ public class MainActivity extends Activity {
     private View panelFiles;
     private View panelVideos;
     private View panelLibrary;
+    private View panelToolbox;
     private View tabExtract;
     private View tabGallery;
     private View tabLibrary;
     private View tabSettings;
     private View tabFiles;
     private View tabVideos;
+    private View tabToolbox;
     private TextView tabExtractLabel;
     private TextView tabGalleryLabel;
     private TextView tabLibraryLabel;
     private TextView tabSettingsLabel;
     private TextView tabFilesLabel;
     private TextView tabVideosLabel;
+    private TextView tabToolboxLabel;
     private ImageView tabExtractIcon;
     private ImageView tabGalleryIcon;
     private ImageView tabLibraryIcon;
     private ImageView tabSettingsIcon;
     private ImageView tabFilesIcon;
     private ImageView tabVideosIcon;
+    private ImageView tabToolboxIcon;
     private TextView librarySummary;
     private View librarySegment;
     private View librarySegmentIndicator;
@@ -163,7 +169,7 @@ public class MainActivity extends Activity {
     private CacheController cache;
     private HistoryController history;
     private UpdateController update;
-    private ToolSheetController tools;
+    private ToolboxController tools;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Thread worker;
@@ -219,6 +225,8 @@ public class MainActivity extends Activity {
             WebView.setWebContentsDebuggingEnabled(true);
         }
         setContentView(R.layout.activity_main);
+        // 1.12：后台预加载 8MB 离线字体，顶部切到文档工具/评论区时不再卡首帧。
+        OmniFonts.preload(getApplicationContext());
         settings = AppSettings.from(this);
         contentRoot = findViewById(R.id.content_root);
         bottomDock = findViewById(R.id.bottom_dock);
@@ -237,7 +245,6 @@ public class MainActivity extends Activity {
         }
         tabIndicator = findViewById(R.id.tab_indicator);
         applyRoundOutline(bottomDock, 24f);
-        applyRoundOutline(findViewById(R.id.tool_sheet), 28f);
 
         linksInput = findViewById(R.id.links_input);
         if (BuildConfig.DEBUG) {
@@ -287,24 +294,28 @@ public class MainActivity extends Activity {
         panelFiles = findViewById(R.id.panel_files);
         panelVideos = findViewById(R.id.panel_videos);
         panelLibrary = findViewById(R.id.panel_library);
+        panelToolbox = findViewById(R.id.panel_toolbox);
         tabExtract = findViewById(R.id.tab_extract);
         tabGallery = findViewById(R.id.tab_gallery);
         tabLibrary = findViewById(R.id.tab_library);
         tabSettings = findViewById(R.id.tab_settings);
         tabFiles = findViewById(R.id.tab_files);
         tabVideos = findViewById(R.id.tab_videos);
+        tabToolbox = findViewById(R.id.tab_toolbox);
         tabExtractLabel = findViewById(R.id.tab_extract_label);
         tabGalleryLabel = findViewById(R.id.tab_gallery_label);
         tabLibraryLabel = findViewById(R.id.tab_library_label);
         tabSettingsLabel = findViewById(R.id.tab_settings_label);
         tabFilesLabel = findViewById(R.id.tab_files_label);
         tabVideosLabel = findViewById(R.id.tab_videos_label);
+        tabToolboxLabel = findViewById(R.id.tab_toolbox_label);
         tabExtractIcon = findViewById(R.id.tab_extract_icon);
         tabGalleryIcon = findViewById(R.id.tab_gallery_icon);
         tabLibraryIcon = findViewById(R.id.tab_library_icon);
         tabSettingsIcon = findViewById(R.id.tab_settings_icon);
         tabFilesIcon = findViewById(R.id.tab_files_icon);
         tabVideosIcon = findViewById(R.id.tab_videos_icon);
+        tabToolboxIcon = findViewById(R.id.tab_toolbox_icon);
         librarySummary = findViewById(R.id.library_summary);
         librarySegment = findViewById(R.id.library_segment);
         librarySegmentIndicator = findViewById(R.id.library_segment_indicator);
@@ -322,10 +333,8 @@ public class MainActivity extends Activity {
         HistoryStore historyStore = new HistoryStore(this);
         history = new HistoryController(this, historyStore.load(), historyStore);
         update = new UpdateController(this, panelSettings);
-        // 1.11：content_root 被包进 main_shell 后，工具面板/遮罩仍挂在 Activity 内容根下，
-        // 必须从 android.R.id.content 查找，不能再用 contentRoot.getParent()。
-        View sheetRoot = findViewById(android.R.id.content);
-        tools = new ToolSheetController(this, sheetRoot != null ? sheetRoot : (View) contentRoot.getParent());
+        // 1.12：原右下角浮钮与底部弹出的工具面板整合为常驻「工具箱」页签。
+        tools = new ToolboxController(this, panelToolbox);
 
         extractButton.setOnClickListener(v -> startExtraction());
         pauseButton.setOnClickListener(v -> togglePause());
@@ -350,6 +359,7 @@ public class MainActivity extends Activity {
         tabVideos.setOnClickListener(v -> showTab(TAB_VIDEOS));
         tabFiles.setOnClickListener(v -> showTab(TAB_FILES));
         tabSettings.setOnClickListener(v -> showTab(TAB_SETTINGS));
+        tabToolbox.setOnClickListener(v -> showTab(TAB_TOOLBOX));
         View libraryRefresh = findViewById(R.id.library_refresh);
         if (libraryRefresh != null) {
             libraryRefresh.setOnClickListener(v -> refreshLibraryAll());
@@ -412,13 +422,8 @@ public class MainActivity extends Activity {
         clipboardSwitch.setChecked(settings.clipboardAutoFill());
         ((TextView) findViewById(R.id.about_version)).setText(
                 getString(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
-        findViewById(R.id.about_repo).setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)));
-            } catch (RuntimeException ignored) {
-                // 手机上没有浏览器时忽略。
-            }
-        });
+        findViewById(R.id.about_repo).setOnClickListener(v ->
+                BrowserActivity.open(this, REPO_URL));
 
         clipboardSwitch.setOnCheckedChangeListener((button, checked) -> {
             settings.setClipboardAutoFill(checked);
@@ -478,9 +483,6 @@ public class MainActivity extends Activity {
         if (index == TAB_LIBRARY) {
             index = lastLibraryTab;
         }
-        if (tools != null && tools.isOpen()) {
-            tools.closeSheet(false);
-        }
         boolean animate = tabsInitialised && index != currentTab;
         int previous = currentTab;
         tabsInitialised = true;
@@ -492,12 +494,14 @@ public class MainActivity extends Activity {
         panelExtract.setVisibility(index == TAB_EXTRACT ? View.VISIBLE : View.GONE);
         panelSettings.setVisibility(index == TAB_SETTINGS ? View.VISIBLE : View.GONE);
         panelLibrary.setVisibility(inLibrary ? View.VISIBLE : View.GONE);
+        panelToolbox.setVisibility(index == TAB_TOOLBOX ? View.VISIBLE : View.GONE);
         panelGallery.setVisibility(index == TAB_GALLERY ? View.VISIBLE : View.GONE);
         panelVideos.setVisibility(index == TAB_VIDEOS ? View.VISIBLE : View.GONE);
         panelFiles.setVisibility(index == TAB_FILES ? View.VISIBLE : View.GONE);
         styleTab(tabExtract, tabExtractLabel, tabExtractIcon, index == TAB_EXTRACT);
         styleTab(tabLibrary, tabLibraryLabel, tabLibraryIcon, inLibrary);
         styleTab(tabSettings, tabSettingsLabel, tabSettingsIcon, index == TAB_SETTINGS);
+        styleTab(tabToolbox, tabToolboxLabel, tabToolboxIcon, index == TAB_TOOLBOX);
         styleTab(tabGallery, tabGalleryLabel, tabGalleryIcon, index == TAB_GALLERY);
         styleTab(tabVideos, tabVideosLabel, tabVideosIcon, index == TAB_VIDEOS);
         styleTab(tabFiles, tabFilesLabel, tabFilesIcon, index == TAB_FILES);
@@ -530,7 +534,9 @@ public class MainActivity extends Activity {
         if (isLibraryTab(index)) {
             return TAB_LIBRARY;
         }
-        return index == TAB_SETTINGS ? TAB_SETTINGS : TAB_EXTRACT;
+        if (index == TAB_SETTINGS) return TAB_SETTINGS;
+        if (index == TAB_TOOLBOX) return TAB_TOOLBOX;
+        return TAB_EXTRACT;
     }
 
     private View tabForTab(int index) {
@@ -539,6 +545,8 @@ public class MainActivity extends Activity {
                 return tabLibrary;
             case TAB_SETTINGS:
                 return tabSettings;
+            case TAB_TOOLBOX:
+                return tabToolbox;
             default:
                 return tabExtract;
         }
@@ -773,6 +781,8 @@ public class MainActivity extends Activity {
                 return panelVideos;
             case TAB_LIBRARY:
                 return panelLibrary;
+            case TAB_TOOLBOX:
+                return panelToolbox;
             default:
                 return panelExtract;
         }
@@ -790,6 +800,8 @@ public class MainActivity extends Activity {
                 return tabVideosIcon;
             case TAB_LIBRARY:
                 return tabLibraryIcon;
+            case TAB_TOOLBOX:
+                return tabToolboxIcon;
             default:
                 return tabExtractIcon;
         }
@@ -801,6 +813,8 @@ public class MainActivity extends Activity {
                 return tabLibraryIcon;
             case TAB_SETTINGS:
                 return tabSettingsIcon;
+            case TAB_TOOLBOX:
+                return tabToolboxIcon;
             default:
                 return tabExtractIcon;
         }
@@ -938,7 +952,11 @@ public class MainActivity extends Activity {
         return shareSheet;
     }
 
-    ToolSheetController tools() {
+    ToolboxController tools() {
+        return tools;
+    }
+
+    ToolboxController toolbox() {
         return tools;
     }
 
@@ -985,9 +1003,6 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (tools != null && tools.closeIfOpen()) {
-            return;
-        }
         if (currentTab == TAB_GALLERY && gallery.isWorkOpen()) {
             gallery.closeWork();
             return;

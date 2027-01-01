@@ -24,6 +24,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -74,7 +75,12 @@ public class DocumentToolsActivity extends Activity {
     private final List<View> lockableViews = new ArrayList<>();
     private final ArrayList<String> undoStack = new ArrayList<>();
     private final ArrayList<String> redoStack = new ArrayList<>();
+    private boolean previewMode;
+    private boolean fullPreview;
     private final Runnable autosaveTask = this::saveDraft;
+    private final Runnable livePreviewTask = () -> {
+        if (previewMode) renderPreview(false);
+    };
 
     private FrameLayout contentHost;
     private LinearLayout homeView;
@@ -87,6 +93,7 @@ public class DocumentToolsActivity extends Activity {
     private TextView info;
     private EditText editor;
     private WebView previewWeb;
+    private TextView previewHeader;
     private Button previewButton;
     private LinearLayout ribbonActions;
     private LinearLayout ribbonTabs;
@@ -98,8 +105,9 @@ public class DocumentToolsActivity extends Activity {
     private Typeface docFont = Typeface.DEFAULT;
     private View rootView;
     private boolean busy;
-    private boolean previewMode;
     private boolean suppressWatcher;
+    private String lastPreviewMarkup = "";
+    private int previewScrollY;
     private String lastLoadedText = "";
     private String lastTextSnapshot = "";
     private String pendingBefore = "";
@@ -110,34 +118,36 @@ public class DocumentToolsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         PdfBoxText.init(this);
-        docFont = Typeface.DEFAULT;
+        docFont = OmniFonts.cached() != null ? OmniFonts.cached() : Typeface.DEFAULT;
         buildUi();
         loadFontAsync();
         refreshHome();
     }
 
-    /** 唯一离线字体（约 8MB Noto Sans SC）异步加载，避免首屏主线程解析字体造成卡顿。 */
+    /** 唯一离线字体（约 8MB Noto Sans SC）：优先复用主界面后台预加载的全局缓存。 */
     private void loadFontAsync() {
-        final android.content.res.AssetManager assets = getAssets();
-        new Thread(() -> {
-            Typeface loaded = null;
-            try {
-                loaded = Typeface.createFromAsset(assets, "fonts/NotoSansSC-Regular.otf");
-            } catch (Throwable ignored) {
-                // Fall back to system font.
-            }
-            final Typeface result = loaded;
-            if (result == null) return;
-            postUi(() -> {
-                docFont = result;
-                applyTypeface(rootView, result);
-                if (previewMode) renderPreview();
-            });
-        }, "font-loader").start();
+        Typeface ready = OmniFonts.cached();
+        if (ready != null) {
+            applyLoadedFont(ready);
+            return;
+        }
+        OmniFonts.load(this, () -> {
+            if (isFinishing() || isDestroyed()) return;
+            Typeface loaded = OmniFonts.cached();
+            if (loaded != null) applyLoadedFont(loaded);
+        });
+    }
+
+    private void applyLoadedFont(Typeface loaded) {
+        docFont = loaded;
+        applyTypeface(rootView, loaded);
+        if (previewMode) renderPreview(false);
     }
 
     private void applyTypeface(View view, Typeface typeface) {
         if (view == null || typeface == null) return;
+        // WebView 内部有自己的 Chromium 文本渲染，不递归修改其子 View。
+        if (view instanceof WebView) return;
         if (view instanceof TextView) {
             ((TextView) view).setTypeface(typeface,
                     ((TextView) view).getTypeface() == null ? Typeface.NORMAL
@@ -223,11 +233,9 @@ public class DocumentToolsActivity extends Activity {
         FrameLayout host = new FrameLayout(this);
         host.setBackgroundColor(COLOR_BG);
         homeView = buildHomeView();
-        editorView = buildEditorView();
-        editorView.setVisibility(View.GONE);
+        // 1.12：编辑器（含 WebView 预览）延迟到首次打开/新建文档时再构建，
+        // 顶部切到「文档工具」时只构建首页，避免首帧卡顿。
         host.addView(homeView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        host.addView(editorView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         contentHost = host;
         shell.addView(host, new LinearLayout.LayoutParams(
@@ -392,6 +400,15 @@ public class DocumentToolsActivity extends Activity {
         return card;
     }
 
+    private void ensureEditorView() {
+        if (editorView != null) return;
+        editorView = buildEditorView();
+        editorView.setVisibility(View.GONE);
+        contentHost.addView(editorView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (docFont != null) applyTypeface(editorView, docFont);
+    }
+
     private LinearLayout buildEditorView() {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -462,8 +479,9 @@ public class DocumentToolsActivity extends Activity {
         status.setMaxLines(2);
         page.addView(status);
 
-        // Editor / preview area
-        FrameLayout content = new FrameLayout(this);
+        // Editor / preview area（1.12：支持实时分屏预览）
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(12), dp(10), dp(12), dp(8));
         editor = new EditText(this);
         editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -501,18 +519,41 @@ public class DocumentToolsActivity extends Activity {
                 lastTextSnapshot = now;
                 refreshStats();
                 scheduleAutosave();
+                if (previewMode) {
+                    mainHandler.removeCallbacks(livePreviewTask);
+                    mainHandler.postDelayed(livePreviewTask, 240L);
+                }
             }
         });
-        content.addView(editor, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        content.addView(editor, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        previewHeader = new TextView(this);
+        previewHeader.setText("实时预览（编辑后自动刷新）");
+        previewHeader.setTextSize(11.5f);
+        previewHeader.setTextColor(COLOR_PRIMARY);
+        previewHeader.setGravity(Gravity.CENTER_VERTICAL);
+        previewHeader.setPadding(dp(4), dp(6), dp(4), dp(4));
+        previewHeader.setVisibility(View.GONE);
+        content.addView(previewHeader, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         previewWeb = new WebView(this);
         previewWeb.setVisibility(View.GONE);
         previewWeb.setBackgroundColor(Color.WHITE);
         previewWeb.getSettings().setJavaScriptEnabled(false);
         previewWeb.getSettings().setBuiltInZoomControls(false);
-        content.addView(previewWeb, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        previewWeb.getSettings().setSupportZoom(false);
+        previewWeb.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (previewScrollY > 0) view.scrollTo(0, previewScrollY);
+            }
+        });
+        LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        previewLp.topMargin = dp(6);
+        content.addView(previewWeb, previewLp);
         page.addView(content, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -576,13 +617,17 @@ public class DocumentToolsActivity extends Activity {
                 addChip("首行缩进", v -> prefixParagraphIndent());
                 break;
             case 3: // 视图
-                addChip(previewMode ? "返回编辑" : "实时预览", v -> togglePreview());
+                addChip(previewMode ? "关闭预览" : "实时预览", v -> togglePreview());
+                addChip(fullPreview ? "退出全屏" : "全屏预览", v -> toggleFullPreview());
                 addChip("字号 −", v -> changeFontSize(-1));
                 addChip("字号 ＋", v -> changeFontSize(1));
                 addChip("重置字号", v -> resetFontSize());
                 addChip("刷新预览", v -> {
-                    if (!previewMode) togglePreview();
-                    else renderPreview();
+                    if (!previewMode) {
+                        togglePreview();
+                    } else {
+                        renderPreview(true);
+                    }
                 });
                 break;
             case 4: // 导出
@@ -738,6 +783,14 @@ public class DocumentToolsActivity extends Activity {
         meta.setTextColor(COLOR_MUTED);
         texts.addView(meta);
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView previewBtn = new TextView(this);
+        previewBtn.setText("预览");
+        previewBtn.setTextSize(12.5f);
+        previewBtn.setTextColor(COLOR_TEAL);
+        previewBtn.setPadding(dp(8), dp(4), dp(4), dp(4));
+        previewBtn.setContentDescription("实时预览 " + file.getName());
+        previewBtn.setOnClickListener(v -> FilePreviewActivity.openLocal(this, file));
+        row.addView(previewBtn);
         TextView open = new TextView(this);
         open.setText("打开");
         open.setTextSize(12.5f);
@@ -756,29 +809,70 @@ public class DocumentToolsActivity extends Activity {
         return 0xFF475569;
     }
 
+    private void resetPreviewState() {
+        previewMode = false;
+        fullPreview = false;
+        lastPreviewMarkup = "";
+        previewScrollY = 0;
+        if (previewHeader != null) previewHeader.setVisibility(View.GONE);
+        if (previewWeb != null) {
+            previewWeb.setVisibility(View.GONE);
+            previewWeb.stopLoading();
+        }
+        if (previewButton != null) previewButton.setText("预览");
+        applyPreviewLayout();
+    }
+
+    private void applyPreviewLayout() {
+        if (editor == null || previewWeb == null) return;
+        ViewGroup.LayoutParams eLp = editor.getLayoutParams();
+        ViewGroup.LayoutParams pLp = previewWeb.getLayoutParams();
+        if (!(eLp instanceof LinearLayout.LayoutParams) || !(pLp instanceof LinearLayout.LayoutParams)) return;
+        LinearLayout.LayoutParams editorLp = (LinearLayout.LayoutParams) eLp;
+        LinearLayout.LayoutParams webLp = (LinearLayout.LayoutParams) pLp;
+        if (previewMode) {
+            previewWeb.setVisibility(View.VISIBLE);
+            webLp.height = 0;
+            webLp.weight = 1f;
+            if (fullPreview) {
+                editor.setVisibility(View.GONE);
+            } else {
+                editor.setVisibility(View.VISIBLE);
+                editorLp.height = 0;
+                editorLp.weight = 1f;
+            }
+        } else {
+            previewWeb.setVisibility(View.GONE);
+            editor.setVisibility(View.VISIBLE);
+            editorLp.height = 0;
+            editorLp.weight = 1f;
+        }
+        editor.setLayoutParams(editorLp);
+        previewWeb.setLayoutParams(webLp);
+        if (previewHeader != null) {
+            previewHeader.setText(fullPreview ? "全屏预览（编辑后自动刷新）" : "实时预览（编辑后自动刷新）");
+        }
+    }
+
     private void showHome() {
         saveDraft();
-        previewMode = false;
-        if (editor != null) editor.setVisibility(View.VISIBLE);
-        if (previewWeb != null) previewWeb.setVisibility(View.GONE);
-        if (previewButton != null) previewButton.setText("预览");
+        resetPreviewState();
         refreshHome();
-        homeView.setVisibility(View.VISIBLE);
-        editorView.setVisibility(View.GONE);
+        if (homeView != null) homeView.setVisibility(View.VISIBLE);
+        if (editorView != null) editorView.setVisibility(View.GONE);
     }
 
     private void enterEditor() {
-        homeView.setVisibility(View.GONE);
-        editorView.setVisibility(View.VISIBLE);
+        ensureEditorView();
+        if (homeView != null) homeView.setVisibility(View.GONE);
+        if (editorView != null) editorView.setVisibility(View.VISIBLE);
         refreshStats();
     }
 
     private void newDocument() {
+        ensureEditorView();
         sourceFile = null;
-        previewMode = false;
-        editor.setVisibility(View.VISIBLE);
-        previewWeb.setVisibility(View.GONE);
-        previewButton.setText("预览");
+        resetPreviewState();
         applyEditorText("", false);
         docNameView.setText("未命名文档");
         setStatus("已新建空白文档 · 输入内容后可在「导出」中生成 DOCX / XLSX / PDF / HTML");
@@ -787,6 +881,7 @@ public class DocumentToolsActivity extends Activity {
     }
 
     private void restoreDraft() {
+        ensureEditorView();
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String draft = prefs.getString(KEY_DRAFT, "");
         if (draft == null || draft.trim().isEmpty()) {
@@ -941,6 +1036,7 @@ public class DocumentToolsActivity extends Activity {
                 final String finalText = text;
                 final String finalSummary = summary;
                 postUi(() -> {
+                    ensureEditorView();
                     sourceFile = finalCache;
                     docNameView.setText(finalCache.getName());
                     applyEditorText(finalText, false);
@@ -1015,6 +1111,7 @@ public class DocumentToolsActivity extends Activity {
             final double avgConfidence = success > 0 ? confidenceSum / success : 0;
             final int chars = totalChars;
             postUi(() -> {
+                    ensureEditorView();
                 if (ok == 0) {
                     setStatus("图片 OCR 全部失败，请重试或检查图片格式");
                     toast("图片 OCR 失败");
@@ -1049,6 +1146,7 @@ public class DocumentToolsActivity extends Activity {
                 final File finalCache = cache;
                 final String finalText = text;
                 postUi(() -> {
+                    ensureEditorView();
                     sourceFile = finalCache;
                     docNameView.setText(finalCache.getName());
                     applyEditorText(finalText, false);
@@ -1093,6 +1191,7 @@ public class DocumentToolsActivity extends Activity {
                 }
                 final String finalText = text;
                 postUi(() -> {
+                    ensureEditorView();
                     sourceFile = file;
                     docNameView.setText(file.getName());
                     applyEditorText(finalText, false);
@@ -1454,29 +1553,59 @@ public class DocumentToolsActivity extends Activity {
     private void togglePreview() {
         if (busy) return;
         if (previewMode) {
-            previewMode = false;
-            previewWeb.setVisibility(View.GONE);
-            editor.setVisibility(View.VISIBLE);
-            previewButton.setText("预览");
-            setStatus("已返回编辑模式");
+            resetPreviewState();
+            rebuildRibbonActions();
+            setStatus("已关闭实时预览，返回编辑模式");
             return;
         }
+        if (editor == null) return;
         String markup = editor.getText().toString();
         if (markup.trim().isEmpty()) {
             toast("内容为空，无法预览");
             return;
         }
         previewMode = true;
-        renderPreview();
-        editor.setVisibility(View.GONE);
-        previewWeb.setVisibility(View.VISIBLE);
-        previewButton.setText("编辑");
-        setStatus("实时预览 · 排版效果与导出的 DOCX / PDF / HTML 一致");
+        fullPreview = false;
+        lastPreviewMarkup = "";
+        previewScrollY = 0;
+        if (previewHeader != null) previewHeader.setVisibility(View.VISIBLE);
+        if (previewButton != null) previewButton.setText("关闭预览");
+        applyPreviewLayout();
+        renderPreview(true);
+        rebuildRibbonActions();
+        setStatus("实时预览已开启 · 编辑时自动刷新，排版与导出的 DOCX / PDF / HTML 一致");
+    }
+
+    private void toggleFullPreview() {
+        if (busy) return;
+        if (!previewMode) {
+            if (editor == null || editor.getText().toString().trim().isEmpty()) {
+                toast("内容为空，无法预览");
+                return;
+            }
+            previewMode = true;
+            lastPreviewMarkup = "";
+            previewScrollY = 0;
+            if (previewHeader != null) previewHeader.setVisibility(View.VISIBLE);
+            if (previewButton != null) previewButton.setText("关闭预览");
+        }
+        fullPreview = !fullPreview;
+        applyPreviewLayout();
+        renderPreview(true);
+        rebuildRibbonActions();
+        setStatus(fullPreview ? "全屏预览 · 内容修改后自动刷新" : "分屏实时预览 · 编辑内容自动刷新");
     }
 
     private void renderPreview() {
+        renderPreview(false);
+    }
+
+    private void renderPreview(boolean force) {
         if (previewWeb == null || editor == null) return;
         String markup = editor.getText().toString();
+        if (!force && markup.equals(lastPreviewMarkup)) return;
+        lastPreviewMarkup = markup;
+        previewScrollY = previewWeb.getScrollY();
         String[] parts = RichTextMarkup.splitTitleAndBody(markup);
         String title = parts[0].trim().isEmpty() ? displayTitleFallback() : parts[0].trim();
         String html = RichTextMarkup.toStandaloneHtml(title, markup);
@@ -1557,6 +1686,7 @@ public class DocumentToolsActivity extends Activity {
                 int count = OfficeDocumentToolkit.replaceTextInArchive(source, out, find, replace);
                 final String text = OfficeDocumentToolkit.extractText(out);
                 postUi(() -> {
+                    ensureEditorView();
                     sourceFile = out;
                     lastLoadedText = text;
                     docNameView.setText(out.getName());

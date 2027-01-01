@@ -7,8 +7,6 @@ import android.os.Looper;
 import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.PathInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -30,10 +28,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Bottom glass tool dock and its document-tools sheet. All common document
- * operations live in this one functional area at the bottom of the screen.
+ * 1.12 工具箱控制器：原右下角悬浮「工具」按钮与底部弹出工具面板已整合进底部「工具箱」页签，
+ * 工具网格常驻主界面 panel_toolbox，不再使用遮罩、弹出层与右下角浮钮。
+ * 保留若干只读兼容方法，供既有仪器测试编译/调试使用。
  */
-final class ToolSheetController {
+final class ToolboxController {
 
     interface FileCallback {
         void onFile(File file);
@@ -44,40 +43,29 @@ final class ToolSheetController {
     }
 
     private final MainActivity activity;
-    private final View scrim;
-    private final View sheet;
+    private final View panel;
     private final View toolButton;
     private final View header;
     private final LinearLayout grid;
     private final BlurBackdropView dockBlur;
-    private final BlurBackdropView sheetBlur;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<View> toolItems = new ArrayList<>();
 
-    private boolean open;
-
-    ToolSheetController(MainActivity activity, View root) {
+    ToolboxController(MainActivity activity, View panel) {
         this.activity = activity;
-        scrim = root.findViewById(R.id.tool_scrim);
-        sheet = root.findViewById(R.id.tool_sheet);
-        toolButton = root.findViewById(R.id.tool_dock_button);
-        header = root.findViewById(R.id.tool_header);
-        grid = root.findViewById(R.id.tool_grid);
-        dockBlur = root.findViewById(R.id.dock_blur);
-        sheetBlur = root.findViewById(R.id.tool_sheet_blur);
+        this.panel = panel;
+        this.header = panel;
+        this.grid = panel.findViewById(R.id.toolbox_grid);
+        this.dockBlur = activity.findViewById(R.id.dock_blur);
+        this.toolButton = activity.findViewById(R.id.tab_toolbox);
 
-        View content = root.findViewById(R.id.content_root);
-        dockBlur.setBlurRadiusDp(18f);
-        dockBlur.setDownscale(4f);
-        dockBlur.attachTo(content);
-        sheetBlur.setBlurRadiusDp(26f);
-        sheetBlur.setDownscale(5f);
-        sheetBlur.attachTo(content);
-
-        buildTools();
-        toolButton.setOnClickListener(v -> openSheet());
-        scrim.setOnClickListener(v -> closeSheet(true));
-        root.findViewById(R.id.tool_sheet_close).setOnClickListener(v -> closeSheet(true));
+        View content = activity.findViewById(R.id.content_root);
+        if (dockBlur != null && content != null) {
+            dockBlur.setBlurRadiusDp(18f);
+            dockBlur.setDownscale(4f);
+            dockBlur.attachTo(content);
+        }
+        if (grid != null) buildTools();
     }
 
     private int dp(float value) {
@@ -122,111 +110,24 @@ final class ToolSheetController {
         }
     }
 
+    // 旧版弹出式工具面板的兼容入口：1.12 已整合到主界面「工具箱」页签，不再有弹出层。
     boolean isOpen() {
-        return open;
+        return false;
     }
 
     void openSheet() {
-        if (open) {
-            return;
-        }
-        open = true;
-        cancelSheetAnimators();
-        scrim.setVisibility(View.VISIBLE);
-        scrim.setAlpha(0f);
-        scrim.animate().alpha(1f).setDuration(220L)
-                .setInterpolator(new DecelerateInterpolator()).start();
-
-        sheet.setVisibility(View.VISIBLE);
-        sheet.setTranslationY(dp(470));
-        sheet.setAlpha(0.55f);
-        sheet.setScaleX(0.97f);
-        sheet.setScaleY(0.97f);
-        sheet.animate().translationY(0f).alpha(1f).scaleX(1f).scaleY(1f)
-                .setDuration(390L)
-                .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f))
-                .start();
-        toolButton.setActivated(true);
-
-        // DSHgo-style right-to-left fade lockup for the header, then staggered tiles.
-        header.setAlpha(0f);
-        header.setTranslationX(dp(26));
-        header.animate().alpha(1f).translationX(0f).setStartDelay(60L)
-                .setDuration(320L)
-                .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f)).start();
-        for (int i = 0; i < toolItems.size(); i++) {
-            View item = toolItems.get(i);
-            item.animate().cancel();
-            item.setAlpha(0f);
-            item.setTranslationY(dp(16));
-            item.setScaleX(0.96f);
-            item.setScaleY(0.96f);
-            item.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-                    .setStartDelay(70L + i * 28L)
-                    .setDuration(300L)
-                    .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f))
-                    .start();
-        }
+        activity.showTab(MainActivity.TAB_TOOLBOX);
     }
 
     void closeSheet(boolean animate) {
-        if (!open) {
-            return;
-        }
-        open = false;
-        cancelSheetAnimators();
-        toolButton.setActivated(false);
-        if (!animate) {
-            scrim.setVisibility(View.GONE);
-            scrim.setAlpha(0f);
-            sheet.setVisibility(View.GONE);
-            sheet.setTranslationY(0f);
-            sheet.setAlpha(1f);
-            sheet.setScaleX(1f);
-            sheet.setScaleY(1f);
-            return;
-        }
-        scrim.animate().alpha(0f).setDuration(180L)
-                .setInterpolator(new DecelerateInterpolator())
-                .withEndAction(() -> {
-                    if (!open) {
-                        scrim.setVisibility(View.GONE);
-                    }
-                }).start();
-        float endY = sheet.getHeight() > 0 ? sheet.getHeight() + dp(48) : dp(520);
-        sheet.animate().translationY(endY).alpha(0f).scaleX(0.98f).scaleY(0.98f)
-                .setDuration(230L)
-                .setInterpolator(new PathInterpolator(0.4f, 0f, 1f, 1f))
-                .withEndAction(() -> {
-                    if (!open) {
-                        sheet.setVisibility(View.GONE);
-                        sheet.setTranslationY(0f);
-                        sheet.setAlpha(1f);
-                        sheet.setScaleX(1f);
-                        sheet.setScaleY(1f);
-                    }
-                }).start();
+        // 工具箱常驻主界面，无弹出层可关闭。
     }
 
     boolean closeIfOpen() {
-        if (!open) {
-            return false;
-        }
-        closeSheet(true);
-        return true;
-    }
-
-    private void cancelSheetAnimators() {
-        scrim.animate().cancel();
-        sheet.animate().cancel();
-        header.animate().cancel();
-        for (View item : toolItems) {
-            item.animate().cancel();
-        }
+        return false;
     }
 
     private void onToolSelected(int toolId) {
-        closeSheet(false);
         runTool(toolId);
     }
 
@@ -257,11 +158,14 @@ final class ToolSheetController {
             case ToolCatalog.TOOL_TEXT:
                 openTextPicker();
                 break;
-            case ToolCatalog.TOOL_LIBRARY:
-                activity.showTab(MainActivity.TAB_LIBRARY);
+            case ToolCatalog.TOOL_PREVIEW:
+                FilePreviewActivity.openPicker(activity);
                 break;
             case ToolCatalog.TOOL_DOC:
                 pickDocConvert();
+                break;
+            case ToolCatalog.TOOL_BROWSER:
+                BrowserActivity.open(activity, null);
                 break;
             default:
                 break;
@@ -730,11 +634,11 @@ final class ToolSheetController {
     }
 
     View sheet() {
-        return sheet;
+        return panel;
     }
 
     View scrim() {
-        return scrim;
+        return panel;
     }
 
     View header() {
@@ -755,6 +659,6 @@ final class ToolSheetController {
     }
 
     BlurBackdropView sheetBlur() {
-        return sheetBlur;
+        return dockBlur;
     }
 }

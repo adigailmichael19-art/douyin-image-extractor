@@ -86,5 +86,17 @@
             android:configChanges="orientation|keyboardHidden"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".FilePreviewActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/preview_title"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".BrowserActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/tool_browser"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

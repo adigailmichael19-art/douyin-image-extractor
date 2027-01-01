@@ -77,6 +77,39 @@
         android:textColorHint="@color/muted"
         android:textSize="14sp" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/text_editor_preview_toggle"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:background="@drawable/button_chip"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@string/text_editor_preview"
+            android:textAllCaps="false"
+            android:textColor="@color/accent"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:text="@string/text_editor_preview_label"
+            android:textColor="@color/muted"
+            android:textSize="11sp" />
+    </LinearLayout>
+
     <EditText
         android:id="@+id/text_editor_body"
         android:layout_width="match_parent"
@@ -96,6 +129,17 @@
         android:textColor="@color/ink"
         android:textColorHint="@color/muted"
         android:textSize="15sp" />
+
+    <WebView
+        android:id="@+id/text_editor_preview"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:layout_weight="1"
+        android:background="#FFFFFF"
+        android:visibility="gone" />
 
     <TextView
         android:layout_width="match_parent"

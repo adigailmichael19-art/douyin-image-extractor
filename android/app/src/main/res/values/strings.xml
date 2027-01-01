@@ -261,7 +261,10 @@
 
     <!-- 4.0：底部工具坞与文档工具 -->
     <string name="tool_dock_label">工具</string>
-    <string name="tool_sheet_title">文档工具</string>
+    <string name="tab_toolbox">工具箱</string>
+    <string name="toolbox_title">工具箱</string>
+    <string name="toolbox_subtitle">文档处理、实时文件预览与内置浏览器，已全部整合到这里</string>
+    <string name="tool_sheet_title">工具箱</string>
     <string name="tool_sheet_subtitle">开源文档处理与资源入口，点按即可使用</string>
     <string name="tool_sheet_close">关闭</string>
     <string name="tool_image_pdf">图片转 PDF</string>
@@ -284,6 +287,16 @@
     <string name="tool_doc_convert_sub">OCR / Office / PDF 编辑导出</string>
     <string name="tool_library">打开资源库</string>
     <string name="tool_library_sub">图库 · 视频库 · 文件</string>
+    <string name="tool_preview_file">实时预览文件</string>
+    <string name="tool_preview_file_sub">PDF / Office / 图片 / 文本，自动刷新</string>
+    <string name="tool_browser">内置浏览器</string>
+    <string name="tool_browser_sub">Chromium 内核，站内浏览与下载</string>
+    <string name="preview_title">实时预览</string>
+    <string name="preview_refresh">刷新</string>
+    <string name="preview_auto_on">实时刷新：开</string>
+    <string name="preview_auto_off">实时刷新：关</string>
+    <string name="preview_auto_uri">实时刷新：仅本地文件</string>
+    <string name="preview_empty">暂不支持预览此文件类型</string>
     <string name="tool_cancel">取消</string>
     <string name="tool_confirm">确定</string>
     <string name="tool_need_two_pdfs">至少需要 2 个 PDF 文件，请先生成更多 PDF</string>
@@ -372,6 +385,9 @@
     <string name="text_editor_invalid_name">请输入 .txt 或 .md 文件名</string>
     <string name="text_editor_save_failed">保存失败：%1$s</string>
     <string name="text_editor_default_name">未命名.txt</string>
+    <string name="text_editor_preview">实时预览</string>
+    <string name="text_editor_preview_close">关闭预览</string>
+    <string name="text_editor_preview_label">实时预览（与保存内容同步）</string>
 
     <!-- 5.0：资源中心多功能区与本地提取加速 -->
     <string name="tab_library">资源库</string>

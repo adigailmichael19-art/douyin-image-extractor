@@ -19,8 +19,8 @@ android {
         applicationId "com.douyin.extractor"
         minSdk 24
         targetSdk 34
-        versionCode 35
-        versionName "1.11"
+        versionCode 36
+        versionName "1.12"
         multiDexEnabled true
         // OCR 原生库仅打包手机常见的 arm64-v8a / armeabi-v7a，控制 APK 体积。
         // 1.10 本地文字大模型 JNI（libomni_llm.so）只提供 arm64-v8a，32 位设备自动回退离线规则。

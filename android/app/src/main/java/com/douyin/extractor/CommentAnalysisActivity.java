@@ -70,7 +70,7 @@ public class CommentAnalysisActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        font = Typeface.DEFAULT;
+        font = OmniFonts.cached() != null ? OmniFonts.cached() : Typeface.DEFAULT;
         LocalTextAnalysisBackend.install(getApplicationContext());
         buildUi();
         loadFontAsync();
@@ -82,24 +82,21 @@ public class CommentAnalysisActivity extends Activity {
         refreshEngineInfo();
     }
 
-    /** 8MB 中文字体异步加载，避免首屏主线程阻塞。 */
+    /** 8MB 中文字体：优先复用主界面预加载的共享缓存，切换页面时无需再次解析。 */
     private void loadFontAsync() {
-        final android.content.res.AssetManager assets = getAssets();
-        new Thread(() -> {
-            Typeface loaded = null;
-            try {
-                loaded = Typeface.createFromAsset(assets, "fonts/NotoSansSC-Regular.otf");
-            } catch (Throwable ignored) {
-                // Fall back to system font.
-            }
-            final Typeface result = loaded;
-            if (result == null) return;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                font = result;
-                applyTypeface(rootView, result);
-            });
-        }, "font-loader").start();
+        Typeface ready = OmniFonts.cached();
+        if (ready != null) {
+            font = ready;
+            applyTypeface(rootView, ready);
+            return;
+        }
+        OmniFonts.load(this, () -> {
+            if (isFinishing() || isDestroyed()) return;
+            Typeface loaded = OmniFonts.cached();
+            if (loaded == null) return;
+            font = loaded;
+            applyTypeface(rootView, loaded);
+        });
     }
 
     private void applyTypeface(View view, Typeface typeface) {

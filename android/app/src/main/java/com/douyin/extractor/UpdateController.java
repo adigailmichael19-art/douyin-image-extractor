@@ -107,7 +107,7 @@ final class UpdateController {
 
     private void openReleasePage(String url) {
         try {
-            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            BrowserActivity.open(activity, url);
         } catch (RuntimeException e) {
             Toast.makeText(activity, R.string.update_open_failed, Toast.LENGTH_SHORT).show();
         }

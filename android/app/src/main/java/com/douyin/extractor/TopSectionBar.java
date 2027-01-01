@@ -15,11 +15,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * 1.11 顶部三段切换栏（参考抖音顶部页签）：
- * 提取器 / 文档工具 / 大模型评论区。
- *
- * 深色通栏 + 选中白色加粗 + 底部粉色短指示条（滑动过渡）+ 点按水波纹；
- * 三个主功能页共用同一条顶栏，点击即可横向切换。
+ * 1.11 顶部三段切换栏（参考抖音顶部页签）：提取器 / 文档工具 / 大模型评论区。
+ * 1.12 流畅性优化：
+ * - 选中态用 setFakeBoldText + 轻量缩放动画，避免每次切换重建 Typeface 触发整栏重新测量；
+ * - 指示条滑动改为 220ms 减速动画，仅在栏宽真正变化时回位，不再被普通 onLayout 打断；
+ * - 点击时先在当前页平滑移动指示条，再触发宿主切换页面，避免硬切造成的闪跳。
  */
 public class TopSectionBar extends FrameLayout {
 
@@ -28,6 +28,9 @@ public class TopSectionBar extends FrameLayout {
     public static final int SECTION_COMMENTS = 2;
     public static final int SECTION_COUNT = 3;
     public static final int BAR_HEIGHT_DP = 52;
+    static final long INDICATOR_DURATION_MS = 220L;
+    static final long TAB_SCALE_DURATION_MS = 150L;
+    static final float ACTIVE_SCALE = 1.05f;
 
     private static final int COLOR_ACTIVE = 0xFFFFFFFF;
     private static final int COLOR_INACTIVE = 0xFF94A7A3;
@@ -48,6 +51,8 @@ public class TopSectionBar extends FrameLayout {
     private final View indicator;
     private int activeSection = SECTION_EXTRACT;
     private OnSectionClickListener listener;
+    private int lastTabsWidth;
+    private int pendingSection = -1;
 
     public TopSectionBar(Context context) {
         this(context, null);
@@ -98,12 +103,10 @@ public class TopSectionBar extends FrameLayout {
         dotLp.bottomMargin = dp(6);
         addView(indicator, dotLp);
 
-        styleTabs();
+        styleTabs(false);
     }
 
     private GradientDrawable buildBarBackground() {
-        // 1.11：顶栏两端取 @color/world，与状态栏颜色完全衔接（浅色 #0F2322 / 夜间 #081211），
-        // 中部向 @color/world_2 轻微提亮，保持深色通栏层次。
         int edge = getResources().getColor(R.color.world, getContext().getTheme());
         int glow = getResources().getColor(R.color.world_2, getContext().getTheme());
         int middle = blendColors(edge, glow, 0.32f);
@@ -149,35 +152,66 @@ public class TopSectionBar extends FrameLayout {
         final int targetSection = section;
         boolean changed = activeSection != targetSection;
         activeSection = targetSection;
-        styleTabs();
-        if (changed && animate) {
-            post(() -> moveIndicator(targetSection, true));
+        boolean animated = changed && animate;
+        styleTabs(animated);
+        if (animated && tabs.getWidth() > 0) {
+            moveIndicator(targetSection, true);
         } else {
-            post(() -> moveIndicator(targetSection, false));
+            pendingSection = targetSection;
+            if (tabs.getWidth() > 0) {
+                moveIndicator(targetSection, false);
+            } else {
+                post(this::flushPendingIndicator);
+            }
         }
     }
 
-    private void styleTabs() {
+    private void flushPendingIndicator() {
+        if (tabs.getWidth() <= 0) return;
+        int section = pendingSection >= 0 ? pendingSection : activeSection;
+        pendingSection = -1;
+        moveIndicator(section, false);
+    }
+
+    private void styleTabs(boolean animate) {
         for (int i = 0; i < SECTION_COUNT; i++) {
             TextView tab = labels[i];
             if (tab == null) continue;
             boolean selected = i == activeSection;
             tab.setSelected(selected);
             tab.setTextColor(selected ? COLOR_ACTIVE : COLOR_INACTIVE);
-            tab.setTypeface(Typeface.DEFAULT, selected ? Typeface.BOLD : Typeface.NORMAL);
+            // fake bold 只触发重绘，不触发 TextView 重新测量/整栏 layout，切换更稳。
+            tab.getPaint().setFakeBoldText(selected);
             tab.setContentDescription(getContext().getString(labelResFor(i))
                     + (selected ? "，已选中" : ""));
-            tab.animate().cancel();
-            tab.setScaleX(selected ? 1.06f : 1f);
-            tab.setScaleY(selected ? 1.06f : 1f);
+            float targetScale = selected ? ACTIVE_SCALE : 1f;
+            if (animate) {
+                tab.animate().cancel();
+                tab.animate().scaleX(targetScale).scaleY(targetScale)
+                        .setDuration(TAB_SCALE_DURATION_MS)
+                        .setInterpolator(new DecelerateInterpolator())
+                        .start();
+            } else {
+                tab.animate().cancel();
+                tab.setScaleX(targetScale);
+                tab.setScaleY(targetScale);
+            }
         }
     }
 
-    private void moveIndicator(int section, boolean animate) {
-        if (tabs.getWidth() <= 0) return;
+    private float targetXFor(int section) {
+        if (tabs.getWidth() <= 0 || indicator.getWidth() <= 0) return Float.NaN;
         View target = tabs.getChildAt(section);
-        if (target == null) return;
-        float targetX = target.getLeft() + (target.getWidth() - indicator.getWidth()) / 2f;
+        if (target == null) return Float.NaN;
+        return target.getLeft() + (target.getWidth() - indicator.getWidth()) / 2f;
+    }
+
+    private void moveIndicator(int section, boolean animate) {
+        float targetX = targetXFor(section);
+        if (Float.isNaN(targetX)) {
+            pendingSection = section;
+            return;
+        }
         indicator.animate().cancel();
         if (!animate) {
             indicator.setTranslationX(targetX);
@@ -186,7 +220,7 @@ public class TopSectionBar extends FrameLayout {
         }
         indicator.animate()
                 .translationX(targetX)
-                .setDuration(240L)
+                .setDuration(INDICATOR_DURATION_MS)
                 .setInterpolator(new DecelerateInterpolator())
                 .start();
     }
@@ -194,12 +228,23 @@ public class TopSectionBar extends FrameLayout {
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        indicator.animate().cancel();
-        if (tabs.getWidth() > 0) {
-            View target = tabs.getChildAt(activeSection);
-            if (target != null) {
-                indicator.setTranslationX(target.getLeft()
-                        + (target.getWidth() - indicator.getWidth()) / 2f);
+        int width = tabs.getWidth();
+        if (width <= 0) return;
+        if (width != lastTabsWidth) {
+            // 只有栏宽真正改变（首帧 / 旋转 / 字号变化）才硬对齐，普通重绘不打断滑动动画。
+            lastTabsWidth = width;
+            indicator.animate().cancel();
+            float targetX = targetXFor(activeSection);
+            if (!Float.isNaN(targetX)) {
+                indicator.setTranslationX(targetX);
+            }
+            pendingSection = -1;
+        } else if (pendingSection >= 0) {
+            int section = pendingSection;
+            pendingSection = -1;
+            float targetX = targetXFor(section);
+            if (!Float.isNaN(targetX)) {
+                indicator.setTranslationX(targetX);
             }
         }
     }

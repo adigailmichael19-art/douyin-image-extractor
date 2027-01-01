@@ -2,7 +2,13 @@ package com.douyin.extractor;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -24,7 +30,14 @@ public class TextEditorActivity extends Activity {
     private EditText nameInput;
     private EditText bodyInput;
     private TextView titleView;
+    private WebView previewWeb;
+    private Button previewToggle;
     private File currentFile;
+    private boolean previewMode;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable livePreviewTask = () -> {
+        if (previewMode) renderPreview();
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,8 +48,39 @@ public class TextEditorActivity extends Activity {
         titleView = findViewById(R.id.text_editor_title);
         Button back = findViewById(R.id.text_editor_back);
         Button save = findViewById(R.id.text_editor_save);
+        previewToggle = findViewById(R.id.text_editor_preview_toggle);
+        previewWeb = findViewById(R.id.text_editor_preview);
+        previewWeb.setBackgroundColor(0xFFFFFFFF);
+        WebSettings ws = previewWeb.getSettings();
+        ws.setJavaScriptEnabled(false);
+        ws.setAllowFileAccess(false);
+        ws.setAllowContentAccess(false);
+        ws.setSupportZoom(true);
+        ws.setBuiltInZoomControls(true);
+        ws.setDisplayZoomControls(false);
+        ws.setLoadWithOverviewMode(true);
+        ws.setUseWideViewPort(true);
         back.setOnClickListener(v -> finish());
         save.setOnClickListener(v -> saveDocument());
+        previewToggle.setOnClickListener(v -> togglePreview());
+        bodyInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (!previewMode) return;
+                ui.removeCallbacks(livePreviewTask);
+                ui.postDelayed(livePreviewTask, 240L);
+            }
+        });
+        nameInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                if (!previewMode) return;
+                ui.removeCallbacks(livePreviewTask);
+                ui.postDelayed(livePreviewTask, 240L);
+            }
+        });
 
         String path = getIntent().getStringExtra(EXTRA_PATH);
         if (path != null && !path.isEmpty()) {
@@ -54,6 +98,37 @@ public class TextEditorActivity extends Activity {
             }
         }
         updateTitle();
+    }
+
+    private void togglePreview() {
+        previewMode = !previewMode;
+        previewWeb.setVisibility(previewMode ? View.VISIBLE : View.GONE);
+        previewToggle.setText(previewMode ? R.string.text_editor_preview_close
+                : R.string.text_editor_preview);
+        if (previewMode) {
+            renderPreview();
+        } else {
+            ui.removeCallbacks(livePreviewTask);
+        }
+    }
+
+    private void renderPreview() {
+        if (previewWeb == null) return;
+        String name = nameInput.getText().toString().trim();
+        if (name.isEmpty()) name = "未命名.md";
+        String body = bodyInput.getText().toString();
+        String ext = FilePreviewRenderer.extension(name);
+        if (ext.isEmpty()) ext = currentFile == null ? "" : FilePreviewRenderer.extension(currentFile.getName());
+        String html;
+        if (body.trim().isEmpty()) {
+            html = FilePreviewRenderer.pageShell(name,
+                    "<p style=\"color:#64748b\">暂无内容，输入后这里会实时刷新预览。</p>", false);
+        } else if (ext.equals("md") || ext.equals("markdown")) {
+            html = RichTextMarkup.toStandaloneHtml(FilePreviewRenderer.baseName(name), body);
+        } else {
+            html = FilePreviewRenderer.buildHtml(name, FilePreviewRenderer.Kind.TEXT, body);
+        }
+        previewWeb.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
     }
 
     private File documentDir() {
@@ -123,6 +198,16 @@ public class TextEditorActivity extends Activity {
                     String.valueOf(e.getMessage())), Toast.LENGTH_SHORT).show();
             return false;
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        ui.removeCallbacks(livePreviewTask);
+        if (previewWeb != null) {
+            previewWeb.destroy();
+            previewWeb = null;
+        }
+        super.onDestroy();
     }
 
     EditText nameInput() {

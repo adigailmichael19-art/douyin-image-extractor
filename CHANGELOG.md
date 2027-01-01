@@ -1,5 +1,44 @@
 # 更新记录
 
+## 1.12 - 2027-01-02
+
+> 版本 `1.12`（`versionCode 36`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体；无新增依赖、字体或原生库，APK 56,664,377 字节（较 1.11 +28,172 B，约 +0.05%）。
+
+### 顶部三段切换流畅化
+
+- `TopSectionBar` 选中加粗改用 `Paint.setFakeBoldText`，不再 `setTypeface` 触发整栏重排；指示条 220ms、选中缩放 1.05 倍（150ms）。
+- 新增 `lastTabsWidth` 仅栏宽变化时硬对齐，普通 `onLayout` 不再打断滑动；已有宽度时点击立即滑动，保留抖音配色、20×3dp 粉色指示条、Ripple、无障碍与三段。
+- `TopSectionNav` 新增 170ms 方向性转场（`res/anim/section_{enter,exit}_{forward,backward}.xml`）替代 0 动画硬切；导航 flags 不变。
+- 新增 `OmniFonts` 全局字体缓存（启动后台解析一次）；`DocumentToolsActivity` 编辑器与预览延迟按需构建；`applyTypeface` 跳过 WebView 内部子树。
+
+### 底部「工具箱」
+
+- 底部导航改为「提取 / 资源库 / 设置 / 工具箱」四等宽入口；移除右下悬浮工具按钮、遮罩与底部弹层，删除 `ToolSheetController`。
+- 新增 `ToolboxController` 与主界面 `panel_toolbox` / `toolbox_grid`；`ToolCatalog` 扩为 11 项：原有 8 项 + 实时预览文件（`TOOL_PREVIEW`，保留 `TOOL_LIBRARY` 别名）+ 文档工具（`TOOL_DOC`）+ 内置浏览器（`TOOL_BROWSER`）。
+- `res/values/ids.xml` 为已移除旧 id 保留编译占位，旧设备端测试源码可编译（旧浮钮运行时用例未跑且预计失效）。
+
+### 实时预览文件
+
+- 新增 `FilePreviewRenderer` + `FilePreviewActivity`：PDF `PdfRenderer` 逐页位图（720–1080px 宽、最多 30 页）、图片采样解码（最长边 1800px）、TXT / MD / HTML / DOCX / XLSX / PPTX / CSV / TSV → 禁用 JS / 文件访问 / content 访问的 WebView（表格最多 500 行并提示截断）。
+- 本地文件每秒检测 `lastModified / length` 变化自动重载，顶部可切「实时刷新：开 / 关 / 仅本地文件」；`content://` 先拷贝到 `cacheDir/preview` 并只显示快照。
+- `DocumentToolsActivity` 编辑器改为上下分屏实时预览（240ms 防抖、缓存 HTML、`onPageFinished` 恢复滚动、禁止 JS），支持全屏预览 / 退出；最近文档行新增「预览」按钮。
+- `TextEditorActivity` 新增预览开关与预览 WebView（`.md` 富文本，其余纯文本），正文与文件名改动防抖刷新。
+
+### 内置浏览器
+
+- **内核采用系统 Android System WebView（Chromium）并封装完整浏览器 UI，不把 GeckoView 打进 APK**（已验证 GeckoView 162 AAR 约 251 MB，单 ABI `libxul.so` 约 156 MB，压缩后仍使 APK 增加 110 MB+）。
+- 新增 `BrowserUrl`：`http/https` 保留、裸域名补 `https://`、普通词走百度搜索、拒绝危险 scheme、离线起始页（无 script）。
+- 新增 `BrowserEngine`：JS / DOM Storage / Database / 缩放 / 宽视口 / 媒体手势 / Safe Browsing（API 26+）/ Cookie；禁文件与 content 访问、JS 自动开窗、多窗口、混合内容；仅 debug 开启 WebContentsDebugging。
+- 新增 `BrowserActivity`：地址栏 + 前往、进度条、WebView、后退 / 前进 / 刷新 / 主页 / 下载；非 http(s) 不留在内置 WebView；主框架错误页与失败重试；拒绝权限与地理位置；`DownloadManager` 下载（仅 http/https）；网页优先返回键；规范 pause/resume/destroy。设置页仓库链接与更新弹窗改走内置浏览器，工具箱「内置浏览器」打开起始页。
+
+### 测试、APK 与发布
+
+- **JVM 单测**：**256/256** 通过（新增 `V112ReleaseTest` 11 项、`BrowserUrlTest` 5 项、`FilePreviewRendererTest` 5 项；`ToolCatalogTest` 更新为 11 项；删除 `V111ReleaseTest`）。
+- **Lint**：**0 error / 85 warning**；clean `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac` 通过（54 tasks，1m 2s）。
+- **本地 debug APK**：56,664,377 字节（约 54.04 MiB / 56.66 MB），SHA-256 `d70c9964ce66245326e5697164e04f7563cd5522b933c9c6b4545237b216e616`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='36'`、`versionName='1.12'`、`application-label:'Omni'`；关键资产字体 / tessdata / `libomni_llm.so` 均未变。
+- **GitHub Actions 发布**：待 CI 完成后回填 run 编号、CI APK 哈希、证书与资产链接。
+- **验证边界**：当前环境无 Android 模拟器 / 真机，未执行设备端仪器测试、真机截图/触控与真实网页渲染下载验收；旧 `androidTest` 中依赖旧浮钮 / 弹层的运行时用例未运行。
+
 ## 1.11 - 2027-01-02
 
 > 版本 `1.11`（`versionCode 35`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体；本次无新增依赖、字体或原生库，APK 56,636,205 字节（较 1.10 仅 +152 字节）。

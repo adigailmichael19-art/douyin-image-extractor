@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 1.12 已移除右下角浮钮与弹出工具面板；保留 id 仅用于旧仪器测试源文件编译兼容。 -->
+    <item name="tool_dock_button" type="id" />
+    <item name="tool_dock_label" type="id" />
+    <item name="tool_sheet" type="id" />
+    <item name="tool_sheet_close" type="id" />
+    <item name="tool_scrim" type="id" />
+    <item name="tool_grid" type="id" />
+    <item name="tool_header" type="id" />
+    <item name="tool_sheet_blur" type="id" />
+</resources>
