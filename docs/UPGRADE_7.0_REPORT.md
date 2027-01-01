@@ -82,7 +82,7 @@
 - 6.0 APK：约 344 KB。
 - 7.0 本地 debug APK：**1,051,986 字节**（1.003 MiB / 1.052 MB）。
 - 体积增长来自真实编译进 APK 的开源文档处理库与新增通用解析/排版代码（classes.dex 等），不是占位资源；`assembleDebug` 干净构建后测得，包含 `META-INF/jsoup/LICENSE` 等依赖元数据。
-- CI 发布构建结果：@@CI_APK@@
+- CI 发布构建结果：GitHub Actions `Android APK` 工作流成功（提交 `03f38a62` 触发），发布 Release `v7.0` 与 `android-debug` 预发布。CI 资产 `douyin-image-extractor-7.0.apk` 大小 **1,051,994 字节（约 1.003 MiB / 1.052 MB，≥1 MiB）**，versionCode 22 / versionName 7.0，SHA-256 `2fad28cda273d3972aa814dfb07f97b9c1872eb8518b47849abd9d7735a49bc7`，签名证书 SHA-256 `89ecf15e6b46fc6a89c6ab9758fd8a2da453a7073ba337e61ff23ce41004b9c9`（CI debug 密钥）。下载地址：`https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v7.0/douyin-image-extractor-7.0.apk`（远端改名完成前使用旧仓库路径；改名后 GitHub 自动重定向到 `omnimedia-extractor`）。
 
 ## 6. 已知限制与后续建议
 

@@ -17,6 +17,7 @@
 - Python：`test_media_core.py` 16/16（新增通用页面 OpenGraph/JSON-LD/正文抽取、直链媒体、HTML/Markdown/TXT 排版折行等 3 项）；`test_server.py` 10/10（健康检查平台列表、通用链接解析与任务 TXT 文件下载）。
 - Android：JVM 单测 152/152（新增 `MediaCoreV7Test` 8 项：通用页面解析与噪声过滤、直链媒体与纯文字类型、403 不绕过限制、通用 ContentSaver 媒体 + TXT、纯文字通用保存、HTML/Markdown 排版与中文折行、TXT 头部字段、平台注册与队列识别）；`ToolCatalogTest` 更新为 10 项。
 - 设备端（API 28 x86 无 KVM 模拟器）：新增 `MainActivityV70InstrumentedTest` 3/3 通过（64.054 s）：通用分享链接解析并保存 2 张图片 + `content.txt`（含标题/作者/平台/正文/不含导航噪声）、纯文字通用链接完成并输出 TXT、底部工具面板 10 项与「文档排版」入口 + 设备端排版 API 实测。工具数量断言更新为 10 项。
+- 发布：版本 `7.0`（versionCode 22）；GitHub Actions 工作流成功并发布 `v7.0` 与 `android-debug`，CI 资产 `douyin-image-extractor-7.0.apk` **1,051,994 字节（约 1.003 MiB / 1.052 MB）**，SHA-256 `2fad28cda273d3972aa814dfb07f97b9c1872eb8518b47849abd9d7735a49bc7`，证书 SHA-256 `89ecf15e6b46fc6a89c6ab9758fd8a2da453a7073ba337e61ff23ce41004b9c9`；Lint 0 error / 37 warning；详细报告见 `docs/UPGRADE_7.0_REPORT.md`。
 
 ## 6.0 - 2027-01-01
 
