@@ -1,5 +1,16 @@
 # 更新记录
 
+## 1.05 - 2027-01-01
+
+> 版本 `1.05`（`versionCode 27`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容。
+
+### 字号与体积策略调整
+
+- **只保留一套离线字体**：移除 1.04 新增的 `NotoSerifSC-Regular.otf`、`MaShanZheng-Regular.ttf` 及其 OFL 文件，仅保留界面与文档预览共用的 `NotoSansSC-Regular.otf`；移除文档工具箱的字体切换按钮，恢复单一字体异步加载。
+- **APK 体积增长改由代码与 OCR 能力承担**：新增 `cz.adaptech.tesseract4android:tesseract4android:4.9.0`（Apache-2.0，Tesseract 5.5.1 + Leptonica 等原生库，`arm64-v8a` / `armeabi-v7a`）以及 `tessdata_fast` 中文 / 英文语言模型（Apache-2.0）；启用 `android.useAndroidX=true` 以满足依赖的 AndroidX annotation。APK 约 27.9 MB（26.6 MiB），其中字体占用由 1.04 的约 21.2 MB 压缩资源降至约 7.2 MB，新增体积主要来自 OCR 原生代码与语言数据。
+- **离线 OCR**：新增 `OcrEngine`，文档工具箱「打开文档」新增 JPG / PNG / WebP / BMP / TIFF 图片，后台线程把语言模型解压到 `filesDir/tesseract/tessdata` 后调用 Tesseract 识别中文 + 英文，结果清洗排版后进入现有编辑、查找替换、导出 DOCX / XLSX / TXT 流程；`OcrEngine.isImageExtension` 提供纯 Java 判断。仅本地处理，不上传图片。
+- **验证**：JVM **177/177** 通过（`V105ReleaseTest` 4 项：轮盘图标/主题色、单一字体与 OCR 数据、图片扩展名判断、版本号 `1.05 / versionCode 27`）；Lint **0 error / 75 warning**；`assembleDebug` 通过；本地 APK **27,885,679 字节（约 27.89 MB / 26.59 MiB）**，SHA-256 `422a9142a65ea4b294283e8ad9c264af70c89db283cf118668b8c9a25492c7c9`，`application-label:'Omni'`，`versionCode='27'`、`versionName='1.05'`。OCR 原生识别未在真机运行验证（环境无可用模拟器），详见 `docs/VERSION_1.05_REPORT.md`。
+
 ## 1.04 - 2027-01-01
 
 > 版本由 1.02 直接升至 1.04（`versionCode 26`），跳过 1.03；`applicationId` 保持 `com.douyin.extractor`，签名配置未改。

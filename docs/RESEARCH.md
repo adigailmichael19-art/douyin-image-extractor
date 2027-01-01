@@ -80,3 +80,14 @@
 | Noto CJK（Noto Sans SC / Noto Serif SC） | https://github.com/notofonts/noto-cjk | `main`（2027-01-01 获取） | SIL Open Font License 1.1 | **实际集成**：`NotoSansSC-Regular.otf` 用于界面与黑体预览，`NotoSerifSC-Regular.otf` 用于宋体预览；随包附 `OFL.txt` 与 `OFL-NotoSerifSC.txt`。 |
 | google/fonts（Ma Shan Zheng） | https://github.com/google/fonts/tree/main/ofl/mashanzheng | 提交 `d50d12f162efc7bde4ce60f64b03949c56c9f317` | SIL Open Font License 1.1 | **实际集成**：`MaShanZheng-Regular.ttf` 用于手写预览字体；随包附 `OFL-MaShanZheng.txt`。 |
 | 轮盘选中放大交互 | 本项目 1.02 调研的 RadialMenu / WheelPicker / LuckyWheelView 设计记录（见上方 1.02 章节） | — | — | 仅借鉴“选中项放大 + 中央枢纽 + 吸附回弹”的交互思路，1.04 的图标徽章、主题色扇区、弹性 `ValueAnimator` 与自适应标签均为独立实现，未复制代码。 |
+
+
+## 1.05 调研与资源记录
+
+| 项目 | 链接 | 版本 / 快照 | 许可证 | 实际借鉴 / 集成情况 |
+| --- | --- | --- | --- | --- |
+| Tesseract4Android | https://github.com/adaptech-cz/Tesseract4Android | `4.9.0`（JitPack） | Apache-2.0 | **实际集成**：文档工具箱图片 OCR 的 Android 封装，内部包含 Tesseract OCR 5.5.1（Apache-2.0）、Leptonica 1.85.0（BSD-2-Clause）、libjpeg v9f、libpng 1.6.48；APK 打包 arm64-v8a / armeabi-v7a 原生库，是 1.05 APK 体积增长的主要来源。 |
+| tessdata_fast | https://github.com/tesseract-ocr/tessdata_fast | `main` 快照（2027-01-01 获取） | Apache-2.0 | **实际集成**：`chi_sim.traineddata`（2.47 MB）与 `eng.traineddata`（4.11 MB）离线语言模型，随包附 `LICENSE-tessdata.txt`；首次 OCR 时解压至应用私有目录。 |
+| AndroidX Annotation | https://developer.android.com/jetpack/androidx/releases/annotation | `1.3.0`（Tesseract4Android 传递依赖） | Apache-2.0 | **实际集成**：启用 `android.useAndroidX=true`，仅引入注解库，不迁移现有界面体系。 |
+
+1.05 移除了 1.04 的两套额外字体与字体切换控件；OCR 识别、语言数据解压、图片类型分流与文档工具箱接入均为本项目独立实现，未复制第三方源码。

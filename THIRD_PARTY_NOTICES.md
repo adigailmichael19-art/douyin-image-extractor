@@ -141,3 +141,16 @@
 | Material Icons | Google Material Design Icons | Apache-2.0 | 抖音音乐符号、今日头条资讯符号与通用地球符号三个补充矢量路径（`ic_platform_douyin.xml`、`ic_platform_toutiao.xml`、`ic_platform_generic.xml`）。https://github.com/google/material-design-icons |
 
 1.04 轮盘选中放大动画、图标徽章绘制、文档字体切换控件均为本项目独立实现，未复制第三方代码。
+
+
+## 1.05 新增开源组件与调整声明
+
+1.05 移除 1.04 引入的 Noto Serif SC 与 Ma Shan Zheng 字体，仅保留 Noto Sans SC；新增离线 OCR 组件：
+
+| 组件 | 版本 | 许可证 | 用途与署名 |
+| --- | --- | --- | --- |
+| `cz.adaptech.tesseract4android:tesseract4android` | `4.9.0`（JitPack） | Apache-2.0 | Copyright 2019 Adaptech s.r.o., Robert Pösel；Android 端 Tesseract OCR 封装（`OcrEngine` 调用 `TessBaseAPI`），内含 Tesseract OCR 5.5.1（Apache-2.0）、Leptonica 1.85.0（BSD-2-Clause）、libjpeg v9f、libpng 1.6.48 原生库；APK 仅打包 `arm64-v8a` 与 `armeabi-v7a`。https://github.com/adaptech-cz/Tesseract4Android |
+| `tessdata_fast` 语言模型 | `main` 快照（2027-01-01 获取） | Apache-2.0 | `android/app/src/main/assets/tessdata/chi_sim.traineddata`、`eng.traineddata`，许可证见 `assets/tessdata/LICENSE-tessdata.txt`。https://github.com/tesseract-ocr/tessdata_fast |
+| `androidx.annotation:annotation` | `1.3.0`（Tesseract4Android 传递依赖） | Apache-2.0 | 仅作为注解依赖打包；项目启用 `android.useAndroidX=true`。https://developer.android.com/jetpack/androidx/releases/annotation |
+
+OCR 集成代码（`OcrEngine`、语言数据解压、图片扩展名判断、文档工具箱接入）为本项目独立实现，Tesseract4Android 仅作为未修改的 Maven 依赖使用。

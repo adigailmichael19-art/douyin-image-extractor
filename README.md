@@ -4,7 +4,7 @@
 
 ## 安装与运行
 
-- Android 7.0+：[v1.04 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.04/douyin-image-extractor-1.04.apk)（versionCode 26，约 25 MB；应用显示名 Omni，内置黑体 / 宋体 / 手写离线字体、平台图标轮盘、PDFBox-Android 文本提取、jsoup / commonmark-java / Apache Commons）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
+- Android 7.0+：[v1.05 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.05/douyin-image-extractor-1.05.apk)（versionCode 27，约 26.6 MiB / 27.9 MB；应用显示名 Omni，仅保留 Noto Sans SC 一套离线字体，新增 Tesseract 中英文离线 OCR、平台图标轮盘、PDFBox-Android 文本提取、jsoup / commonmark-java / Apache Commons）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
 
 Android 自行构建（JDK 17、Android SDK 34、Gradle 8.7）：
 
@@ -21,21 +21,22 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 - 轮盘包含 14 个平台入口：抖音、B站、XGIF、小红书、微博、快手、公众号、知乎、头条、YouTube、TikTok、Instagram、Reddit、通用；每个扇区使用平台主题色与应用图标，选中扇区常驻放大并在切换时回弹放大，输入链接自动旋转到对应平台。
 - 账号分页批量仅抖音 / B 站账号主页支持；其他平台仅按单条公开链接解析，且依赖公开页面结构，平台改版或登录墙可能导致失败。XGIF 仅支持公开可访问的 X/Twitter 帖子；受保护账号（401/403）、限流（429）直接报错；GIF 转换依赖设备 `MediaMetadataRetriever`，JVM 单测只验证 GIF 编码器与接口逻辑。
 - 评论区分析仅抓取 B 站公开评论接口（可填 Cookie 提高额度，触发风控/限流会如实提示）与静态公开网页评论区；抖音评论需要平台签名、X 评论不在公开 syndication 接口中，均不绕过。评论抓取频率受平台限制，请勿批量滥用。
-- 文档工具箱独立于提取页，支持 DOCX / XLSX / PPTX / PDF / TXT / MD / HTML，内置黑体 / 宋体 / 手写三种离线预览字体（仅影响编辑区预览，导出 DOCX/XLSX 为轻量 OOXML，不等同于完整 WPS 排版引擎，不含公式、图表、宏、复杂样式）；旧版二进制 `.doc/.xls/.ppt` 会给出明确提示；由于排除了 BouncyCastle，加密/签名 PDF 不做解密。
+- 文档工具箱独立于提取页，支持 DOCX / XLSX / PPTX / PDF / TXT / MD / HTML，以及 JPG / PNG / WebP / BMP 图片离线 OCR（Tesseract 中文 + 英文，首次识别会把语言模型解压到应用私有目录）；导出 DOCX/XLSX 为轻量 OOXML，不等同于完整 WPS 排版引擎（不含公式、图表、宏、复杂样式）；旧版二进制 `.doc/.xls/.ppt` 会给出明确提示；由于排除了 BouncyCastle，加密/签名 PDF 不做解密。
 - **只处理公开且你有权保存的内容**：保留作者、来源链接与原始链接，不绕过登录、付费、DRM、访问控制或平台风控；请遵守平台规则与版权要求。遇到验证页 / 风控 / 权限限制会如实报错并停止该路径。
 
 ## 已知限制
 
-- 仅支持公开可访问的内容；通用链接遇到登录墙、付费墙、验证码、401/403/429 或 DRM 时会直接报错，不绕过限制；HLS/DASH（`.m3u8`/`.mpd`）只记录地址，不下载分片流；未集成 OCR，图片文字不自动识别。
-- 1.04 未执行真机 / 模拟器仪器测试；当前环境无可用 Android 模拟器，验收基于 JVM 单测（176/176）、Lint（0 error / 76 warning）、`assembleDebug` 与 `aapt2` 静态校验。
+- 仅支持公开可访问的内容；通用链接遇到登录墙、付费墙、验证码、401/403/429 或 DRM 时会直接报错，不绕过限制；HLS/DASH（`.m3u8`/`.mpd`）只记录地址，不下载分片流。
+- 1.05 未执行真机 / 模拟器仪器测试；OCR 原生库仅打包 `arm64-v8a` 与 `armeabi-v7a`，x86 设备或模拟器上 OCR 不可用（其余纯 Java 功能不受影响）；当前环境无可用 Android 模拟器，验收基于 JVM 单测（177/177）、Lint（0 error / 75 warning）、`assembleDebug` 与 `aapt2` 静态校验。
 - CI 每次都用新的 Android debug 密钥签名，APK 证书每次不同；从旧版升级前需先卸载旧版（包名 `com.douyin.extractor` 与现有签名配置未改动，本地同一 debug key 构建可覆盖升级）。**不要提交签名文件、API Key 或其他密钥。**
 - Android 的 PDF 编辑 / 水印 / 压缩基于 `PdfRenderer` 栅格重渲染，输出文字不可再编辑，原文件保留；文本编辑支持 `.txt` / `.md`，文档排版工具额外支持 `.html` / `.htm` 与粘贴文本。
-- APK 约 25 MB，全部来自实际集成的离线资源与依赖：Noto Sans SC / Noto Serif SC（各约 8–11 MB）与 Ma Shan Zheng 手写字体（约 5.6 MB）、PDFBox-Android 文本提取及既有文档库，不是空文件填充。
+- APK 约 26.6 MiB（27.9 MB）：只保留一套 Noto Sans SC 字体（压缩后约 7.2 MB），其余增长来自实际代码与 OCR 能力——Tesseract4Android 4.9.0 的 arm64-v8a / armeabi-v7a 原生库（约 13 MB，未压缩存储以支持直接加载）、`tessdata_fast` 中英文语言模型（约 3.8 MB 压缩后）及 PDFBox-Android / 文档解析库，不是空文件或字体填充。
 - 平台图标来自 Simple Icons 16.42.0（CC0-1.0）与 Material Icons（Apache-2.0）；仅用于标识对应平台入口，商标归各自权利人所有。
 
 ## 文档
 
-- [1.04 交付报告（Omni 改名、控件修复、图标轮盘、25MB 资源）](docs/VERSION_1.04_REPORT.md)
+- [1.05 交付报告（单字体、OCR 代码集成、版本 1.05）](docs/VERSION_1.05_REPORT.md)
+- [1.04 交付报告（Omni 改名、控件修复、图标轮盘）](docs/VERSION_1.04_REPORT.md)
 - [1.02 控件缺陷修复记录](docs/CONTROLS_FIX_1.02.md)
 - [调研与许可证记录](docs/RESEARCH.md)
 - [1.02 轮盘平台、XGIF、文档工具箱与评论区分析交付报告](docs/VERSION_1.02_REPORT.md)
@@ -48,7 +49,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 ## 测试
 
 ```bash
-cd android && gradle :app:testDebugUnitTest --no-daemon   # JVM 176 项
+cd android && gradle :app:testDebugUnitTest --no-daemon   # JVM 177 项
 ```
 
 ## 发布

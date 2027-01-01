@@ -29,19 +29,12 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * 1.02 独立文档处理中心（与提取页分离）：WPS 风格离线文档能力。
- * 打开 PDF / DOCX / XLSX / PPTX / TXT / MD / HTML，预览编辑、保留格式查找替换、
- * 导出 DOCX / XLSX / 排版 TXT；内置黑体 / 宋体 / 手写三种离线预览字体并可切换。
+ * 1.05 独立文档处理中心（与提取页分离）：WPS 风格离线文档能力。
+ * 打开 PDF / DOCX / XLSX / PPTX / TXT / MD / HTML 与 JPG/PNG/WebP/BMP 图片（Tesseract 中英文 OCR），
+ * 预览编辑、保留格式查找替换、导出 DOCX / XLSX / 排版 TXT；使用单一 Noto Sans SC 离线字体。
  */
 public class DocumentToolsActivity extends Activity {
     private static final int REQUEST_OPEN = 4101;
-    private static final String[] DOC_FONT_FILES = {
-            "fonts/NotoSansSC-Regular.otf",
-            "fonts/NotoSerifSC-Regular.otf",
-            "fonts/MaShanZheng-Regular.ttf"
-    };
-    private static final String[] DOC_FONT_NAMES = {"黑体", "宋体", "手写"};
-    private static final Typeface[] FONT_CACHE = new Typeface[DOC_FONT_FILES.length];
     private EditText editor;
     private TextView status;
     private TextView info;
@@ -53,10 +46,7 @@ public class DocumentToolsActivity extends Activity {
     private Button exportDocxButton;
     private Button exportXlsxButton;
     private Button exportTxtButton;
-    private Button fontButton;
     private boolean busy;
-    private boolean fontLoading = true;
-    private int docFontIndex = 0;
     private String lastLoadedText = "";
 
     @Override
@@ -65,103 +55,26 @@ public class DocumentToolsActivity extends Activity {
         PdfBoxText.init(this);
         docFont = Typeface.DEFAULT;
         buildUi();
-        updateFontButton();
-        loadInitialFontAsync();
+        loadFontAsync();
     }
 
-    /** 约 8MB 的中文字体全部异步加载并缓存，避免首屏主线程解析字体造成卡顿。 */
-    private void loadInitialFontAsync() {
-        fontLoading = true;
+    /** 唯一离线字体（约 8MB Noto Sans SC）异步加载，避免首屏主线程解析字体造成卡顿。 */
+    private void loadFontAsync() {
         final android.content.res.AssetManager assets = getAssets();
         new Thread(() -> {
-            final Typeface result = loadFontFromAssets(assets, 0);
+            Typeface loaded = null;
+            try {
+                loaded = Typeface.createFromAsset(assets, "fonts/NotoSansSC-Regular.otf");
+            } catch (Throwable ignored) {
+                // Fall back to system font.
+            }
+            final Typeface result = loaded;
+            if (result == null) return;
             postUi(() -> {
-                fontLoading = false;
-                if (result != null) {
-                    docFont = result;
-                    applyTypeface(rootView, result);
-                    if (docFontIndex == 0) editor.setTypeface(result);
-                }
-                updateFontButton();
-                syncFontButtonEnabled();
+                docFont = result;
+                applyTypeface(rootView, result);
             });
         }, "font-loader").start();
-    }
-
-    private static Typeface loadFontFromAssets(android.content.res.AssetManager assets, int index) {
-        synchronized (FONT_CACHE) {
-            if (FONT_CACHE[index] != null) return FONT_CACHE[index];
-        }
-        Typeface loaded = null;
-        try {
-            loaded = Typeface.createFromAsset(assets, DOC_FONT_FILES[index]);
-        } catch (Throwable ignored) {
-            // Fall back to system font.
-        }
-        if (loaded != null) {
-            synchronized (FONT_CACHE) {
-                if (FONT_CACHE[index] == null) FONT_CACHE[index] = loaded;
-            }
-        }
-        return loaded;
-    }
-
-    private void updateFontButton() {
-        if (fontButton == null) return;
-        if (fontLoading) {
-            fontButton.setText("预览字体加载中…");
-        } else {
-            fontButton.setText("预览字体：" + DOC_FONT_NAMES[docFontIndex] + "（点击切换）");
-        }
-    }
-
-    private void syncFontButtonEnabled() {
-        if (fontButton == null) return;
-        boolean enabled = !busy && !fontLoading;
-        fontButton.setEnabled(enabled);
-        fontButton.setAlpha(enabled ? 1f : 0.45f);
-    }
-
-    /** 在 黑体 / 宋体 / 手写 三种文档预览字体间循环切换；字体仅影响编辑区预览与 TXT 排版显示。 */
-    private void cycleDocumentFont() {
-        if (busy || fontLoading) return;
-        final int next = (docFontIndex + 1) % DOC_FONT_FILES.length;
-        Typeface cached;
-        synchronized (FONT_CACHE) {
-            cached = FONT_CACHE[next];
-        }
-        if (cached != null) {
-            applyDocumentFont(next, cached);
-            return;
-        }
-        fontLoading = true;
-        updateFontButton();
-        syncFontButtonEnabled();
-        final android.content.res.AssetManager assets = getAssets();
-        new Thread(() -> {
-            final Typeface loaded = loadFontFromAssets(assets, next);
-            postUi(() -> {
-                fontLoading = false;
-                if (loaded != null) {
-                    applyDocumentFont(next, loaded);
-                } else {
-                    toast("字体加载失败，继续使用当前字体");
-                }
-                updateFontButton();
-                syncFontButtonEnabled();
-            });
-        }, "font-switch-loader").start();
-    }
-
-    private void applyDocumentFont(int index, Typeface typeface) {
-        docFontIndex = index;
-        docFont = typeface;
-        if (editor != null) {
-            editor.setTypeface(typeface);
-            editor.setTextSize(index == 2 ? 16f : 14f);
-        }
-        updateFontButton();
-        toast("预览字体已切换为：" + DOC_FONT_NAMES[index]);
     }
 
     private void applyTypeface(View view, Typeface typeface) {
@@ -232,7 +145,7 @@ public class DocumentToolsActivity extends Activity {
         scroll.addView(body);
 
         TextView intro = new TextView(this);
-        intro.setText("独立文档处理区 · 支持 PDF / DOCX / XLSX / PPTX / TXT / MD / HTML。全部离线处理，查找替换保留 Office 原始结构，不上传文件；内置黑体 / 宋体 / 手写三种离线预览字体。");
+        intro.setText("独立文档处理区 · 支持 PDF / DOCX / XLSX / PPTX / TXT / MD / HTML，以及 JPG / PNG / WebP / BMP 图片 OCR（中文 + 英文，离线 Tesseract）。查找替换保留 Office 原始结构，全部离线处理，不上传文件。");
         intro.setTextSize(12.5f);
         intro.setTextColor(0xFF475569);
         intro.setTypeface(docFont);
@@ -280,18 +193,6 @@ public class DocumentToolsActivity extends Activity {
         row3.addView(actionButton("统计字数", false, v -> refreshStats()), rowParams());
         body.addView(row3);
 
-        LinearLayout row4 = new LinearLayout(this);
-        row4.setOrientation(LinearLayout.HORIZONTAL);
-        row4.setPadding(0, dp(8), 0, 0);
-        fontButton = actionButton("预览字体：黑体（点击切换）", false, v -> cycleDocumentFont());
-        fontButton.setEnabled(false);
-        fontButton.setAlpha(0.45f);
-        LinearLayout.LayoutParams fontLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fontLp.setMargins(dp(4), 0, dp(4), 0);
-        row4.addView(fontButton, fontLp);
-        body.addView(row4);
-
         editor = new EditText(this);
         editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -329,7 +230,8 @@ public class DocumentToolsActivity extends Activity {
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                "text/plain", "text/markdown", "text/html"
+                "text/plain", "text/markdown", "text/html",
+                "image/jpeg", "image/png", "image/webp", "image/bmp"
         });
         try {
             startActivityForResult(intent, REQUEST_OPEN);
@@ -381,12 +283,17 @@ public class DocumentToolsActivity extends Activity {
                 byte[] buffer = new byte[8192];
                 int read;
                 while ((read = in.read(buffer)) >= 0) out.write(buffer, 0, read);
-                final String text = OfficeDocumentToolkit.extractText(cache);
+                final String ext = OfficeDocumentToolkit.extension(cache);
+                final boolean image = OcrEngine.isImageExtension(ext);
+                final String text = image
+                        ? OcrEngine.recognize(getApplicationContext(), cache)
+                        : OfficeDocumentToolkit.extractText(cache);
                 postUi(() -> {
                     sourceFile = cache;
                     lastLoadedText = text;
                     editor.setText(text);
-                    status.setText("已打开 " + cache.getName() + " · " + text.length() + " 字符（可编辑后导出）");
+                    status.setText((image ? "OCR 已识别 " : "已打开 ") + cache.getName()
+                            + " · " + text.length() + " 字符（可编辑后导出）");
                     refreshStats();
                     setBusy(false);
                 });
@@ -418,7 +325,6 @@ public class DocumentToolsActivity extends Activity {
             button.setEnabled(!value);
             button.setAlpha(value ? 0.45f : 1f);
         }
-        syncFontButtonEnabled();
         if (editor != null) editor.setEnabled(!value);
     }
 

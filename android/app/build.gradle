@@ -19,9 +19,13 @@ android {
         applicationId "com.douyin.extractor"
         minSdk 24
         targetSdk 34
-        versionCode 26
-        versionName "1.04"
+        versionCode 27
+        versionName "1.05"
         multiDexEnabled true
+        // OCR 原生库仅打包手机常见的 arm64-v8a / armeabi-v7a，控制 APK 体积。
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
 
@@ -80,6 +84,8 @@ dependencies {
     implementation 'org.commonmark:commonmark-ext-heading-anchor:0.22.0'
     implementation 'org.commonmark:commonmark-ext-task-list-items:0.22.0'
     implementation 'org.apache.commons:commons-text:1.11.0'
+    // 1.05 离线 OCR（Apache-2.0）：Tesseract4Android 4.9.0 封装 Tesseract OCR + Leptonica 原生库
+    implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
     // WPS 级文档能力：PDF 文本提取（Apache PDFBox Android 移植，Apache-2.0）
     implementation('com.tom-roush:pdfbox-android:2.0.27.0') {
         // 仅使用 PDF 文本提取，排除体积庞大的 BouncyCastle 加密套件（普通公开 PDF 不需要）。
