@@ -336,4 +336,22 @@
     <string name="player_hud_forward">+%1$d 秒</string>
     <string name="player_hud_rewind">-%1$d 秒</string>
     <string name="player_hud_seek">%1$s / %2$s</string>
+
+    <!-- 5.2：应用内分享 / 转发图片与视频 -->
+    <string name="share_button">分享</string>
+    <string name="share_video_desc">分享视频</string>
+    <string name="share_sheet_title">分享到</string>
+    <string name="share_sheet_summary_images">%1$d 张图片 · 共 %2$s</string>
+    <string name="share_sheet_summary_videos">%1$d 个视频 · 共 %2$s</string>
+    <string name="share_sheet_summary_mixed">图片 %1$d · 视频 %2$d · 共 %3$s</string>
+    <string name="share_sheet_summary_files">%1$d 个文件 · 共 %2$s</string>
+    <string name="share_sheet_system">系统分享</string>
+    <string name="share_cancel">取消</string>
+    <string name="share_sheet_empty">没有可直接转发的应用，可使用系统分享</string>
+    <string name="share_more_count">+%1$d</string>
+    <string name="share_select_first">请先选择要分享的图片或视频</string>
+    <string name="share_nothing">没有可分享的文件</string>
+    <string name="share_failed">无法分享该文件</string>
+    <string name="share_target_failed">无法打开该分享目标</string>
+    <string name="share_chooser_title">分享文件</string>
 </resources>

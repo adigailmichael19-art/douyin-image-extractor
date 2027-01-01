@@ -128,6 +128,7 @@ public class MainActivity extends Activity {
     private SpeedTuner speedTuner;
     private SpeedStore speedStore;
     private TextView speedStatus;
+    private ShareSheet shareSheet;
 
     private CheckBox clipboardSwitch;
 
@@ -785,6 +786,13 @@ public class MainActivity extends Activity {
         return speedStore;
     }
 
+    ShareSheet shareSheet() {
+        if (shareSheet == null) {
+            shareSheet = new ShareSheet(this);
+        }
+        return shareSheet;
+    }
+
     ToolSheetController tools() {
         return tools;
     }
@@ -1317,7 +1325,19 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (shareSheet != null) {
+            shareSheet.dismiss();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
+        if (shareSheet != null) {
+            shareSheet.dismiss();
+            shareSheet = null;
+        }
         WebViewFallback.cancelActive();
         super.onDestroy();
     }

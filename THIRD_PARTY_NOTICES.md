@@ -53,3 +53,28 @@
 - **轻量本地播放器**：[shockergit/Player（Just Player）](https://github.com/shockergit/Player)、
   [NextPlayerCloud/mpv-android-anime4k](https://github.com/NextPlayerCloud/mpv-android-anime4k)：
   水平滑动与双击快进、垂直滑动调亮度 / 音量、音频焦点处理、纯黑沉浸窗口与简洁控件层次参考。
+
+## 5.2 参考的公开实现（应用内分享）
+
+5.2 的应用内分享在方案阶段检索了以下 GitHub 公开实现与说明，仅借鉴分享面板交互、`FileProvider` 最小权限配置、
+`ACTION_SEND` / `ACTION_SEND_MULTIPLE` 与 `ClipData` 用法、目标应用过滤与显式转发流程；本项目受「不引入 AndroidX /
+第三方依赖」约束，用框架自带 `ContentProvider` 与原生 View 自行实现 `ShareFileProvider`、`SharePlan`、
+`ShareIntentFactory` 与 `ShareSheet`，未复制上述项目源码、未新增任何二进制依赖：
+
+- [codepath/Android_guides — Sharing Content with Intents](https://github.com/codepath/Android_guides/wiki/Sharing-Content-with-Intents)：
+  `FileProvider` 声明、`ACTION_SEND` / `ACTION_SEND_MULTIPLE`、`EXTRA_STREAM`、`ClipData` 与
+  `FLAG_GRANT_READ_URI_PERMISSION` 的用法说明。
+- [ekke/ekkesSHAREexample](https://github.com/ekke/ekkesSHAREexample)（`QShareUtils.java`）：
+  用 `queryIntentActivities` 枚举可接收分享的应用、过滤自身并打开自定义 / 系统选择器的做法。
+- [2gis/qtandroidextensions](https://github.com/2gis/qtandroidextensions)（`DesktopUtils.java`）：
+  按包含 / 排除列表过滤分享目标、以显式 `ComponentName` 启动目标应用并授予 URI 读权限的流程。
+- [Blankj/AndroidUtilCode](https://github.com/Blankj/AndroidUtilCode)（`IntentUtils.java`）：
+  分享 Intent 与选择器 Intent 的封装方式。
+- [fushengqianye/So-boring](https://github.com/fushengqianye/So-boring)：
+  `FileProvider` + `ACTION_SEND_MULTIPLE` + `createChooser` 的多文件分享示例。
+- [nuvyntralabs/Plugin.Maui.SharePlus](https://github.com/nuvyntralabs/Plugin.Maui.SharePlus)：
+  把 `FileProvider` 可访问目录限制到最小范围、只读共享的思路（对应本项目的四类白名单根目录与路径穿越防护）。
+- [fluttercommunity/plus_plugins](https://github.com/fluttercommunity/plus_plugins)（`share_plus`）：
+  单文件 / 多文件分享的 MIME 类型与平台差异处理参考。
+- [zhouteng0217/ShareExtend](https://github.com/zhouteng0217/ShareExtend)：
+  多图、视频、文件及混合类型分享时的 MIME 归类与系统选择器说明。

@@ -1,5 +1,27 @@
 # 更新记录
 
+## 5.2 - 2027-01-01
+
+### 变更
+
+- 应用内直接转发：新增自研分享模块，把图库、视频库、文件页、图片查看器与视频播放器里的图片、MP4、PDF 直接交给其它应用，不复制文件、不依赖 AndroidX 或第三方分享库。
+- 五处分享入口：图库作品详情新增 `gallery_share`（操作栏变为 分享 / 合成 PDF / 保存相册 / 删除 四个 12sp 紧凑按钮，320dp 宽仍完整显示）；图片查看器顶部新增 `viewer_share` 分享当前图片；视频库操作栏新增 `videos_share`（全选 / 分享 / 删除所选）；视频播放器标题栏新增 `video_player_share` 分享当前 MP4；文件页新增 `files_share`（全选 / 分享 / 删除所选，支持 PDF、文件与 MediaStore 相册副本 URI）。未选中内容时分享按钮禁用，空列表不弹面板并提示「没有可分享的文件」。
+- 应用内分享面板 `ShareSheet`（`dialog_share_sheet.xml`、`item_share_target.xml`、`share_sheet_bg.xml`、`share_preview_bg.xml`、`share_handle_bg.xml`、`share_sheet_in/out.xml`）：底部圆角卡片 + 顶部短横条 + 上下滑淡入淡出动画；标题「分享到」与内容摘要（单类为「N 张图片 / N 个视频 / N 个文件 · 共 X」，图片 + 视频混合为「图片 N · 视频 N · 共 X」）；最多 6 个预览（图片后台采样解码为缩略图，视频 / PDF / 其它显示 MP4 / PDF / FILE 角标，超出显示 +N）；最多 12 个可接收当前 MIME 的目标应用（`queryIntentActivities`、按包名去重、过滤自身、4 列网格、加载图标与名称），点击目标以显式 `ComponentName` 启动并逐 URI `grantUriPermission`；无目标时显示「没有可直接转发的应用，可使用系统分享」；底部「取消 / 系统分享」，系统分享打开 Android 选择器。`MainActivity` / `ImageViewerActivity` / `VideoPlayerActivity` 在 `onPause` / `onDestroy` 关闭面板。
+- 分享计划 `SharePlan`（纯 Java）：按扩展名映射 MIME（jpg/jpeg/png/webp/gif/bmp/heic、mp4/m4v/mov/mkv/webm/3gp、pdf，其余 `application/octet-stream`）与类型 IMAGE / VIDEO / PDF / OTHER；`fromFiles` 忽略 null 与不存在文件，统计数量、字节数、图片 / 视频 / PDF 数量与 `allImages` / `allVideos` / `allPdfs`；`Item.fromUri` 支持 MediaStore `content://` 条目；`mimeTypes()` 返回去重实际 MIME 的防御拷贝。
+- 分享 Intent `ShareIntentFactory`：单文件 `ACTION_SEND` + 具体 MIME；多文件 `ACTION_SEND_MULTIPLE`，多图 `image/*`、多视频 `video/*`、多 PDF `application/pdf`、混合 `*/*`，`EXTRA_MIME_TYPES` 写入去重后的实际类型；`EXTRA_STREAM` 为单个 `Uri` 或 `ArrayList<Uri>`；`ClipData` 包含全部 URI，Intent 与 `createChooser` 结果均带 `FLAG_GRANT_READ_URI_PERMISSION`；chooser 标题「分享文件」。
+- 只读文件提供器 `ShareFileProvider`（继承框架 `ContentProvider`，替代 AndroidX `FileProvider`）：authority 为 `packageName + ".sharefileprovider"`，`exported="false"`、`grantUriPermissions="true"`；白名单根目录仅 4 类——应用外部文件目录（Download / Documents 输出）、内部 `filesDir`、`Pictures/DouyinExtractor`、`Movies/DouyinExtractor`；`resolveFile` 用规范路径校验，拒绝 `..` 路径穿越与白名单外文件；实现 `getType`（按扩展名）、`query`（`DISPLAY_NAME` / `SIZE`）、`openFile`（仅 `"r"`），非法 / 写模式抛 `FileNotFoundException` / `SecurityException`，不提供 insert / delete / update。
+- 兼容与打磨：`AndroidManifest.xml` 增加 Android 11+ 包可见性 `<queries>`（`ACTION_SEND` 与 `ACTION_SEND_MULTIPLE`，`*/*`），确保 Android 11+ 也能列出可分享目标；新增字符串资源（摘要、提示、`share_more_count` 等）与主题 `ShareSheetTheme`（底部浮动、透明背景、进入退出动画）；三个新操作栏按钮补 `buttonBarButtonStyle` 统一风格；`ShareSheet` 更多数量改用字符串资源，`item_share_target` 标注 Overdraw；版本号更新为 `5.2`（versionCode 18）。
+- GitHub 公开实现参考（只借鉴分享面板交互、Intent 与 FileProvider 用法、目标过滤与显式转发流程，受无 AndroidX 约束全部由本项目用框架 API 自行实现，未复制源码、未引入依赖）：`codepath/Android_guides`（Sharing Content with Intents）、`ekke/ekkesSHAREexample`（`QShareUtils.java`）、`2gis/qtandroidextensions`（`DesktopUtils.java`）、`Blankj/AndroidUtilCode`（`IntentUtils.java`）、`fushengqianye/So-boring`、`nuvyntralabs/Plugin.Maui.SharePlus`、`fluttercommunity/plus_plugins`（`share_plus`）、`zhouteng0217/ShareExtend`。详见 `THIRD_PARTY_NOTICES.md`。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：122 个用例全部通过（5.1 的 113 项 + 5.2 新增 `SharePlanTest` 9 项：扩展名→MIME / 分类、单图具体 MIME 与统计、多图 `image/*` 与去重类型、多视频 `video/*`、混合 `*/*` + `EXTRA_MIME_TYPES`、PDF / 未知文件分类计数、缺失与空文件忽略、MediaStore URI 条目、`mimeTypes()` 防御拷贝）。
+- `gradle :app:lintDebug`：0 error / 23 warning（与 5.1 持平）。首轮 lint 为 31 warning：新增的 `QueryPermissionsNeeded`（`queryIntentActivities` 缺 `<queries>`，Android 11+ 会真实影响目标列表显示）与 `SetTextI18n` 已通过清单 `<queries>` 和字符串资源修复，新按钮 `ButtonStyle` 与 `item_share_target` `Overdraw` 已清理，清理后回到 23 warning；`assembleDebug`、`assembleDebugAndroidTest` 成功，本地 debug APK 297,949 字节。
+- 设备端（Android 9 / API 28 x86 模拟器，无 KVM、纯 CPU）：新增 `ShareV52InstrumentedTest` 9 项一次通过——Provider 图片 / 视频 / PDF / 内部文件读取与 `DISPLAY_NAME` / `SIZE` / MIME；单文件、多图、多视频、混合 Intent 及 chooser；路径穿越 URI 与白名单外文件拒绝；图库 2 图 1 视频全选分享面板（摘要「图片 2 · 视频 1 · 共 …」、3 个 content URI、`*/*`、取消关闭）；视频库选中分享；文件页 PDF 分享；图片查看器分享当前图；视频播放器标题栏分享当前 MP4；空列表不弹面板。最终构建在全新 API 28 模拟器上复跑 9 项全部通过。
+- 回归（最终构建，全新 API 28 模拟器）：`MainActivityV50InstrumentedTest` 8 项、`VideoPlayerV51InstrumentedTest` 7 项、`MainActivityV40InstrumentedTest` 13 项、`MainActivityV30InstrumentedTest` 13 项、`MainActivityV25InstrumentedTest` 13 项、`MainActivityV23InstrumentedTest` 10 项、`MainActivityV21InstrumentedTest` 10 项、`MainActivityV2InstrumentedTest` 13 项、`MainActivityInstrumentedTest` 6 项，共 93 项全部通过（加 5.2 分享 9 项，设备端合计 102 项）。首轮 `MainActivityV2InstrumentedTest` 有 1 项（图库删除确认框）因无 KVM 的模拟器 SystemUI 弹出 “isn't responding” ANR 框抢占焦点而失败，属于测试环境干扰；加后台看门狗自动点 Wait 关闭 ANR 后整套 V2 及其他套件全部通过，产品代码未因此改动。
+- 模拟器界面核对（320×640、160dpi）：图库作品详情 4 个操作按钮「分享 / 合成 PDF / 保存相册 / 删除」完整显示；全选 2 图 1 视频后底部分享面板显示「分享到」「图片 2 · 视频 1 · 共 141.9 KB」、蓝 / 橙两张预览 + MP4 角标、可直接转发的应用（Bluetooth、Messaging）、「取消 / 系统分享」两个按钮；点「系统分享」进入 `com.android.internal.app.ChooserActivity`（标题「分享文件」），按返回键回到主界面；视频库底部显示「全选 / 分享 / 删除所选」三按钮，未选中时分享禁用；视频播放器标题栏显示返回、标题、分享图标与「本地」标签。最终构建在浅色与深色（`cmd uimode night yes`）下复验：深色分享面板为深色圆角卡片（`surface #15201F`）、标题与摘要对比清晰、图片预览 / MP4 角标与应用图标、取消 / 系统分享按钮均可读，`cmd uimode night no` 恢复浅色。参考 GitHub 实现见 `THIRD_PARTY_NOTICES.md`；本轮未调用 DSH。
+
+
 ## 5.1 - 2027-01-01
 
 ### 变更

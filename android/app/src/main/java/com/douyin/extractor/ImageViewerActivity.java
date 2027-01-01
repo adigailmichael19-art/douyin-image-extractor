@@ -14,8 +14,11 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -44,12 +47,50 @@ public class ImageViewerActivity extends Activity {
     private float baseScale = 1f;
     private GestureDetector gestures;
     private ScaleGestureDetector scales;
+    private ShareSheet shareSheet;
 
     static Intent intentFor(Context context, List<String> paths, int index) {
         Intent intent = new Intent(context, ImageViewerActivity.class);
         intent.putStringArrayListExtra(EXTRA_PATHS, new ArrayList<>(paths));
         intent.putExtra(EXTRA_INDEX, index);
         return intent;
+    }
+
+    ShareSheet shareSheet() {
+        if (shareSheet == null) {
+            shareSheet = new ShareSheet(this);
+        }
+        return shareSheet;
+    }
+
+    /** Shares the image currently shown by the viewer. */
+    void shareCurrent() {
+        if (paths.isEmpty() || index < 0 || index >= paths.size()) {
+            return;
+        }
+        File file = new File(paths.get(index));
+        if (!file.isFile()) {
+            Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        shareSheet().showFiles(Collections.singletonList(file));
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (shareSheet != null) {
+            shareSheet.dismiss();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (shareSheet != null) {
+            shareSheet.dismiss();
+            shareSheet = null;
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -59,6 +100,7 @@ public class ImageViewerActivity extends Activity {
         image = findViewById(R.id.viewer_image);
         counter = findViewById(R.id.viewer_counter);
         findViewById(R.id.viewer_close).setOnClickListener(v -> finish());
+        findViewById(R.id.viewer_share).setOnClickListener(v -> shareCurrent());
 
         ArrayList<String> extra = getIntent().getStringArrayListExtra(EXTRA_PATHS);
         if (extra != null) {

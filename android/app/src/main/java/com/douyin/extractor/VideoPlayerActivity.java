@@ -35,6 +35,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.util.Collections;
 
 /**
  * 5.1 Bilibili-inspired local video player. The interaction model follows the
@@ -103,6 +104,7 @@ public class VideoPlayerActivity extends Activity {
     private ImageButton backButton;
     private PlayerSeekBar seekBar;
     private AlertDialog speedDialog;
+    private ShareSheet shareSheet;
 
     // Interaction state
     private boolean landscape;
@@ -208,6 +210,7 @@ public class VideoPlayerActivity extends Activity {
         exitFullscreenButton.setOnClickListener(v -> toggleFullscreen());
         speedButton.setOnClickListener(v -> showSpeedDialog());
         lockButton.setOnClickListener(v -> setControlsLocked(!controlsLocked));
+        findViewById(R.id.video_player_share).setOnClickListener(v -> shareCurrentVideo());
         gestureLayer.setOnTouchListener((v, event) -> onGestureTouch(event));
     }
 
@@ -297,6 +300,9 @@ public class VideoPlayerActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (shareSheet != null) {
+            shareSheet.dismiss();
+        }
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         handler.removeCallbacks(hideControlsRunnable);
         handler.removeCallbacks(progressTicker);
@@ -327,9 +333,33 @@ public class VideoPlayerActivity extends Activity {
         }
     }
 
+    ShareSheet shareSheet() {
+        if (shareSheet == null) {
+            shareSheet = new ShareSheet(this);
+        }
+        return shareSheet;
+    }
+
+    /** Shares the currently playing local MP4 through the in-app share sheet. */
+    void shareCurrentVideo() {
+        if (videoPath == null) {
+            return;
+        }
+        File file = new File(videoPath);
+        if (!file.isFile()) {
+            Toast.makeText(this, R.string.video_player_missing, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        shareSheet().showFiles(Collections.singletonList(file));
+    }
+
     @Override
     protected void onDestroy() {
         destroyed = true;
+        if (shareSheet != null) {
+            shareSheet.dismiss();
+            shareSheet = null;
+        }
         handler.removeCallbacksAndMessages(null);
         if (speedDialog != null && speedDialog.isShowing()) {
             speedDialog.dismiss();

@@ -162,6 +162,7 @@ final class GalleryController {
                 selectAllFiles();
             }
         });
+        root.findViewById(R.id.gallery_share).setOnClickListener(v -> shareSelected());
         root.findViewById(R.id.gallery_delete).setOnClickListener(v -> deleteSelected());
         root.findViewById(R.id.gallery_pdf).setOnClickListener(v -> exportSelectedToPdf());
         root.findViewById(R.id.gallery_save).setOnClickListener(v -> saveSelectedToGallery());
@@ -443,6 +444,16 @@ final class GalleryController {
     // ------------------------------------------------------------------
     // Actions
     // ------------------------------------------------------------------
+
+    /** Shares the selected images / videos through the in-app share sheet. */
+    void shareSelected() {
+        final List<File> targets = selectedFiles();
+        if (targets.isEmpty()) {
+            notify(activity.getString(R.string.share_select_first));
+            return;
+        }
+        activity.shareSheet().showFiles(targets);
+    }
 
     void deleteSelected() {
         final List<File> targets = selectedFiles();

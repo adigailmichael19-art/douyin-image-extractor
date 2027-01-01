@@ -88,6 +88,7 @@ final class FileManagerController {
     private final TextView empty;
     private final ListView listView;
     private final Button selectAll;
+    private final Button shareButton;
     private final Button deleteButton;
     private final EditText searchInput;
     private final Button sortButton;
@@ -115,6 +116,7 @@ final class FileManagerController {
         empty = root.findViewById(R.id.files_empty);
         listView = root.findViewById(R.id.files_list);
         selectAll = root.findViewById(R.id.files_select_all);
+        shareButton = root.findViewById(R.id.files_share);
         deleteButton = root.findViewById(R.id.files_delete);
         searchInput = root.findViewById(R.id.files_search);
         sortButton = root.findViewById(R.id.files_sort);
@@ -147,6 +149,7 @@ final class FileManagerController {
                 selectAllFiles();
             }
         });
+        shareButton.setOnClickListener(v -> shareSelected());
         deleteButton.setOnClickListener(v -> deleteSelected());
         updateSelectionUi();
     }
@@ -389,12 +392,41 @@ final class FileManagerController {
     private void updateSelectionUi() {
         selectAll.setText(allSelected() ? R.string.cancel_select : R.string.select_all);
         selectAll.setEnabled(!busy);
+        shareButton.setEnabled(!busy && !selectedKeys.isEmpty());
         deleteButton.setEnabled(!busy && !selectedKeys.isEmpty());
     }
 
     // ------------------------------------------------------------------
     // Deleting local files
     // ------------------------------------------------------------------
+
+    /** Shares the selected PDFs / images / videos through the in-app share sheet. */
+    void shareSelected() {
+        final List<Entry> targets = selectedEntries();
+        if (targets.isEmpty()) {
+            notify(activity.getString(R.string.share_select_first));
+            return;
+        }
+        List<SharePlan.Item> items = new ArrayList<>();
+        for (Entry entry : targets) {
+            SharePlan.Item item;
+            if (entry.file != null) {
+                item = SharePlan.Item.fromFile(entry.file);
+            } else if (entry.uri != null) {
+                item = SharePlan.Item.fromUri(entry.name, entry.size, entry.uri.toString());
+            } else {
+                item = null;
+            }
+            if (item != null) {
+                items.add(item);
+            }
+        }
+        if (items.isEmpty()) {
+            notify(activity.getString(R.string.share_failed));
+            return;
+        }
+        activity.shareSheet().showItems(items);
+    }
 
     void deleteSelected() {
         final List<Entry> targets = selectedEntries();
@@ -614,6 +646,10 @@ final class FileManagerController {
 
     Button deleteButton() {
         return deleteButton;
+    }
+
+    Button shareButton() {
+        return shareButton;
     }
 
     EditText searchView() {

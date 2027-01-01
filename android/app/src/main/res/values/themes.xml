@@ -17,4 +17,18 @@
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
     </style>
+
+    <style name="ShareSheetTheme" parent="android:Theme.Material.Light.Dialog">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/ShareSheetAnim</item>
+    </style>
+
+    <style name="ShareSheetAnim">
+        <item name="android:windowEnterAnimation">@anim/share_sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/share_sheet_out</item>
+    </style>
 </resources>

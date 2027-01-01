@@ -5,7 +5,7 @@
 
 ## 安装
 
-- Android（7.0+）：[v5.1 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v5.1/douyin-image-extractor-5.1.apk)（versionCode 17）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
+- Android（7.0+）：[v5.2 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v5.2/douyin-image-extractor-5.2.apk)（versionCode 18）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
 - Windows（10/11，Python 3.12+）：
 
 ```powershell
@@ -15,14 +15,14 @@ src\douyin_gui.py             # 或双击 launch.vbs 静默启动
 
 ## 用法
 
-Android 5.1 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧是「工具」入口；图库、视频库、文件合并进「资源库」的多功能区，用毛玻璃分段控件切换；界面跟随系统深浅色。
+Android 5.2 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧是「工具」入口；图库、视频库、文件合并进「资源库」的多功能区，用毛玻璃分段控件切换；界面跟随系统深浅色。
 
 1. 在抖音里「分享 → 复制链接」，切回 App 会自动填进输入框（每行一个，可批量）；提取页的「最近提取」卡片保留最近 50 条记录，点一条可回填链接，也能单条删除或清空。
 2. 点「开始提取」。原图自动进系统相册 `Pictures/DouyinExtractor`，图文作品按原顺序合成一个 PDF，存到应用外部目录 `Documents/douyin_pdfs/`。
 3. 「资源库」顶部卡片汇总作品 / 视频 / 文件数量与占用空间，下方分段切换三个子页；离开后再回来会停在上次看的子页：
-   - 图库：按作品浏览图片与 MP4，可按标题 / 作者 / 文件夹名搜索，排序在 默认 / 最新 / 名称 / 大小 间切换；长按图片进全屏查看器（双击放大，放大后可拖动平移）；「删除作品」删掉整个作品文件夹。
-   - 视频库：集中管理应用下载到本机的 MP4，支持搜索与排序，点一行进入应用内的 B 站风格播放器（见下文），长按或点圆环多选后「直接删除」。
-   - 文件：列出应用生成的 PDF 和相册副本，支持搜索、排序与多选「直接删除」。
+   - 图库：按作品浏览图片与 MP4，可按标题 / 作者 / 文件夹名搜索，排序在 默认 / 最新 / 名称 / 大小 间切换；长按图片进全屏查看器（双击放大，放大后可拖动平移，顶部栏可分享当前图片）；「删除作品」删掉整个作品文件夹。多选图片 / 视频后底部操作为「分享 / 合成 PDF / 保存相册 / 删除」，点「分享」直接转发选中的图片、视频或混合内容。
+   - 视频库：集中管理应用下载到本机的 MP4，支持搜索与排序，点一行进入应用内的 B 站风格播放器（见下文），长按或点圆环多选后底部为「全选 / 分享 / 删除所选」，可转发选中的 MP4；播放器标题栏的分享图标可分享当前视频。
+   - 文件：列出应用生成的 PDF 和相册副本，支持搜索、排序与多选「分享 / 删除所选」，PDF 与相册里的图片、视频都可直接转发。
 4. 「设置」页可一键清除缓存，「提取加速」卡片显示当前选用的并发数、平均每张耗时与学习次数；「关于」卡片可「检查更新」。
 5. 点底部右侧「工具」打开玻璃工具面板，8 个常用文档工具：
    - 图片转 PDF、合并 PDF
@@ -47,6 +47,15 @@ Windows 版流程相同：粘贴链接 → 选输出目录 → 开始提取；�
 - **播放体验**：播完显示重播并从 0 秒重新开始；暂停时切换倍速保持暂停；离开应用自动暂停、回来续播；音频焦点丢失 / 被其它应用占用时自动暂停并在重新获得焦点后续播；亮屏常开；视频按 16:9 等原始比例居中留黑边；倍速选择会记住到下次打开播放器。
 - **已知边界**：解码能力取决于手机系统自带的 MediaPlayer 编解码器（H.264 / AAC 的 MP4 兼容性最好）；没有弹幕、字幕与画中画，倍速在个别机型 / 编码上可能被系统忽略。
 
+## 应用内分享
+
+5.2 支持在应用里把图片、MP4、PDF 直接转发给其它应用，参考 GitHub 公开的 Intent / FileProvider 用法自行实现（来源见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)），不依赖 AndroidX 或第三方分享库：
+
+- **入口**：图库作品详情多选后点「分享」；图片查看器顶部分享当前图；视频库多选后点「分享」；视频播放器标题栏分享当前 MP4；文件页多选后点「分享」（PDF 与相册副本）。
+- **分享面板**：点击「分享」后从底部弹出圆角面板，显示「分享到」、内容摘要（如「图片 2 · 视频 1 · 共 141.9 KB」）、最多 6 个预览缩略图（图片异步采样解码，视频 / PDF 显示类型角标，超出显示 +N）以及最多 12 个能接收当前内容的应用；点应用图标即以显式 `ComponentName` 转发并授予读权限；也可以点「系统分享」调起 Android 系统选择器，点「取消」关闭。页面切到后台时分享面板自动关闭。
+- **Intent 规则**：单文件用具体 MIME（如 `image/jpeg`、`video/mp4`、`application/pdf`）发 `ACTION_SEND`；多文件发 `ACTION_SEND_MULTIPLE`，多图用 `image/*`、多视频用 `video/*`、多 PDF 用 `application/pdf`、混合内容用 `*/*`，并把去重后的实际 MIME 放进 `EXTRA_MIME_TYPES`；`ClipData` 包含全部 URI，Intent 与选择器都带 `FLAG_GRANT_READ_URI_PERMISSION`。
+- **只读且零拷贝**：`ShareFileProvider`（框架 `ContentProvider`，authority `com.douyin.extractor.sharefileprovider`）直接把原文件的 `content://` URI 交给接收方，不复制文件、不额外占用空间；白名单仅限应用外部文件目录、内部 `files/`、`Pictures/DouyinExtractor` 与 `Movies/DouyinExtractor`，按规范路径解析并拒绝 `..` 路径穿越、白名单外文件与所有写操作。清单声明 Android 11+ 包可见性 `<queries>`，确保分享面板能列出可接收单文件 / 多文件分享的应用。
+
 ## 提取链路与加速
 
 短链解析出作品 ID 后，图文作品优先走公开 HTTP：
@@ -69,17 +78,18 @@ Windows 版流程相同：粘贴链接 → 选输出目录 → 开始提取；�
 - 4.0 的 PDF 编辑 / 水印 / 压缩用框架 `PdfRenderer` 重渲染后生成新 PDF，输出页面为栅格化内容（文字不可再编辑），原文件不会被覆盖；文本编辑只支持 `.txt` / `.md`。
 - CI 每次构建都用新的 debug 密钥签名，所以手机升级前要先卸载旧版。
 - 5.1 播放器是本地离线播放器：手势只在视频区域生效，横屏锁定仅在全屏下可用；倍速写入本机 `player_prefs`，如遇系统解码器不支持会保持原速播放；不包含 B 站弹幕 / 版权素材，也没有复制其专有代码或资源。
+- 5.2 分享面板只列出当前设备上能接收对应 MIME 的应用，最多显示 12 个；混合选择使用 `*/*` 时部分应用可能不出现在面板里，可改用「系统分享」；系统选择器界面由 Android 系统提供，接收方能否保存 / 转发取决于对方应用；应用只授予只读 URI 权限，不复制文件也不上传云端；图片查看器与视频播放器只分享当前打开的那个文件。
 - 不要把 Cookie 或签名材料放进公开仓库、截图或日志。
 
 ## 开发
 
 ```bash
 python tests/test_douyin_gui.py                            # 桌面版测试，模拟会话，不访问抖音
-cd android && gradle :app:testDebugUnitTest --no-daemon    # 113 个 JVM 用例
+cd android && gradle :app:testDebugUnitTest --no-daemon    # 122 个 JVM 用例
 cd android && gradle :app:assembleDebug --no-daemon        # 产物 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-设备端测试（5.1 播放器 7 项 + 5.0 新功能 8 项 + 4.0 13 项 + 3.0 13 项 + 2.5 13 项 + 2.3 10 项 + 2.1 10 项 + 2.0 13 项 + 1.7 6 项，共 93 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
+设备端测试（5.2 分享 9 项 + 5.1 播放器 7 项 + 5.0 新功能 8 项 + 4.0 13 项 + 3.0 13 项 + 2.5 13 项 + 2.3 10 项 + 2.1 10 项 + 2.0 13 项 + 1.7 6 项，共 102 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 推送到 `main` 后 CI 依次跑单测、lint、构建，再把 APK 发布到 `android-debug` 预发布，并按 APK 里的版本号发布 `v<版本号>` 发行版。只改文档或 `LICENSE` 不会触发构建。
 

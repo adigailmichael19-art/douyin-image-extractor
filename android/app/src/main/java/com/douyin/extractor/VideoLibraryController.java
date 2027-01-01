@@ -76,6 +76,7 @@ final class VideoLibraryController {
     private final TextView empty;
     private final ListView listView;
     private final Button selectAll;
+    private final Button shareButton;
     private final Button deleteButton;
     private final EditText searchInput;
     private final Button sortButton;
@@ -107,6 +108,7 @@ final class VideoLibraryController {
         empty = root.findViewById(R.id.videos_empty);
         listView = root.findViewById(R.id.videos_list);
         selectAll = root.findViewById(R.id.videos_select_all);
+        shareButton = root.findViewById(R.id.videos_share);
         deleteButton = root.findViewById(R.id.videos_delete);
         searchInput = root.findViewById(R.id.videos_search);
         sortButton = root.findViewById(R.id.videos_sort);
@@ -143,6 +145,7 @@ final class VideoLibraryController {
                 selectAllVideos();
             }
         });
+        shareButton.setOnClickListener(v -> shareSelected());
         deleteButton.setOnClickListener(v -> deleteSelected());
         updateSummary();
         updateLayout();
@@ -360,6 +363,7 @@ final class VideoLibraryController {
     private void updateSelectionUi() {
         selectAll.setText(allSelected() ? R.string.cancel_select : R.string.select_all);
         selectAll.setEnabled(!busy);
+        shareButton.setEnabled(!busy && !selectedKeys.isEmpty());
         deleteButton.setEnabled(!busy && !selectedKeys.isEmpty());
     }
 
@@ -389,6 +393,20 @@ final class VideoLibraryController {
     // ------------------------------------------------------------------
     // Deleting local MP4 files
     // ------------------------------------------------------------------
+
+    /** Shares the selected MP4 files through the in-app share sheet. */
+    void shareSelected() {
+        final List<Entry> targets = selectedEntries();
+        if (targets.isEmpty()) {
+            notify(activity.getString(R.string.share_select_first));
+            return;
+        }
+        List<File> files = new ArrayList<>();
+        for (Entry entry : targets) {
+            files.add(entry.file);
+        }
+        activity.shareSheet().showFiles(files);
+    }
 
     void deleteSelected() {
         final List<Entry> targets = selectedEntries();
@@ -492,6 +510,10 @@ final class VideoLibraryController {
 
     Button deleteButton() {
         return deleteButton;
+    }
+
+    Button shareButton() {
+        return shareButton;
     }
 
     EditText searchView() {
