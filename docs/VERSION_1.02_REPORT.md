@@ -83,7 +83,7 @@ UI 层：MainActivity（轮盘 + 队列 + 提取） / DocumentToolsActivity / Co
 | --- | --- | --- | --- |
 | `cleanText` 49,090 字符语料 × 60 次 | 164.42 ms | 79.76 ms | **2.06×** |
 | 平台识别 12,800 次 | 219.56 ms | 42.71 ms | **5.14×** |
-| APK 体积 | 1,053,818 字节（1.005 MiB） | 本地干净 debug：10,959,567 字节（10.45 MiB） | 约 10.4×，达成约 10MB |
+| APK 体积 | 1,053,818 字节（1.005 MiB） | 本地干净 debug：10,959,567 字节；CI v1.02 资产：10,959,575 字节（10.45 MiB） | 约 10.4×，达成约 10MB |
 
 > 环境限制：本轮没有可运行设备端测试的 Android 模拟器/真机加速（历史 QEMU 写锁），因此不虚构设备帧率；动画优化以「单 View 自绘轮盘 + ValueAnimator 仅更新角度 + 字体异步加载」的实现方式与构建产物为依据。JVM 微基准真实可复跑，复跑命令见 `docs/PERFORMANCE_1.02.md`。
 
@@ -98,18 +98,19 @@ UI 层：MainActivity（轮盘 + 队列 + 提取） / DocumentToolsActivity / Co
   - 体积：`10,959,567` 字节（约 `10.45 MiB`）
   - SHA-256：`641404ebcbd323a176a89ea8ddb132b02337dc3e03a450fd93161f5068758842`
   - `aapt2 dump badging`：`com.douyin.extractor`，`versionCode 25`，`versionName 1.02`，`minSdk 24`，`targetSdk 34`
-- **CI 发布产物**（发布后回填）：
-  - APK：`CI_APK_URL`
-  - 体积：`CI_APK_SIZE`
-  - SHA-256：`CI_APK_SHA256`
-  - 签名证书 SHA-256：`CI_CERT_SHA256`（CI debug 密钥，每版不同；覆盖升级需先卸载旧版或使用相同签名构建）
+- **CI 发布产物**（GitHub Actions `Android APK` run #55 成功，Release `v1.02` 已发布并已下载校验）：
+  - APK：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.02/douyin-image-extractor-1.02.apk
+  - 体积：`10,959,575` 字节（约 `10.45 MiB`）
+  - SHA-256：`5bf07047b6170c004f0cc7f4b85c41668e81977d7ff8d5b578b194e3ca500a30`
+  - `aapt2 dump badging`：`com.douyin.extractor`，`versionCode 25`，`versionName 1.02`；签名 `CN=Android Debug`
+  - 签名证书 SHA-256：`2294e48c6ac8e9d5a75c088d001c1aa641b3d11c3296e64c238603d5360bf9e1`（CI debug 密钥，每版不同；覆盖升级需先卸载旧版或使用相同签名构建）
 
 ## 6. 仓库范围、网页版与运行限制
 
 - **仓库范围变化**：远端 main 在本轮 1.02 发布前已由维护者清理为 Android 单端仓库（提交 `6dfe73d chore: remove web and Windows editions, keep Android only`），`web/`、`server/`、`wechat-miniprogram/`、`media_core/`、Windows 桌面版及相关文档已从当前 main 移除，历史可在 Git 中查看。本轮 1.02 已基于最新 main 变基并保留该清理结果，只恢复/新增 Android 端能力，不再把网页版和 Python 后端带回仓库。
 - **网页版**：当前 main 不再包含可运行的网页版源码；如需继续使用，可从 Git 历史中的上一阶段提交取回，或后续按 `docs/WECHAT_FEASIBILITY.md` 的历史研究重新建立后端 API 与响应式前端。1.02 的 XGIF 动图转 GIF、WPS 文档工具箱、评论区分析目前为 Android 端实现。
 - **Android 运行限制**：平台页面/接口可能改版、限流或要求登录；XGIF 依赖公开 syndication 与设备端 GIF 抽帧；文档内核为轻量离线实现（不支持旧版 .doc/.xls/.ppt、加密 PDF、公式/图表/宏）；评论抓取仅限 B 站公开接口与静态公开页；所有平台均不绕过访问控制、DRM 或风控。
-- **APK 体积**：本地干净 debug 构建 10.45 MiB；CI 资产回填见第 5 节。
+- **APK 体积**：本地干净 debug 构建与 CI v1.02 资产均为 10.45 MiB（约 10.96 MB 十进制），链接与校验值见第 5 节。
 
 ## 7. 微信接入结论（延续前期可行性研究）
 
