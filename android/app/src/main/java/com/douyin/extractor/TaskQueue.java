@@ -86,6 +86,13 @@ final class TaskQueue {
             return BILI_SPACE.matcher(text).find();
         }
         if (ContentItem.PLATFORM_DOUYIN.equals(platform)) {
+            // A content link may carry ?sec_uid=... as a tracking parameter; it
+            // is a video/note link, never an account homepage.
+            if (DOUYIN_ID.matcher(text).find() || text.contains("/note/")
+                    || text.contains("/video/") || text.contains("/slides/")
+                    || text.contains("modal_id=") || text.contains("aweme_id=")) {
+                return false;
+            }
             return DOUYIN_USER.matcher(text).find();
         }
         return false;

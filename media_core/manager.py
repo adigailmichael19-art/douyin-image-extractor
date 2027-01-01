@@ -504,6 +504,7 @@ class MediaManager:
                     max_pages = int(opts.get("account_max_pages", 3))
                     pages_loaded = 0
                     duplicates = 0
+                    visited_cursors = set()
                     while pages_loaded < max_pages:
                         if not self._check_pause_cancel(task, runtime):
                             break
@@ -523,6 +524,11 @@ class MediaManager:
                         self._notify(task)
                         if not page.has_more or not page.next_cursor:
                             break
+                        if page.next_cursor == cursor or page.next_cursor in visited_cursors:
+                            self._log(task, "账号分页游标重复，已停止翻页")
+                            break
+                        if cursor is not None:
+                            visited_cursors.add(cursor)
                         cursor = page.next_cursor
                     task.message = f"账号内容读取完成，共 {len(task.items)} 条"
                 else:

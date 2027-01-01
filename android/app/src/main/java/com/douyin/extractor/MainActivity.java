@@ -1190,14 +1190,19 @@ public class MainActivity extends Activity {
                 }
                 postLog(getString(R.string.log_account_collected,
                         collected.items.size(), collected.pagesLoaded));
-                List<TaskQueue.Entry> added = taskQueue.expandAccount(entry.key, collected.items);
+                List<TaskQueue.Entry> added = new ArrayList<>();
                 if (collected.items.isEmpty()) {
                     fail++;
-                    recordHistory(entry.sourceLink, "", "", "", false,
-                            collected.error.isEmpty() ? "账号下没有可提取的公开作品" : collected.error,
+                    String reason = collected.error.isEmpty()
+                            ? "账号下没有可提取的公开作品" : collected.error;
+                    taskQueue.update(entry.key, TaskQueue.STATUS_FAILED, 0, "失败", reason);
+                    recordHistory(entry.sourceLink, "", "", "", false, reason,
                             SystemClock.elapsedRealtime());
-                } else if (added.isEmpty()) {
-                    postLog(getString(R.string.log_duplicate_link, entry.sourceLink));
+                } else {
+                    added = taskQueue.expandAccount(entry.key, collected.items);
+                    if (added.isEmpty()) {
+                        postLog(getString(R.string.log_duplicate_link, entry.sourceLink));
+                    }
                 }
                 renderQueueAsync();
             } catch (InterruptedException e) {

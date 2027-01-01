@@ -4,7 +4,7 @@
 
 ## 安装与运行
 
-- Android 7.0+：[v7.0 APK](https://github.com/adigailmichael19-art/omnimedia-extractor/releases/download/v7.0/douyin-image-extractor-7.0.apk)（versionCode 22，约 1.05 MB，内置 jsoup / commonmark-java / Apache Commons 文档处理库）· [android-debug 预发布](https://github.com/adigailmichael19-art/omnimedia-extractor/releases/tag/android-debug)
+- Android 7.0+：[v1.00 APK](https://github.com/adigailmichael19-art/omnimedia-extractor/releases/download/v1.00/douyin-image-extractor-1.00.apk)（versionCode 23，约 1.05 MB，内置 jsoup / commonmark-java / Apache Commons 文档处理库；版本号重置为 1.00，versionCode 继续递增以支持覆盖升级）· [android-debug 预发布](https://github.com/adigailmichael19-art/omnimedia-extractor/releases/tag/android-debug)
 
 网页版 / 后端（Python 3.12+，仅使用标准库 HTTP 服务；依赖仅 `requests` 与 `Pillow`）：
 
@@ -33,7 +33,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 
 ## 用法
 
-- **Android**：粘贴任意公开分享链接、直链媒体、抖音 / B 站链接或分享口令（每行一个，支持系统分享与剪贴板自动填入）→ 展开「访问与下载」选择是否下载视频 / 原声 / 选择性下载图文图片 → 点「开始提取」。任务中可暂停 / 继续 / 停止；提取页下方「任务队列」显示平台、排队与下载状态；右下角「工具」面板提供 10 项常用文档处理（打开资源库、图片转 PDF、合并 / 拆分 / 编辑 / 水印 / 转图片 / 压缩 PDF、文本编辑、文档排版：HTML / Markdown / TXT → 排版 TXT）。每个作品目录都会自动生成排版好的 `content.txt`（标题、作者、平台、来源、字数与正文）。底部「资源库」合并图库、视频库与文件，支持应用内分享、原图序号、B 站风格本地视频播放器、搜索排序与缓存清理。
+- **Android**：粘贴任意公开分享链接、直链媒体、抖音 / B 站链接或分享口令（每行一个，支持系统分享与剪贴板自动填入）→ 展开「访问与下载」选择是否下载视频 / 原声 / 选择性下载图文图片 → 点「开始提取」。任务中可暂停 / 继续 / 停止；提取页下方「任务队列」显示平台、排队与下载状态；右下角「工具」面板提供 10 项常用文档处理（打开资源库、图片转 PDF、合并 / 拆分 / 编辑 / 水印 / 转图片 / 压缩 PDF、文本编辑、文档排版：HTML / Markdown / TXT → 排版 TXT）。每个作品目录都会自动生成排版好的 `content.txt`（标题、作者、平台、来源、字数与正文）。底部「资源库」合并图库、视频库与文件：图库内单击图片直接进入应用内全屏预览（左右滑动切换、双指缩放、双击放大、拖动平移、分享当前图片），长按切换多选后批量分享/删除/导出 PDF；支持原图序号、B 站风格本地视频播放器、搜索排序与缓存清理。
 - **网页版 / API**：自动以访客会话进入（也可注册 / 登录本地账号保存设置），支持解析预览（多图图文可勾选要下载的图片）、批量与账号主页任务、队列进度、暂停 / 继续 / 取消 / 重试、文件下载（带 Range 与鉴权）与基础设置。API 见 `server/app.py`，健康检查 `/api/health`。
 - **微信内 H5**：访问 `/?from=wechat` 会显示内置浏览器限制提示；解析、队列、设置可正常使用，文件下载建议在系统浏览器完成。小程序最小参考客户端在 `wechat-miniprogram/`，需自备 AppID 与已备案 HTTPS 域名。
 - **平台支持**：抖音图文（图片 + 音乐原声）、抖音视频（MP4 + 原声）、抖音账号主页分页批量；B 站 BV/av/b23 视频元数据与公开码流（视频 + 音频）、B 站 UP 主投稿分页批量；**通用平台**支持任意公开 http(s) 分享链接与直链媒体：通过 OpenGraph、Twitter Card、JSON-LD、`video/audio/img` 标签抽取标题、作者、站点、图片、视频、音频与 Readability 风格正文，无法获取媒体但能抽取正文的页面会以纯文字任务完成并输出 TXT。分页自动去重、页级失败重试，重复任务复用队列中的活动任务。
@@ -57,6 +57,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 
 - [调研与许可证记录（含 7.0 开源文档处理库）](docs/RESEARCH.md)
 - [7.0 升级说明与验收](docs/UPGRADE_7.0_REPORT.md)
+- [1.00 账号抓取修复、图片预览与验收](docs/VERSION_1.00_REPORT.md)
 - [6.0 性能与动画优化记录](docs/PERFORMANCE.md)
 - [微信接入可行性研究与最小实现](docs/WECHAT_FEASIBILITY.md)
 - [6.0 中文交付报告](docs/DELIVERY_REPORT.md)
@@ -66,11 +67,11 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 ## 测试
 
 ```bash
-python3 -m unittest discover -s tests -p 'test_media_core.py' -v   # 统一核心 16 项
+python3 -m unittest discover -s tests -p 'test_media_core.py' -v   # 统一核心 19 项
 python3 -m unittest discover -s tests -p 'test_server.py' -v       # API / 静态网页 / 通用链接 / 微信边界 10 项
 python3 -m unittest discover -s tests -p 'test_douyin_gui.py' -v   # 桌面版旧兼容测试
 python3 tools/bench_download.py --json-out docs/PERFORMANCE.json   # 下载性能对比基准
-cd android && gradle :app:testDebugUnitTest --no-daemon            # JVM 152 项
+cd android && gradle :app:testDebugUnitTest --no-daemon            # JVM 158 项
 ```
 
 设备端测试（Android 9 / API 28 模拟器）与验收记录见 [android/README.md](android/README.md) 与 [docs/DELIVERY_REPORT.md](docs/DELIVERY_REPORT.md)。

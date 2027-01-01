@@ -1,5 +1,23 @@
 # 更新记录
 
+## 1.00 - 2027-01-01
+
+> 版本号按要求重置为 `1.00`；`versionCode` 保持递增为 `23`（高于 7.0 的 22），确保已有 7.0 安装包可覆盖升级。`applicationId`、包名与签名配置未改。
+
+### 新增与修复
+
+- **应用内图片预览交互修复**：图库内单击图片现在直接打开 `ImageViewerActivity` 全屏预览（左右滑动切换、双指缩放、双击放大/还原、拖动平移、右上角分享当前图片），长按改为切换多选以保留批量分享/删除/导出 PDF 的入口；此前预览只绑定在长按上，单击仅切换选择，用户难以发现。
+- **修复抖音视频/图文链接被误判为账号主页**：`TaskQueue.isAccountLink()` 与 `Extractor.parseSecUid()` 此前会把带有 `?sec_uid=...` 追踪参数的作品链接当作账号链接并触发账号抓取；现在作品路径（`/video/` `/note/` `/slides/` `modal_id=` `aweme_id=`）优先判定为单作品，仅 `/user/`、`/share/user/` 或无作品 ID 的 `sec_uid=` 参数才视为账号；Python `DouyinAdapter` 同步修复并支持 `sec_uid=` 账号链接。
+- **修复分页游标循环**：`AccountBatchCollector` 在 3 页及以上游标循环时不会重复加载已访问游标（使用已访问游标集合，重复时记录「账号分页游标重复，已停止翻页」并停止）；Python `MediaManager._collect_items()` 同步增加游标循环保护。
+- **增强账号分页健壮性**：`AccountBatchCollector` 处理 `null` 分页/空列表/空条目并重试，不再抛出 NPE；抖音 `fetchAccountPage` 兼容 `has_more` 为 `true/false`、`1/0`、字符串 `"1"/"0"`，单条异常作品跳过并记录日志；账号下无作品或抓取失败时不再删除队列占位，改为保留失败条目并显示原因，历史记录仍同步写入。
+- **版本与测试**：版本名恢复为 `1.00`（versionCode 23）；新增 `AccountCrawlV100Test` 6 项 JVM 账号抓取回归测试（抖音三页+重试+跨页去重+图文/视频混合、字符串 has_more、带 sec_uid 的视频链接识别、三页游标循环与 null 分页、B 站多轮重试/去重/-412 风控、账号展开与直链去重）；Python 新增 `AccountCrawlRegressionTests` 3 项（字符串 has_more、游标循环、带 sec_uid 作品链接端到端）。
+
+### 验证
+
+- Python：`test_media_core.py` **19/19** 通过；`test_server.py` **10/10** 通过。
+- Android JVM：**158/158** 通过（新增 6 项）；`lintDebug` **0 error / 37 warning**；本地 debug APK **1,053,034 字节（约 1.004 MiB）**，`versionCode 23 / versionName 1.00`。
+- 发布：@@CI_APK@@
+
 ## 7.0 - 2027-01-01
 
 ### 新增与变更

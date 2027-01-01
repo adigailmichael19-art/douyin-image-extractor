@@ -502,5 +502,84 @@ class GenericPlatformAndDocumentTests(MediaCoreTestBase):
         self.assertIn("正文内容", formatted)
 
 
+class AccountCrawlRegressionTests(MediaCoreTestBase):
+    """1.00 account crawling regressions (multi-page / retry / cursor cycle)."""
+
+    def test_douyin_account_string_has_more_zero_stops(self):
+        item = make_douyin_note_item(self.server.base_url, "7700000000000000201",
+                                     image_count=1)
+        self.server.douyin_account_pages["SEC_STR"] = [{
+            "status_code": 0, "aweme_list": [item],
+            "has_more": "0", "max_cursor": 123,
+        }]
+        manager = self.manager()
+        task, _ = manager.create_task(
+            "alice", ["https://www.douyin.com/user/SEC_STR"],
+            {"download_images": False, "download_audio": False,
+             "account_max_pages": 5})
+        done = manager.wait_task(task.id, timeout=30)
+        self.assertEqual(done.status, TASK_COMPLETED, done.logs)
+        self.assertEqual([i.item_id for i in done.items], ["7700000000000000201"])
+        requests = [r for r in self.server.requests
+                    if r[1].startswith("/web/api/v2/aweme/post/")]
+        self.assertEqual(1, len(requests), "字符串 has_more=0 不应继续请求下一页")
+        self.assertFalse(any("账号第 2 页" in line for line in done.logs))
+
+    def test_douyin_account_cursor_cycle_stops_without_reloading_page(self):
+        items = []
+        for idx, cursor in enumerate((1, 2, 1)):
+            aweme = make_douyin_note_item(
+                self.server.base_url,
+                "77000000000000002%02d" % (10 + idx), image_count=1)
+            items.append({
+                "status_code": 0, "aweme_list": [aweme],
+                "has_more": 1, "max_cursor": cursor,
+            })
+        self.server.douyin_account_pages["SEC_CYCLE"] = items
+        manager = self.manager()
+        task, _ = manager.create_task(
+            "alice", ["https://www.douyin.com/user/SEC_CYCLE"],
+            {"download_images": False, "download_audio": False,
+             "account_max_pages": 6})
+        done = manager.wait_task(task.id, timeout=30)
+        self.assertEqual(done.status, TASK_COMPLETED, done.logs)
+        self.assertEqual(len(done.items), 3)
+        requests = [r for r in self.server.requests
+                    if r[1].startswith("/web/api/v2/aweme/post/")]
+        self.assertEqual(3, len(requests), "1 -> 2 -> 1 循环应在 3 页后停止")
+        self.assertTrue(any("游标重复" in line for line in done.logs))
+
+    def test_douyin_video_with_sec_uid_query_is_not_account_link(self):
+        adapter = DouyinAdapter(self.server.douyin_config())
+        self.assertTrue(adapter.is_account_url(
+            "https://www.douyin.com/user/SEC_TEST?from=share"))
+        self.assertEqual("SEC_TEST", adapter.parse_sec_uid(
+            "https://www.douyin.com/user/SEC_TEST?from=share"))
+        video = "https://www.douyin.com/video/7700000000000000002?sec_uid=SEC_TEST"
+        self.assertFalse(adapter.is_account_url(video),
+                         "视频链接带 sec_uid 参数不是账号主页")
+        self.assertEqual("", adapter.parse_sec_uid(video))
+        note = "https://www.douyin.com/note/7700000000000000001?sec_uid=SEC_TEST"
+        self.assertFalse(adapter.is_account_url(note))
+        self.assertEqual("", adapter.parse_sec_uid(note))
+        bare = "https://www.iesdouyin.com/share/user/SEC_BARE"
+        self.assertTrue(adapter.is_account_url(bare))
+        self.assertEqual("SEC_BARE", adapter.parse_sec_uid(bare))
+        query_only = "https://www.douyin.com/?sec_uid=SEC_QUERY"
+        self.assertTrue(adapter.is_account_url(query_only))
+        self.assertEqual("SEC_QUERY", adapter.parse_sec_uid(query_only))
+
+        # End-to-end: a note link with a tracking sec_uid must extract the
+        # single item instead of crawling its author's account.
+        self.add_douyin_note("7700000000000000301", images=1)
+        manager = self.manager()
+        task, _ = manager.create_task(
+            "alice", [note.replace("7700000000000000001", "7700000000000000301")],
+            {"download_images": False, "download_audio": False})
+        done = manager.wait_task(task.id, timeout=30)
+        self.assertEqual(done.status, TASK_COMPLETED, done.logs)
+        self.assertEqual([i.item_id for i in done.items], ["7700000000000000301"])
+
+
 if __name__ == "__main__":
     unittest.main()

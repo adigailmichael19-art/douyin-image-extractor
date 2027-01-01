@@ -1,9 +1,11 @@
 package com.douyin.extractor;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 6.0 账号作品分页收集器：统一处理翻页、跨页去重、单页失败重试与停止检查。
@@ -35,7 +37,8 @@ final class AccountBatchCollector {
         CollectResult result = new CollectResult();
         Map<String, ContentItem> unique = new LinkedHashMap<>();
         String cursor = "";
-        String previousCursor = null;
+        Set<String> visitedCursors = new HashSet<>();
+        visitedCursors.add(cursor);
         int pages = Math.max(1, maxPages);
         int attempts = Math.max(1, retries + 1);
         while (result.pagesLoaded < pages) {
@@ -50,6 +53,9 @@ final class AccountBatchCollector {
                 }
                 try {
                     page = loader.load(cursor);
+                    if (page == null) {
+                        throw new IllegalStateException("分页返回为空");
+                    }
                     lastError = null;
                     break;
                 } catch (InterruptedException e) {
@@ -75,7 +81,12 @@ final class AccountBatchCollector {
             result.pagesLoaded++;
             int added = 0;
             int skipped = 0;
-            for (ContentItem item : page.items) {
+            List<ContentItem> pageItems = page.items == null
+                    ? new ArrayList<>() : page.items;
+            for (ContentItem item : pageItems) {
+                if (item == null) {
+                    continue;
+                }
                 String key = item.dedupeKey();
                 if (key.endsWith(":") && item.sourceUrl != null) {
                     key = item.platform + ":" + item.sourceUrl;
@@ -93,11 +104,17 @@ final class AccountBatchCollector {
                         + " 条，去重 " + skipped + " 条");
             }
             if (!page.hasMore || page.nextCursor == null || page.nextCursor.isEmpty()
-                    || page.nextCursor.equals(previousCursor)
-                    || page.nextCursor.equals(cursor)) {
+                    || page.nextCursor.equals(cursor)
+                    || visitedCursors.contains(page.nextCursor)) {
+                if (page.hasMore && page.nextCursor != null
+                        && visitedCursors.contains(page.nextCursor)) {
+                    if (logger != null) {
+                        logger.log("账号分页游标重复，已停止翻页");
+                    }
+                }
                 break;
             }
-            previousCursor = cursor;
+            visitedCursors.add(page.nextCursor);
             cursor = page.nextCursor;
         }
         result.items.addAll(unique.values());

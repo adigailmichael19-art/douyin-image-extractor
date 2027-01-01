@@ -123,7 +123,13 @@ class DouyinAdapter(PlatformAdapter):
             "douyin.com", "iesdouyin.com", "v.douyin.com", "douyin.com/share"))
 
     def is_account_url(self, url: str) -> bool:
-        return bool(re.search(r"(?:douyin\.com/user/|iesdouyin\.com/share/user/)", url or ""))
+        raw = url or ""
+        if (self.match_aweme_id(raw) or "/video/" in raw or "/note/" in raw
+                or "/slides/" in raw or "modal_id=" in raw or "aweme_id=" in raw):
+            return False
+        if re.search(r"(?:douyin\.com/user/|iesdouyin\.com/share/user/)", raw):
+            return True
+        return bool(re.search(r"[?&]sec_uid=([^&#\s]+)", raw))
 
     @staticmethod
     def match_aweme_id(text: str) -> Optional[str]:
@@ -313,8 +319,33 @@ class DouyinAdapter(PlatformAdapter):
     # ------------------------------------------------------------------
     @staticmethod
     def parse_sec_uid(url: str) -> str:
-        match = re.search(r"(?:douyin\.com/user/|iesdouyin\.com/share/user/)([^/?#\s]+)", url or "")
-        return match.group(1) if match else ""
+        raw = url or ""
+        match = re.search(r"(?:douyin\.com/user/|iesdouyin\.com/share/user/)([^/?#\s]+)", raw)
+        if match:
+            return match.group(1)
+        if any(token in raw for token in ("/video/", "/note/", "/slides/",
+                                           "modal_id=", "aweme_id=")):
+            return ""
+        query = re.search(r"[?&]sec_uid=([^&#\s]+)", raw)
+        return query.group(1) if query else ""
+
+    @staticmethod
+    def _has_more(value) -> bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return int(value) != 0
+        if isinstance(value, str):
+            text = value.strip().lower()
+            if text in ("", "0", "false", "no", "null"):
+                return False
+            if text in ("1", "true", "yes"):
+                return True
+            try:
+                return int(text) != 0
+            except ValueError:
+                return False
+        return bool(value)
 
     def list_account(self, url: str, client: HttpClient, cursor: Optional[str] = None,
                      limit: int = 20, log=None) -> ContentPage:
@@ -353,9 +384,10 @@ class DouyinAdapter(PlatformAdapter):
             kind_path = "note" if aweme.get("images") else "video"
             link = f"https://www.douyin.com/{kind_path}/{aweme_id}"
             items.append(self.build_item(aweme, link, aweme_id))
-        has_more = bool(data.get("has_more"))
+        has_more = self._has_more(data.get("has_more"))
         max_cursor = data.get("max_cursor")
-        next_cursor = str(max_cursor) if has_more and max_cursor not in (None, "") else None
+        next_cursor = (str(max_cursor) if has_more and max_cursor not in (None, "")
+                       and str(max_cursor) != "0" else None)
         if has_more and next_cursor == params["max_cursor"]:
             has_more = False
             next_cursor = None

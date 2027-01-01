@@ -147,9 +147,11 @@ final class GalleryController {
         workList.setAdapter(workAdapter);
         workList.setOnItemClickListener((parent, view, position, id) -> openWork(position));
         imageGrid.setAdapter(imageAdapter);
-        imageGrid.setOnItemClickListener((parent, view, position, id) -> toggleSelection(position));
+        // 单击直接进入应用内图片预览（滑动切换 / 双指缩放 / 双击放大 / 分享）；
+        // 长按切换多选，保留批量分享、删除与导出 PDF 的原有路径。
+        imageGrid.setOnItemClickListener((parent, view, position, id) -> openViewer(position));
         imageGrid.setOnItemLongClickListener((parent, view, position, id) -> {
-            openViewer(position);
+            toggleSelection(position);
             return true;
         });
 

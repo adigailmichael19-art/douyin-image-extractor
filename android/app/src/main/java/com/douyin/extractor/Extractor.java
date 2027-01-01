@@ -1067,10 +1067,45 @@ public final class Extractor {
         if (link == null) {
             return "";
         }
-        Matcher matcher = Pattern.compile(
-                "(?:douyin\\.com/user/|iesdouyin\\.com/share/user/|sec_uid=)([^/?#&\\s]+)")
+        Matcher path = Pattern.compile(
+                "(?:douyin\\.com/user/|iesdouyin\\.com/share/user/)([^/?#&\\s]+)")
                 .matcher(link);
-        return matcher.find() ? matcher.group(1) : "";
+        if (path.find()) {
+            return path.group(1);
+        }
+        // A video/note link can carry ?sec_uid=... as a tracking parameter; do
+        // not treat that as an account link.
+        if (link.contains("/video/") || link.contains("/note/")
+                || link.contains("/slides/") || link.contains("modal_id=")
+                || link.contains("aweme_id=")) {
+            return "";
+        }
+        Matcher query = Pattern.compile("[?&]sec_uid=([^/?#&\\s]+)").matcher(link);
+        return query.find() ? query.group(1) : "";
+    }
+
+    private static boolean parseHasMore(Object raw) {
+        if (raw == null || raw == JSONObject.NULL) {
+            return false;
+        }
+        if (raw instanceof Boolean) {
+            return (Boolean) raw;
+        }
+        if (raw instanceof Number) {
+            return ((Number) raw).intValue() != 0;
+        }
+        String text = String.valueOf(raw).trim();
+        if ("1".equals(text) || "true".equalsIgnoreCase(text)) {
+            return true;
+        }
+        if ("0".equals(text) || "false".equalsIgnoreCase(text) || text.isEmpty()) {
+            return false;
+        }
+        try {
+            return Long.parseLong(text) != 0L;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
     }
 
     /**
@@ -1132,16 +1167,25 @@ public final class Extractor {
                 if (awemeId.isEmpty() || !seen.add(awemeId)) {
                     continue;
                 }
-                Result result = buildResult("", awemeId, aweme, quiet);
-                String kindPath = "note".equals(result.kind) ? "note" : "video";
-                String sourceLink = "https://www.douyin.com/" + kindPath + "/" + awemeId;
-                page.items.add(ContentItem.fromExtractorResult(result, sourceLink));
+                try {
+                    Result result = buildResult("", awemeId, aweme, quiet);
+                    String kindPath = "note".equals(result.kind) ? "note" : "video";
+                    String sourceLink = "https://www.douyin.com/" + kindPath + "/" + awemeId;
+                    page.items.add(ContentItem.fromExtractorResult(result, sourceLink));
+                } catch (Exception badItem) {
+                    logger.log("  跳过异常账号作品 " + awemeId + ": "
+                            + (badItem.getMessage() == null
+                            ? badItem.getClass().getSimpleName() : badItem.getMessage()));
+                }
             }
         }
-        boolean hasMore = data.optBoolean("has_more", false)
-                || data.optInt("has_more", 0) != 0;
+        boolean hasMore = parseHasMore(data.opt("has_more"));
         String nextCursor = data.optString("max_cursor", "");
-        if (hasMore && !nextCursor.isEmpty() && !nextCursor.equals(maxCursor)) {
+        if (nextCursor.isEmpty() || "null".equals(nextCursor)) {
+            nextCursor = "";
+        }
+        if (hasMore && !nextCursor.isEmpty() && !nextCursor.equals(maxCursor)
+                && !nextCursor.equals("0")) {
             page.hasMore = true;
             page.nextCursor = nextCursor;
         }
