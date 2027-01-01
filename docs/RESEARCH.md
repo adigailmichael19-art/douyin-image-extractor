@@ -127,3 +127,20 @@
 
 - 质量基准语料为 2027-01-02 抓取的 6 篇公开 HTML 快照（阮一峰周刊 425/424、澎湃新闻 34833906/34829481、GitHub Blog 两篇），仅用于离线测试与对比，原始链接保留在 `docs/VERSION_1.061_REPORT.md` 与 `docs/QUALITY_1.061.json`。
 - 对比基线为 1.06 提交 `b9354f7`；本版仅优化正文抽取、元数据、TXT 结构化输出与下载 payload 校验，不改变任何平台的访问控制与合规边界。
+
+## 1.062 OCR 与 WPS 级文档内核调研 / 资源记录
+
+检索时间：2027-01-02。本版不新增 Maven / 原生依赖，全部算法与 OOXML 生成逻辑均为独立实现：
+
+| 项目 / 资料 | 链接 | 版本 / 快照 | 许可证 | 实际借鉴 / 使用情况 |
+| --- | --- | --- | --- | --- |
+| Tesseract 官方 `tessdata_best` | https://github.com/tesseract-ocr/tessdata_best | `main` 2027-01-02 获取 | Apache-2.0 | **实际集成**：替换 1.05 引入的 `tessdata_fast`；`chi_sim.traineddata` 13,077,423 B、`eng.traineddata` 15,400,601 B；随包附 `assets/tessdata/LICENSE-tessdata.txt`；Android 端仍由 Tesseract4Android 4.9.0 加载。 |
+| Otsu 自适应阈值 / 对比度拉伸 | 经典数字图像处理算法（Otsu 1979 公开方法） | — | 公有领域算法 | `OcrPreprocessor` 独立实现亮度直方图、Otsu 阈值与类间可分性、1%–99% 对比度拉伸、暗底反相与按可分性决定二值化/灰度输出；未复制第三方代码。 |
+| OOXML（ECMA-376 WordprocessingML / SpreadsheetML） | https://ecma-international.org/publications-and-standards/standards/ecma-376/ | 公开标准结构参考 | 标准规范 | `OfficeDocumentToolkit` 独立用 `java.util.zip` + 字符串/XML 写出 `styles.xml`、`settings.xml`、`footer1.xml`、`workbook.xml`、`sheet1.xml`（冻结首行、自动筛选、列宽、`<f>` 公式与缓存 `<v>`）、表格 XML；未引入 Apache POI 等重依赖，也未复制代码。 |
+| WPS Office 功能区（Ribbon）交互 | 产品界面形态参考 | — | — | 仅参考「首页快捷卡 + 文档编辑器 Ribbon 标签 + 实时预览 + 导出」的产品形态；`DocumentToolsActivity` 为项目独立用 Android 原生控件实现，未复制 WPS 图标/资源/代码。 |
+| Tesseract CLI 4.1.1（仅基准测量） | 本机 `/usr/bin/tesseract` | 4.1.1 / leptonica 1.82.0 | Apache-2.0 | 仅用于 `docs/OCR_BENCH_1.062.json` 的离线模型对比（同一 `chi_sim+eng` 模型、同一 `OcrPreprocessor` 预处理）；应用运行时不调用 CLI。 |
+
+- 基准夹具为 Noto Sans SC 渲染的 285 字中英混合文本（含列表与表格行）及退化版本（0.6° 旋转、低对比、0.6 高斯模糊、±6 噪声）；`OcrPreprocessor.enhance` 对其判定 `needsEnhancement=true`（mean=191.88、contrast=7.52、Otsu=172、separability=0.6766）。
+- 结果：清晰图字符准确率 `96.72% → 99.18%`（CER `3.28% → 0.82%`）；退化图经增强后 `94.67% → 99.18%`（关键短语 `11/14 → 14/14`）。该实验不是 Android 真机运行结果，仅作为模型与预处理回归指标。
+- 本版仍只保留一套 Noto Sans SC 字体，OCR 模型增量占 APK 体积增长的 99.7%，未用字体或空资源填充体积。
+

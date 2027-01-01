@@ -280,8 +280,8 @@
     <string name="tool_compress_pdf_sub">降低分辨率减小体积</string>
     <string name="tool_text_editor">文本编辑</string>
     <string name="tool_text_editor_sub">新建或修改 TXT / MD</string>
-    <string name="tool_doc_convert">文档排版</string>
-    <string name="tool_doc_convert_sub">HTML / MD 转 TXT 排版</string>
+    <string name="tool_doc_convert">文档工作台</string>
+    <string name="tool_doc_convert_sub">OCR / Office / PDF 编辑导出</string>
     <string name="tool_library">打开资源库</string>
     <string name="tool_library_sub">图库 · 视频库 · 文件</string>
     <string name="tool_cancel">取消</string>

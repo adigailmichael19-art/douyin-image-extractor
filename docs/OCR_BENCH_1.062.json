@@ -1,0 +1,67 @@
+{
+  "version": "1.062",
+  "date": "2027-01-02",
+  "environment": "Linux x86_64, Tesseract CLI 4.1.1 (leptonica 1.82.0), --oem 1 --psm 3, -l chi_sim+eng; OcrPreprocessor.java compiled from 1.062 source and invoked on the degraded image before OCR; normalization via OcrPreprocessor.normalizeOcrText. Not an Android device runtime benchmark.",
+  "fixture": {
+    "source_text_chars": 285,
+    "images": [
+      "clean.png: 1240x1400 white background, NotoSansSC-Regular.otf, title 46px + body 26px",
+      "degraded2.png: clean image rotated 0.6 deg, low contrast mapping 130+0.25*v, Gaussian blur 0.6, uniform noise ±6",
+      "degraded2_enh.png: degraded2.png passed through OcrPreprocessor.enhance (analyze mean=191.88 contrast=7.52 otsu=172 separability=0.6766, needsEnhancement=true)"
+    ],
+    "key_phrases_total": 14
+  },
+  "models": {
+    "old": "tessdata_fast chi_sim 2,469,156 B + eng 4,113,088 B (1.061 bundle, raw)",
+    "new": "tessdata_best chi_sim 13,077,423 B + eng 15,400,601 B (1.062 bundle, raw)"
+  },
+  "results": {
+    "clean": {
+      "tessdata_fast": {
+        "char_accuracy_percent": 96.72,
+        "cer_percent": 3.28,
+        "edit_distance": 8,
+        "key_phrases_hit": 14
+      },
+      "tessdata_best": {
+        "char_accuracy_percent": 99.18,
+        "cer_percent": 0.82,
+        "edit_distance": 2,
+        "key_phrases_hit": 14
+      }
+    },
+    "degraded_raw": {
+      "tessdata_fast": {
+        "char_accuracy_percent": 98.77,
+        "cer_percent": 1.23,
+        "edit_distance": 3,
+        "key_phrases_hit": 14
+      },
+      "tessdata_best": {
+        "char_accuracy_percent": 99.18,
+        "cer_percent": 0.82,
+        "edit_distance": 2,
+        "key_phrases_hit": 14
+      }
+    },
+    "degraded_with_OcrPreprocessor": {
+      "tessdata_fast": {
+        "char_accuracy_percent": 94.67,
+        "cer_percent": 5.33,
+        "edit_distance": 13,
+        "key_phrases_hit": 11
+      },
+      "tessdata_best": {
+        "char_accuracy_percent": 99.18,
+        "cer_percent": 0.82,
+        "edit_distance": 2,
+        "key_phrases_hit": 14
+      }
+    }
+  },
+  "notes": [
+    "Clean image: tessdata_best reduces character edits from 8 to 2 (CER 3.28% -> 0.82%, accuracy 96.72% -> 99.18%) and removes a spurious line/word inserted by tessdata_fast.",
+    "Degraded image after OcrPreprocessor enhancement: tessdata_fast accuracy drops to 94.67% with 11/14 key phrases (table row lost), while tessdata_best stays at 99.18% with 14/14 key phrases.",
+    "Sample size is one synthetic fixture; it is a regression indicator, not a guarantee for all real-world photos. Android PDF OCR/PDF export/WebView were not executable in this environment (no emulator/device)."
+  ]
+}

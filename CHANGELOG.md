@@ -1,5 +1,41 @@
 # 更新记录
 
+## 1.062 - 2027-01-02
+
+> 版本 `1.062`（`versionCode 32`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体，未新增 Maven / 原生依赖；APK 上升至约 49.16 MB（≤50 MB 预算），增量 99.7% 来自 OCR 模型升级。
+
+### OCR 识别能力升级
+
+- **语言模型升级为 `tessdata_best`**：`chi_sim.traineddata` 13,077,423 B、`eng.traineddata` 15,400,601 B（原 `tessdata_fast` 2,469,156 B / 4,113,088 B），仍为 Apache-2.0、随包附 `LICENSE-tessdata.txt`；`OcrEngine.DATA_REVISION = "tessdata_best_2027_01_v1"`，旧版解压的 fast 模型按版本标记 + 最小大小（中文 10 MB / 英文 12 MB）校验后自动重新解压覆盖。
+- **图像预处理 `OcrPreprocessor`**：亮度/直方图/Otsu 阈值与可分性分析，低对比、过亮/过暗、暗底自动判定；增强流程为暗底反相、1%–99% 对比度拉伸、可分性 ≥0.72 时二值化，否则保留灰度抗锯齿。
+- **多遍择优识别 `OcrEngine.recognizeDetailed`**：EXIF 方向校正与最长边 2600px 缩放；原始图/增强图双版本按需识别，低置信（<68）或字符过少（<8）时补跑另一版本，评分 `非空白字符数 × (0.45 + 置信度/100)`；返回文本、平均置信度、是否增强、pass 数、尺寸与耗时。
+- **OCR 文本规范化 `normalizeOcrText`**：去中文字符间空格与中文标点前后空格、合并英文行末连字符断词与中文折行，保留空行分段、列表、编号、标题、表格竖线。
+- **扫描件 PDF 逐页 OCR `recognizePdf`**：`PdfRenderer` 渲染每页（最长边约 2200px）并复用单个 `TessBaseAPI`，进度回调、最多 30 页、每页带 `--- 第 N 页 ---`；文档工作台新增「扫描件 PDF OCR」入口，打开普通 PDF 且文本过少时也自动转 OCR。
+- **OCR 实测（Linux Tesseract CLI 4.1.1 + 1.062 `OcrPreprocessor`，非真机数据）**：285 字清晰图字符准确率 `96.72% → 99.18%`（CER `3.28% → 0.82%`，编辑距离 8→2）；低对比+旋转+模糊+噪声退化图经增强后 `94.67% → 99.18%`（关键短语 `11/14 → 14/14`）；明细见 `docs/OCR_BENCH_1.062.json`。
+
+### 内置文档处理（WPS 级离线内核）
+
+- **新增 `RichTextMarkup`**：解析标题（`#`–`######`）、加粗、斜体、行内代码、链接、无序/有序列表、引用、围栏代码块、表格、分割线；输出 HTML 片段、响应式独立 HTML 与纯文本，支持标题/正文拆分与 A4 页数估算。
+- **新增 `DocumentPdfWriter`**：Android `PdfDocument` + `StaticLayout`，A4（595×842pt）多页排版；页眉（文档标题 + Omni 文档）、页脚页码、标题层级、加粗/斜体/行内代码、列表、引用、代码块、带表头底色与自适应列宽的表格、自动分页续排，使用唯一 Noto Sans SC 字体。
+- **DOCX 导出升级**：写入 `styles.xml`（Normal / Title / Heading1-3 / Quote / Code / ListParagraph / TableGrid）、`settings.xml`（打开更新域）、`footer1.xml`（PAGE 域页码）；支持真实标题样式、加粗/斜体/行内代码底纹、列表缩进、引用、代码块、带边框与表头底色表格、分割线、A4 页边距；保留旧签名与提取兼容。
+- **XLSX 导出/导入升级**：写入 `styles.xml`（表头加粗 + `DDEBE8` 填充 + 细边框）、冻结首行、自动筛选、列宽自适应（中文 2 列宽）、数字单元格；`=公式` 写为 `<f>` + 引擎计算缓存 `<v>`；导入时公式单元格递归求值并带循环引用保护；支持 TSV、引号 CSV、Markdown 表格输入。
+- **新增 `SpreadsheetEngine` 公式引擎（纯 Java）**：单元格引用（`A1`/`$A$1`/`Sheet1!A1`）、区域、`+ - * / ^`、比较运算、括号，支持 `SUM`/`AVERAGE`/`AVG`/`MIN`/`MAX`/`COUNT`/`COUNTA`/`ROUND`/`ABS`/`INT`/`SQRT`/`POWER`/`IF`/`AND`/`OR`/`CONCAT`/`CONCATENATE`/`LEN`，错误码 `#VALUE!`/`#DIV/0!`/`#REF!`/`#NAME?`/`#NUM!`。
+- **CSV 与旧格式**：新增 `extractCsv` / `writeCsv`（RFC 4180 引号转义）；旧版二进制 `.doc/.xls/.ppt` 明确提示另存为 `x` 格式。
+
+### 文档工具界面（WPS 风格双屏）
+
+- **首页**：蓝绿渐变 Hero、四张快捷卡（打开文档 / 图片 OCR / 扫描件 PDF OCR / 新建文档）、草稿续编卡片、最近文档列表（扫描 `wps_lab` 与 `douyin_docs`，格式角标/大小/时间、点击打开）、空状态与离线说明。
+- **编辑器**：五标签 Ribbon（开始 / 插入 / 排版 / 视图 / 导出）+ 横向可滚动操作条；开始（撤销/重做、加粗、斜体、行内代码、标题 1-3、查找替换、字数统计）、插入（无序/有序列表、引用、分割线、代码块、表格、链接）、排版（一键排版、清除空行、转纯文本、首行缩进）、视图（实时预览、字号 ±/重置、刷新预览）、导出（DOCX/XLSX/PDF/HTML/排版 TXT/CSV）。
+- **编辑体验**：撤销/重做栈最多 40 步、自动保存草稿（1.4 秒防抖 + `onPause`）、底部字数/词数/段落/行数/预计 PDF 页数；WebView 安全预览禁用 JavaScript；多选图片 OCR（逐张进度、分节结果、平均置信度统计）；保留原 `openFromUri`、保留格式替换与 `setBusy` 并发保护。
+- **多选图片 OCR**：系统选择器一次可选多张图片，逐张显示「第 n / total 张」进度，结果按 `--- 图片 n / total: 文件名 ---` 分节，统计成功数、字符数、平均置信度与增强数量。
+
+### APK 体积、测试与构建
+
+- **体积实测**：本地 debug APK `27,910,255 → 49,160,671` 字节（+21,250,416，+76.1%；约 49.16 MB / 46.88 MiB）；tessdata 压缩后 `3,833,923 → 25,022,890` B（+10,300,175 + 10,888,792）；字体压缩后保持 7,233,471 B 不变；dex 压缩后 +60,370 B；增量 99.7% 来自官方 tessdata_best 模型，不是字体填充。
+- **JVM 单测**：**218/218** 通过（新增 `V1062ReleaseTest` 8 项 + `V1062FeaturesTest` 15 项，移除旧 `V1061ReleaseTest` 6 项并更新为 `1.062 / 32`）；**Lint 0 error / 62 warning**；`clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` 通过。
+- **本地 APK 校验**：`968081ee20371d39eb6d812889d152f611b2fce53f1d8eebec3309e5dfcacf2c`，`aapt2` 确认 `versionCode='32'`、`versionName='1.062'`、`application-label:'Omni'`；详细报告见 `docs/VERSION_1.062_REPORT.md`、`docs/OCR_BENCH_1.062.json`。
+- **验证边界**：当前环境无 Android 模拟器/真机，未做设备端仪器测试；PDF 导出/预览、扫描件 PDF OCR、多图 OCR 与 WebView 预览仅通过编译、源码断言、Lint 与纯 Java 单测验证，未做真机渲染核对。
+
 ## 1.061 - 2027-01-02
 
 > 版本 `1.061`（`versionCode 31`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容，显示名仍为 Omni；未新增依赖或字体。

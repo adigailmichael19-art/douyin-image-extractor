@@ -14,8 +14,8 @@ import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 
-/** 1.061 发布基线：版本号、轮盘、单一字体与 OCR 数据、评论区返回按钮回归检查。 */
-public class V1061ReleaseTest {
+/** 1.062 发布基线：版本号、WPS 级文档工作台、tessdata_best OCR、单字体与既有交互回归。 */
+public class V1062ReleaseTest {
 
     @Test
     public void wheelPlatformsHaveThemeColorsAndIcons() {
@@ -35,21 +35,31 @@ public class V1061ReleaseTest {
     }
 
     @Test
-    public void singleFontAndOcrDataAreBundled() {
+    public void singleFontAndBestOcrDataAreBundled() {
         File font = new File("src/main/assets/fonts/NotoSansSC-Regular.otf");
         assertTrue("缺少唯一离线字体", font.isFile());
         assertTrue("字体资源异常", font.length() > 5_000_000L);
         assertTrue(new File("src/main/assets/fonts/OFL.txt").isFile());
         assertFalse(new File("src/main/assets/fonts/NotoSerifSC-Regular.otf").exists());
         assertFalse(new File("src/main/assets/fonts/MaShanZheng-Regular.ttf").exists());
+        File fontsDir = new File("src/main/assets/fonts");
+        File[] fonts = fontsDir.listFiles();
+        assertNotNull(fonts);
+        int fontCount = 0;
+        for (File f : fonts) {
+            if (f.getName().endsWith(".otf") || f.getName().endsWith(".ttf")) fontCount++;
+        }
+        assertEquals("只允许保留一套离线字体", 1, fontCount);
 
         File chi = new File("src/main/assets/tessdata/chi_sim.traineddata");
         File eng = new File("src/main/assets/tessdata/eng.traineddata");
         assertTrue("缺少中文 OCR 模型", chi.isFile());
         assertTrue("缺少英文 OCR 模型", eng.isFile());
-        assertTrue(chi.length() > 1_500_000L);
-        assertTrue(eng.length() > 3_000_000L);
+        assertTrue("中文模型应升级为 tessdata_best（约 13MB）", chi.length() > 10_000_000L);
+        assertTrue("英文模型应升级为 tessdata_best（约 15MB）", eng.length() > 12_000_000L);
         assertTrue(new File("src/main/assets/tessdata/LICENSE-tessdata.txt").isFile());
+        assertEquals("tessdata_best_2027_01_v1", OcrEngine.DATA_REVISION);
+        assertEquals("chi_sim+eng", OcrEngine.LANGUAGES);
     }
 
     @Test
@@ -59,11 +69,11 @@ public class V1061ReleaseTest {
         assertTrue(OcrEngine.isImageExtension("png"));
         assertTrue(OcrEngine.isImageExtension("webp"));
         assertTrue(OcrEngine.isImageExtension("bmp"));
+        assertTrue(OcrEngine.isImageExtension("tiff"));
         assertFalse(OcrEngine.isImageExtension("pdf"));
         assertFalse(OcrEngine.isImageExtension("docx"));
         assertFalse(OcrEngine.isImageExtension(""));
         assertFalse(OcrEngine.isImageExtension(null));
-        assertEquals("chi_sim+eng", OcrEngine.LANGUAGES);
     }
 
     @Test
@@ -80,9 +90,9 @@ public class V1061ReleaseTest {
     }
 
     @Test
-    public void releaseVersionIs1061() {
-        assertEquals("1.061", BuildConfig.VERSION_NAME);
-        assertEquals(31, BuildConfig.VERSION_CODE);
+    public void releaseVersionIs1062() {
+        assertEquals("1.062", BuildConfig.VERSION_NAME);
+        assertEquals(32, BuildConfig.VERSION_CODE);
     }
 
     @Test
@@ -96,5 +106,64 @@ public class V1061ReleaseTest {
         assertEquals("youtube", TaskQueue.detectPlatform("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
         assertEquals("youtube:dQw4w9WgXcQ",
                 TaskQueue.canonicalKey("https://youtu.be/dQw4w9WgXcQ?si=abc"));
+    }
+
+    @Test
+    public void wpsStyleDocumentWorkbenchSourceIsComplete() throws Exception {
+        String ui = new String(Files.readAllBytes(new File(
+                "src/main/java/com/douyin/extractor/DocumentToolsActivity.java").toPath()), StandardCharsets.UTF_8);
+        for (String tab : new String[]{"开始", "插入", "排版", "视图", "导出"}) {
+            assertTrue("缺少功能区标签: " + tab, ui.contains("\"" + tab + "\""));
+        }
+        assertTrue(ui.contains("图片 OCR"));
+        assertTrue(ui.contains("扫描件 PDF OCR"));
+        assertTrue(ui.contains("最近文档"));
+        assertTrue(ui.contains("继续编辑草稿"));
+        assertTrue(ui.contains("实时预览"));
+        assertTrue(ui.contains("WebView"));
+        assertTrue(ui.contains("RichTextMarkup.toStandaloneHtml"));
+        assertTrue(ui.contains("DocumentPdfWriter.writePdf"));
+        assertTrue(ui.contains("OcrEngine.recognizePdf"));
+        assertTrue(ui.contains("OcrEngine.recognizeDetailed"));
+        assertTrue(ui.contains("exportDocx()"));
+        assertTrue(ui.contains("exportXlsx()"));
+        assertTrue(ui.contains("exportPdf()"));
+        assertTrue(ui.contains("exportHtml()"));
+        assertTrue(ui.contains("exportTxt()"));
+        assertTrue(ui.contains("exportCsv()"));
+        assertTrue(ui.contains("openImagesOcr"));
+        assertTrue(ui.contains("style=\"") == false);
+        assertTrue(ui.contains("EXTRA_ALLOW_MULTIPLE"));
+        assertTrue(ui.contains("撤销"));
+        assertTrue(ui.contains("重做"));
+        assertTrue(ui.contains("一键排版"));
+        assertTrue(ui.contains("标题 1"));
+
+        String ocr = new String(Files.readAllBytes(new File(
+                "src/main/java/com/douyin/extractor/OcrEngine.java").toPath()), StandardCharsets.UTF_8);
+        assertTrue(ocr.contains("recognizeDetailed"));
+        assertTrue(ocr.contains("recognizePdf"));
+        assertTrue(ocr.contains("meanConfidence()"));
+        assertTrue(ocr.contains("user_defined_dpi"));
+        assertTrue(ocr.contains("OcrPreprocessor"));
+        assertTrue(ocr.contains("tessdata_best"));
+
+        String strings = new String(Files.readAllBytes(new File(
+                "src/main/res/values/strings.xml").toPath()), StandardCharsets.UTF_8);
+        assertTrue(strings.contains("文档工作台"));
+        assertTrue(strings.contains("OCR / Office / PDF 编辑导出"));
+    }
+
+    @Test
+    public void noHardcodedApiKeysOrExtraFonts() throws Exception {
+        File javaDir = new File("src/main/java/com/douyin/extractor");
+        File[] files = javaDir.listFiles();
+        assertNotNull(files);
+        for (File file : files) {
+            if (!file.getName().endsWith(".java")) continue;
+            String code = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            assertFalse("源码中不应出现硬编码 Google API Key: " + file.getName(),
+                    code.contains("AIzaSy"));
+        }
     }
 }

@@ -150,7 +150,7 @@
 | 组件 | 版本 | 许可证 | 用途与署名 |
 | --- | --- | --- | --- |
 | `cz.adaptech.tesseract4android:tesseract4android` | `4.9.0`（JitPack） | Apache-2.0 | Copyright 2019 Adaptech s.r.o., Robert Pösel；Android 端 Tesseract OCR 封装（`OcrEngine` 调用 `TessBaseAPI`），内含 Tesseract OCR 5.5.1（Apache-2.0）、Leptonica 1.85.0（BSD-2-Clause）、libjpeg v9f、libpng 1.6.48 原生库；APK 仅打包 `arm64-v8a` 与 `armeabi-v7a`。https://github.com/adaptech-cz/Tesseract4Android |
-| `tessdata_fast` 语言模型 | `main` 快照（2027-01-01 获取） | Apache-2.0 | `android/app/src/main/assets/tessdata/chi_sim.traineddata`、`eng.traineddata`，许可证见 `assets/tessdata/LICENSE-tessdata.txt`。https://github.com/tesseract-ocr/tessdata_fast |
+| `tessdata_best` 语言模型 | `main` 快照（2027-01-02 获取，1.062 起替换 `tessdata_fast`） | Apache-2.0 | `android/app/src/main/assets/tessdata/chi_sim.traineddata`（13,077,423 B）、`eng.traineddata`（15,400,601 B），许可证见 `assets/tessdata/LICENSE-tessdata.txt`。https://github.com/tesseract-ocr/tessdata_best |
 | `androidx.annotation:annotation` | `1.3.0`（Tesseract4Android 传递依赖） | Apache-2.0 | 仅作为注解依赖打包；项目启用 `android.useAndroidX=true`。https://developer.android.com/jetpack/androidx/releases/annotation |
 
 OCR 集成代码（`OcrEngine`、语言数据解压、图片扩展名判断、文档工具箱接入）为本项目独立实现，Tesseract4Android 仅作为未修改的 Maven 依赖使用。
