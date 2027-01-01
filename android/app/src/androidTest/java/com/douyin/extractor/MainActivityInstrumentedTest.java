@@ -9,6 +9,7 @@ import android.graphics.pdf.PdfRenderer;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.view.View;
 import android.widget.EditText;
 
 import java.io.File;
@@ -79,7 +80,17 @@ public class MainActivityInstrumentedTest extends MainActivityTestBase {
                 new Instrumentation.ActivityMonitor(filter, null, false);
         getInstrumentation().addMonitor(monitor);
         try {
-            click(R.id.pdf_button);
+            getInstrumentation().runOnMainSync(() -> activity.tools().toolButton().performClick());
+            long openDeadline = SystemClock.uptimeMillis() + 10000;
+            while (!activity.tools().isOpen() && SystemClock.uptimeMillis() < openDeadline) {
+                SystemClock.sleep(50);
+            }
+            assertTrue("底部工具面板应能打开", activity.tools().isOpen());
+            getInstrumentation().runOnMainSync(() -> {
+                View item = activity.tools().toolItem(ToolCatalog.TOOL_IMAGE_PDF);
+                assertNotNull("工具面板中应有图片转 PDF", item);
+                item.performClick();
+            });
             long deadline = SystemClock.uptimeMillis() + 60000;
             while (monitor.getHits() == 0 && SystemClock.uptimeMillis() < deadline) {
                 SystemClock.sleep(100);

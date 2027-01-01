@@ -142,10 +142,10 @@ public class MainActivityV40InstrumentedTest extends MainActivityTestBase {
     }
 
     // ------------------------------------------------------------------
-    // 2. 底部工具面板：8 个工具与展开动画
+    // 2. 底部工具面板：常用工具与展开动画
     // ------------------------------------------------------------------
 
-    public void testToolSheetOpensWithEightToolsAndStaggeredAnimation() {
+    public void testToolSheetOpensWithToolsAndStaggeredAnimation() {
         final float[] startTranslation = new float[1];
         final float[] startHeaderAlpha = new float[1];
         final float[] startItemAlpha = new float[1];
@@ -157,7 +157,7 @@ public class MainActivityV40InstrumentedTest extends MainActivityTestBase {
         });
         assertEquals(View.VISIBLE, visibility(R.id.tool_sheet));
         assertEquals(View.VISIBLE, visibility(R.id.tool_scrim));
-        assertEquals(8, activity.tools().toolItemCount());
+        assertEquals(9, activity.tools().toolItemCount());
         assertTrue("面板应从下方滑入: " + startTranslation[0], startTranslation[0] > 0f);
         assertTrue("标题应从透明淡入: " + startHeaderAlpha[0], startHeaderAlpha[0] < 1f);
         assertTrue("工具卡片应错峰淡入: " + startItemAlpha[0], startItemAlpha[0] < 1f);

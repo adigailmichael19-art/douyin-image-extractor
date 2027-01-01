@@ -1,5 +1,8 @@
 package com.douyin.extractor;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -707,6 +710,17 @@ public final class Extractor {
 
     public SavedResult saveResult(Result result, File root, Logger logger)
             throws IOException, InterruptedException, ExtractorException, JSONException {
+        return saveResult(result, root, logger, null);
+    }
+
+    /**
+     * Saves the work. When {@code selectedImageIndices} is non-null only those
+     * zero-based image positions are downloaded (ascending source order, file
+     * names keep their original sequence number); null keeps all images.
+     */
+    public SavedResult saveResult(Result result, File root, Logger logger,
+                                  int[] selectedImageIndices)
+            throws IOException, InterruptedException, ExtractorException, JSONException {
         // A task stopped right after start must not leave an empty work folder behind.
         checkStopped();
         String dirName = safeName(result.desc, 50) + "_" + result.awemeId;
@@ -724,6 +738,15 @@ public final class Extractor {
             meta.put("source_url", result.sourceUrl);
             meta.put("image_count", result.imageUrls.size());
             meta.put("video_url", result.videoUrl);
+            if (selectedImageIndices != null) {
+                JSONArray selectedArray = new JSONArray();
+                for (int index : resolveSelectedIndices(
+                        result.imageCandidates.size(), selectedImageIndices)) {
+                    selectedArray.put(index + 1);
+                }
+                meta.put("selected_indices", selectedArray);
+                meta.put("selected_image_count", selectedArray.length());
+            }
             String nl = String.valueOf((char) 10);
             writeText(new File(saveDir, "info.json"), meta.toString(2));
             writeText(new File(saveDir, "caption.txt"),
@@ -731,17 +754,31 @@ public final class Extractor {
 
             List<File> imageFiles = new ArrayList<>();
             if ("note".equals(result.kind)) {
-                int total = result.imageCandidates.size();
+                int sourceTotal = result.imageCandidates.size();
+                int[] indices = resolveSelectedIndices(sourceTotal, selectedImageIndices);
+                int total = indices.length;
+                if (total == 0) {
+                    throw new ExtractorException("未选择任何图片");
+                }
+                boolean partial = total < sourceTotal;
                 int workers = Math.max(1, Math.min(Math.min(imageConcurrency, total), 8));
-                logger.log("图文笔记共 " + total + " 张图片, 开始下载 (并发 " + workers + ")...");
+                if (partial) {
+                    logger.log("图文笔记共 " + sourceTotal + " 张图片, 已选择 " + total
+                            + " 张, 开始下载 (并发 " + workers + ")...");
+                } else {
+                    logger.log("图文笔记共 " + total + " 张图片, 开始下载 (并发 " + workers + ")...");
+                }
                 final File[] savedFiles = new File[total];
                 final int threads = workers;
                 if (threads <= 1 || total <= 1) {
-                    for (int i = 0; i < total; i++) {
+                    for (int slot = 0; slot < total; slot++) {
                         checkStopped();
-                        List<String> candidates = result.imageCandidates.get(i);
-                        logger.log("  (" + (i + 1) + "/" + total + ") 下载中...");
-                        savedFiles[i] = downloadImage(candidates, saveDir, i + 1, logger);
+                        int sourceIndex = indices[slot];
+                        List<String> candidates = result.imageCandidates.get(sourceIndex);
+                        logger.log(partial
+                                ? "  (" + (slot + 1) + "/" + total + " · 原图 " + (sourceIndex + 1) + ") 下载中..."
+                                : "  (" + (slot + 1) + "/" + total + ") 下载中...");
+                        savedFiles[slot] = downloadImage(candidates, saveDir, sourceIndex + 1, logger);
                     }
                 } else {
                     ExecutorService pool = Executors.newFixedThreadPool(threads, r -> {
@@ -752,18 +789,22 @@ public final class Extractor {
                     activeDownloadPool = pool;
                     List<Future<?>> futures = new ArrayList<>();
                     try {
-                        for (int i = 0; i < total; i++) {
-                            final int index = i;
-                            final List<String> candidates = result.imageCandidates.get(i);
+                        for (int slot = 0; slot < total; slot++) {
+                            final int slotIndex = slot;
+                            final int sourceIndex = indices[slot];
+                            final List<String> candidates = result.imageCandidates.get(sourceIndex);
                             futures.add(pool.submit(() -> {
                                 if (stopped) {
                                     return;
                                 }
-                                logger.log("  (" + (index + 1) + "/" + total + ") 下载中...");
+                                logger.log(partial
+                                        ? "  (" + (slotIndex + 1) + "/" + total + " · 原图 " + (sourceIndex + 1) + ") 下载中..."
+                                        : "  (" + (slotIndex + 1) + "/" + total + ") 下载中...");
                                 try {
-                                    savedFiles[index] = downloadImage(candidates, saveDir, index + 1, logger);
+                                    savedFiles[slotIndex] = downloadImage(
+                                            candidates, saveDir, sourceIndex + 1, logger);
                                 } catch (RuntimeException e) {
-                                    logger.log("  (" + (index + 1) + "/" + total + ") 下载异常: "
+                                    logger.log("  (" + (slotIndex + 1) + "/" + total + ") 下载异常: "
                                             + e.getMessage());
                                 }
                             }));
@@ -819,6 +860,114 @@ public final class Extractor {
             }
             throw e;
         }
+    }
+
+    /** Ascending, de-duplicated, bounds-checked source indexes. */
+    static int[] resolveSelectedIndices(int sourceTotal, int[] selectedImageIndices) {
+        if (sourceTotal <= 0) {
+            return new int[0];
+        }
+        if (selectedImageIndices == null) {
+            int[] all = new int[sourceTotal];
+            for (int i = 0; i < sourceTotal; i++) {
+                all[i] = i;
+            }
+            return all;
+        }
+        boolean[] picked = new boolean[sourceTotal];
+        for (int index : selectedImageIndices) {
+            if (index >= 0 && index < sourceTotal) {
+                picked[index] = true;
+            }
+        }
+        int count = 0;
+        for (boolean value : picked) {
+            if (value) {
+                count++;
+            }
+        }
+        int[] out = new int[count];
+        int at = 0;
+        for (int i = 0; i < sourceTotal; i++) {
+            if (picked[i]) {
+                out[at++] = i;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Downloads a small preview bitmap for the image picker. Best effort: one
+     * fast attempt per candidate URL, returns null when no candidate decodes.
+     */
+    public Bitmap fetchThumbnail(List<String> candidates, int targetPx) {
+        if (candidates == null || candidates.isEmpty()) {
+            return null;
+        }
+        int size = Math.max(64, Math.min(512, targetPx));
+        for (String url : candidates) {
+            if (stopped || Thread.currentThread().isInterrupted()) {
+                return null;
+            }
+            HttpURLConnection connection = null;
+            try {
+                connection = openConnection(url, config.mobileUa, 10000);
+                connection.setRequestProperty("Referer", "https://www.douyin.com/");
+                connection.setRequestProperty("Accept", "image/*,*/*;q=0.8");
+                int code = connection.getResponseCode();
+                if (code >= 400) {
+                    continue;
+                }
+                InputStream input = connection.getInputStream();
+                ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                byte[] chunk = new byte[16384];
+                int total = 0;
+                int read;
+                try {
+                    while ((read = input.read(chunk)) != -1) {
+                        if (stopped || Thread.currentThread().isInterrupted()) {
+                            return null;
+                        }
+                        total += read;
+                        if (total > 6 * 1024 * 1024) {
+                            break;
+                        }
+                        buffer.write(chunk, 0, read);
+                    }
+                } finally {
+                    input.close();
+                }
+                if (buffer.size() < 512) {
+                    continue;
+                }
+                byte[] data = buffer.toByteArray();
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    continue;
+                }
+                int sample = 1;
+                while (bounds.outWidth / (sample * 2) >= size
+                        && bounds.outHeight / (sample * 2) >= size) {
+                    sample *= 2;
+                }
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = sample;
+                options.inPreferredConfig = Bitmap.Config.RGB_565;
+                Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, options);
+                if (bitmap != null) {
+                    return bitmap;
+                }
+            } catch (IOException | RuntimeException e) {
+                // Try the next candidate; thumbnails must never break extraction.
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        }
+        return null;
     }
 
     /** Best-effort cleanup of a half-written work folder created by this attempt. */

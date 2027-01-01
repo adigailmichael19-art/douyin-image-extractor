@@ -71,9 +71,9 @@ public class MainActivity extends Activity {
     private EditText linksInput;
     private EditText cookieInput;
     private CheckBox downloadVideo;
+    private CheckBox selectiveDownload;
     private Button extractButton;
     private Button stopButton;
-    private Button pdfButton;
     private Button clearButton;
     private Button pasteButton;
     private Button clearInputButton;
@@ -145,6 +145,9 @@ public class MainActivity extends Activity {
     private Thread worker;
     private volatile Extractor extractor;
     private volatile boolean stopRequested;
+    private volatile ImageSelectionSheet imageSelectionSheet;
+    private final Object selectionLock = new Object();
+    private SelectionResponse pendingSelection;
     private List<Uri> pendingImages = new ArrayList<>();
     private final List<Uri> publishedUris = new ArrayList<>();
     private volatile Uri firstPublishedUri;
@@ -206,9 +209,12 @@ public class MainActivity extends Activity {
         }
         cookieInput = findViewById(R.id.cookie_input);
         downloadVideo = findViewById(R.id.download_video);
+        selectiveDownload = findViewById(R.id.selective_download);
+        selectiveDownload.setChecked(settings.selectiveDownload());
+        selectiveDownload.setOnCheckedChangeListener(
+                (button, checked) -> settings.setSelectiveDownload(checked));
         extractButton = findViewById(R.id.extract_button);
         stopButton = findViewById(R.id.stop_button);
-        pdfButton = findViewById(R.id.pdf_button);
         clearButton = findViewById(R.id.clear_button);
         pasteButton = findViewById(R.id.paste_button);
         clearInputButton = findViewById(R.id.clear_input_button);
@@ -265,7 +271,6 @@ public class MainActivity extends Activity {
 
         extractButton.setOnClickListener(v -> startExtraction());
         stopButton.setOnClickListener(v -> stopExtraction());
-        pdfButton.setOnClickListener(v -> openImagePicker());
         clearButton.setOnClickListener(v -> {
             logView.setText(R.string.log_cleared);
             Toast.makeText(this, R.string.log_cleared_toast, Toast.LENGTH_SHORT).show();
@@ -276,7 +281,6 @@ public class MainActivity extends Activity {
             clipboardHint.setVisibility(View.GONE);
         });
         findViewById(R.id.advanced_toggle).setOnClickListener(v -> toggleAdvanced());
-        findViewById(R.id.open_gallery_button).setOnClickListener(v -> showTab(TAB_GALLERY));
 
         tabExtract.setOnClickListener(v -> showTab(TAB_EXTRACT));
         tabLibrary.setOnClickListener(v -> showTab(lastLibraryTab));
@@ -797,6 +801,10 @@ public class MainActivity extends Activity {
         return tools;
     }
 
+    ImageSelectionSheet imageSelectionSheet() {
+        return imageSelectionSheet;
+    }
+
     /** Runtime permissions needed to list and delete the public album copies. */
     String[] albumPermissions() {
         if (Build.VERSION.SDK_INT >= 33) {
@@ -1004,6 +1012,7 @@ public class MainActivity extends Activity {
 
         String cookie = cookieInput.getText().toString();
         boolean includeVideo = downloadVideo.isChecked();
+        boolean selectiveImages = selectiveDownload != null && selectiveDownload.isChecked();
         final Extractor instance;
         try {
             Extractor.Config override = extractorConfigOverride;
@@ -1018,7 +1027,7 @@ public class MainActivity extends Activity {
         }
         // Built on the main thread so a stop pressed right after start is seen.
         extractor = instance;
-        worker = new Thread(() -> runExtraction(links, root, instance));
+        worker = new Thread(() -> runExtraction(links, root, instance, selectiveImages));
         worker.start();
     }
 
@@ -1040,7 +1049,8 @@ public class MainActivity extends Activity {
         startExtraction();
     }
 
-    private void runExtraction(List<String> links, File root, Extractor instance) {
+    private void runExtraction(List<String> links, File root, Extractor instance,
+                               boolean selectiveImages) {
         int fail = 0;
         boolean cancelled = false;
         List<String> pdfPaths = new ArrayList<>();
@@ -1108,8 +1118,26 @@ public class MainActivity extends Activity {
                 } else {
                     result = instance.fetchHttpPublic(line, awemeId, kind, this::postLog);
                 }
+                int[] selectedIndices = null;
+                if (selectiveImages && "note".equals(result.kind)
+                        && result.imageCandidates != null
+                        && result.imageCandidates.size() > 1) {
+                    postLog(getString(R.string.log_selective_prompt,
+                            result.imageCandidates.size()));
+                    postStatus(getString(R.string.status_selecting_images));
+                    selectedIndices = requestImageSelection(instance, result);
+                    if (selectedIndices == null || selectedIndices.length == 0) {
+                        throw new InterruptedException(getString(R.string.log_task_stopped));
+                    }
+                    postLog(getString(R.string.log_selective_chosen,
+                            selectedIndices.length, result.imageCandidates.size()));
+                    postStatus(getString(R.string.status_downloading_selected,
+                            selectedIndices.length));
+                }
                 int plannedConcurrency = 1;
-                int imageCount = result.imageCandidates == null ? 0 : result.imageCandidates.size();
+                int imageCount = selectedIndices != null
+                        ? selectedIndices.length
+                        : (result.imageCandidates == null ? 0 : result.imageCandidates.size());
                 if ("note".equals(result.kind) && imageCount > 0
                         && speedTuner != null) {
                     plannedConcurrency = speedTuner.chooseConcurrency(imageCount);
@@ -1117,7 +1145,8 @@ public class MainActivity extends Activity {
                     postLog(getString(R.string.log_speed_plan, plannedConcurrency, imageCount));
                 }
                 long saveStart = SystemClock.elapsedRealtime();
-                Extractor.SavedResult saved = instance.saveResult(result, root, this::postLog);
+                Extractor.SavedResult saved = instance.saveResult(
+                        result, root, this::postLog, selectedIndices);
                 long saveElapsed = SystemClock.elapsedRealtime() - saveStart;
                 if ("note".equals(result.kind) && imageCount > 0 && saved != null && saved.ok > 0
                         && speedTuner != null) {
@@ -1338,6 +1367,18 @@ public class MainActivity extends Activity {
             shareSheet.dismiss();
             shareSheet = null;
         }
+        ImageSelectionSheet sheet = imageSelectionSheet;
+        imageSelectionSheet = null;
+        if (sheet != null) {
+            sheet.dismiss();
+        }
+        synchronized (selectionLock) {
+            if (pendingSelection != null && !pendingSelection.done) {
+                pendingSelection.done = true;
+                pendingSelection.indices = null;
+                selectionLock.notifyAll();
+            }
+        }
         WebViewFallback.cancelActive();
         super.onDestroy();
     }
@@ -1370,6 +1411,11 @@ public class MainActivity extends Activity {
         if (running != null) {
             running.stop();
         }
+        ImageSelectionSheet sheet = imageSelectionSheet;
+        imageSelectionSheet = null;
+        if (sheet != null) {
+            sheet.dismiss();
+        }
         postLog(getString(R.string.log_stop_requested));
         stopButton.setText(R.string.stopping);
         stopButton.setEnabled(false);
@@ -1384,6 +1430,7 @@ public class MainActivity extends Activity {
         linksInput.setEnabled(!working);
         cookieInput.setEnabled(!working);
         downloadVideo.setEnabled(!working);
+        selectiveDownload.setEnabled(!working);
         pasteButton.setEnabled(!working);
         clearInputButton.setEnabled(!working);
     }
@@ -1438,7 +1485,6 @@ public class MainActivity extends Activity {
                 .format(new Date());
         File output = new File(dir, "图片合集_" + stamp + ".pdf");
 
-        pdfButton.setEnabled(false);
         postProgress(0, 100);
         Thread pdfWorker = new Thread(() -> {
             try {
@@ -1448,7 +1494,6 @@ public class MainActivity extends Activity {
                         postProgress(current, total));
                 postLog(getString(R.string.log_pdf_done, output.getAbsolutePath()));
                 handler.post(() -> {
-                    pdfButton.setEnabled(true);
                     postProgress(100, 100);
                     postStatus(getString(R.string.status_pdf_done));
                     new AlertDialog.Builder(this)
@@ -1460,7 +1505,6 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 postLog(getString(R.string.log_image_pdf_failed, e.getMessage()));
                 handler.post(() -> {
-                    pdfButton.setEnabled(true);
                     postStatus(getString(R.string.status_pdf_failed));
                     new AlertDialog.Builder(this)
                             .setTitle(R.string.app_name)
@@ -1471,6 +1515,110 @@ public class MainActivity extends Activity {
             }
         });
         pdfWorker.start();
+    }
+
+    // ------------------------------------------------------------------
+    // Selective image download
+    // ------------------------------------------------------------------
+
+    private static final class SelectionResponse {
+        boolean done;
+        int[] indices;
+    }
+
+    /**
+     * Called on the extraction worker thread after a note's image list is
+     * fetched. Shows the selection sheet and blocks until the user confirms,
+     * stops the task, or the activity goes away. Returns null when the task
+     * should be treated as stopped.
+     */
+    private int[] requestImageSelection(final Extractor instance,
+                                        final Extractor.Result result)
+            throws InterruptedException {
+        if (isStopRequested(instance)) {
+            return null;
+        }
+        final SelectionResponse response = new SelectionResponse();
+        synchronized (selectionLock) {
+            pendingSelection = response;
+        }
+        handler.post(() -> {
+            synchronized (selectionLock) {
+                if (pendingSelection != response || response.done) {
+                    return;
+                }
+            }
+            if (isFinishing() || isDestroyed() || isStopRequested(instance)) {
+                completeSelection(response, null);
+                return;
+            }
+            final ImageSelectionSheet sheet = new ImageSelectionSheet(this);
+            imageSelectionSheet = sheet;
+            sheet.show(instance, result, new ImageSelectionSheet.Callback() {
+                @Override
+                public void onConfirm(int[] selectedIndices) {
+                    if (imageSelectionSheet == sheet) {
+                        imageSelectionSheet = null;
+                    }
+                    completeSelection(response, selectedIndices);
+                }
+
+                @Override
+                public void onStop() {
+                    if (imageSelectionSheet == sheet) {
+                        imageSelectionSheet = null;
+                    }
+                    stopRequested = true;
+                    instance.stop();
+                    completeSelection(response, null);
+                }
+            });
+        });
+        synchronized (selectionLock) {
+            while (!response.done) {
+                if (stopRequested || instance.isStopped()
+                        || Thread.currentThread().isInterrupted()) {
+                    response.done = true;
+                    response.indices = null;
+                    dismissImageSelection();
+                    break;
+                }
+                try {
+                    selectionLock.wait(100L);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    response.done = true;
+                    response.indices = null;
+                    dismissImageSelection();
+                    return null;
+                }
+            }
+            if (pendingSelection == response) {
+                pendingSelection = null;
+            }
+            return response.indices;
+        }
+    }
+
+    private void completeSelection(SelectionResponse response, int[] indices) {
+        synchronized (selectionLock) {
+            if (response.done) {
+                return;
+            }
+            response.indices = indices;
+            response.done = true;
+            selectionLock.notifyAll();
+        }
+    }
+
+    private void dismissImageSelection() {
+        handler.post(() -> {
+            ImageSelectionSheet sheet = imageSelectionSheet;
+            imageSelectionSheet = null;
+            if (sheet != null) {
+                sheet.dismiss();
+            }
+        });
     }
 
     private void postLog(String message) {

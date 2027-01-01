@@ -21,7 +21,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -222,6 +224,66 @@ public class ExtractorTest {
         String joined = String.join("\n", log);
         assertTrue("日志应记录访客 Cookie 获取: " + joined, joined.contains("访客 Cookie 就绪"));
         assertTrue("日志应记录 2/2 完成: " + joined, joined.contains("图片完成: 2/2"));
+    }
+
+    @Test
+    public void savesOnlySelectedImagesWithOriginalNumbering() throws Exception {
+        List<String> log = new ArrayList<>();
+        Extractor extractor = new Extractor("", true, localConfig());
+        Extractor.Result result = extractor.extract(
+                "8.48 复制打开抖音 " + base() + "/note/" + AWEME_ID + " K@W.ZM", tee(log));
+
+        Extractor.SavedResult saved = extractor.saveResult(
+                result, tempRoot, tee(log), new int[]{1});
+        assertEquals(1, saved.ok);
+        assertEquals(1, saved.total);
+        assertEquals(1, saved.imageFiles.size());
+        assertTrue(saved.allImagesSaved());
+        assertTrue("第二张应保留原序号 002.jpg",
+                new File(saved.saveDir, "002.jpg").exists());
+        assertFalse("未选中的第一张不应下载",
+                new File(saved.saveDir, "001.jpg").exists());
+        assertEquals(8192, new File(saved.saveDir, "002.jpg").length());
+
+        String info = new String(Files.readAllBytes(
+                new File(saved.saveDir, "info.json").toPath()), StandardCharsets.UTF_8);
+        JSONObject meta = new JSONObject(info);
+        assertEquals(1, meta.getInt("selected_image_count"));
+        assertEquals(2, meta.getJSONArray("selected_indices").getInt(0));
+        assertEquals(1, meta.getJSONArray("selected_indices").length());
+        String joined = String.join("\n", log);
+        assertTrue("日志应说明已选择 1/2: " + joined,
+                joined.contains("已选择 1 张"));
+        assertTrue("完成日志按已选数量统计: " + joined,
+                joined.contains("图片完成: 1/1"));
+    }
+
+    @Test
+    public void emptySelectionIsRejectedWithoutLeavingWorkDir() throws Exception {
+        Extractor extractor = new Extractor("", true, localConfig());
+        Extractor.Result result = extractor.extract(
+                base() + "/note/" + AWEME_ID, message -> {
+                });
+        try {
+            extractor.saveResult(result, tempRoot, message -> {
+            }, new int[0]);
+            fail("空选择应被拒绝");
+        } catch (Extractor.ExtractorException expected) {
+            assertTrue(expected.getMessage().contains("未选择任何图片"));
+        }
+        File[] dirs = tempRoot.listFiles(File::isDirectory);
+        assertTrue("失败后不应留下作品目录", dirs == null || dirs.length == 0);
+    }
+
+    @Test
+    public void resolveSelectedIndicesSortsDedupesAndClampsBounds() {
+        int[] resolved = Extractor.resolveSelectedIndices(
+                4, new int[]{2, 0, 2, -1, 9, 3});
+        assertArrayEquals(new int[]{0, 2, 3}, resolved);
+        assertArrayEquals(new int[]{0, 1, 2}, Extractor.resolveSelectedIndices(3, null));
+        assertArrayEquals(new int[0], Extractor.resolveSelectedIndices(0, new int[]{0}));
+        assertArrayEquals(new int[0],
+                Extractor.resolveSelectedIndices(2, new int[]{-2, 5}));
     }
 
     @Test

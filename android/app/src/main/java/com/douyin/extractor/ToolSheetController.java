@@ -253,6 +253,9 @@ final class ToolSheetController {
             case ToolCatalog.TOOL_TEXT:
                 openTextPicker();
                 break;
+            case ToolCatalog.TOOL_LIBRARY:
+                activity.showTab(MainActivity.TAB_LIBRARY);
+                break;
             default:
                 break;
         }

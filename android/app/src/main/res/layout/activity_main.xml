@@ -313,6 +313,28 @@
                                 android:text="@string/download_video"
                                 android:textColor="@color/ink"
                                 android:textSize="14sp" />
+
+                            <CheckBox
+                                android:id="@+id/selective_download"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:buttonTint="@color/accent"
+                                android:gravity="center_vertical"
+                                android:text="@string/selective_download"
+                                android:textColor="@color/ink"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/selective_download_help"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:lineSpacingExtra="2dp"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
+                                android:paddingBottom="4dp"
+                                android:text="@string/selective_download_help"
+                                android:textColor="@color/muted"
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -391,57 +413,6 @@
                             android:text="@string/output_help"
                             android:textColor="@color/muted"
                             android:textSize="12sp" />
-                    </LinearLayout>
-
-                    <!-- 工具 -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:background="@drawable/card_bg"
-                        android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/tools_title"
-                            android:textColor="@color/ink"
-                            android:textSize="17sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="5dp"
-                            android:lineSpacingExtra="2dp"
-                            android:text="@string/pdf_help"
-                            android:textColor="@color/muted"
-                            android:textSize="13sp" />
-
-                        <Button
-                            android:id="@+id/pdf_button"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:layout_marginTop="12dp"
-                            android:background="@drawable/button_secondary"
-                            android:text="@string/to_pdf"
-                            android:textAllCaps="false"
-                            android:textColor="@color/accent"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
-
-                        <Button
-                            android:id="@+id/open_gallery_button"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:layout_marginTop="10dp"
-                            android:background="@drawable/button_secondary"
-                            android:text="@string/open_gallery"
-                            android:textAllCaps="false"
-                            android:textColor="@color/accent"
-                            android:textSize="14sp"
-                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <!-- 日志 -->

@@ -5,7 +5,7 @@
 
 ## 安装
 
-- Android（7.0+）：[v5.3 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v5.3/douyin-image-extractor-5.3.apk)（versionCode 19）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
+- Android（7.0+）：[v5.4 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v5.4/douyin-image-extractor-5.4.apk)（versionCode 20）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
 - Windows（10/11，Python 3.12+）：
 
 ```powershell
@@ -15,16 +15,17 @@ src\douyin_gui.py             # 或双击 launch.vbs 静默启动
 
 ## 用法
 
-Android 5.3 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧是「工具」入口；图库、视频库、文件合并进「资源库」的多功能区，用毛玻璃分段控件切换；提取页的「开始提取」固定在导航坞上方；界面跟随系统深浅色。
+Android 5.4 底部是玻璃导航坞：**提取 / 资源库 / 设置**，右侧是「工具」入口；图库、视频库、文件合并进「资源库」的多功能区，用毛玻璃分段控件切换；提取页的「开始提取」固定在导航坞上方；文档工具全部收进右下角工具面板（提取页不再重复放置工具卡）；界面跟随系统深浅色。
 
 1. 在抖音里「分享 → 复制链接」，切回 App 会自动填进输入框（每行一个，可批量）；提取页的「最近提取」卡片保留最近 50 条记录，点一条可回填链接，也能单条删除或清空。
-2. 点「开始提取」。原图自动进系统相册 `Pictures/DouyinExtractor`，图文作品按原顺序合成一个 PDF，存到应用外部目录 `Documents/douyin_pdfs/`。
+2. 点「开始提取」。原图自动进系统相册 `Pictures/DouyinExtractor`，图文作品按原顺序合成一个 PDF，存到应用外部目录 `Documents/douyin_pdfs/`。展开「访问与下载」可勾选「选择性下载图文图片」：遇到多图图文会先弹出图片选择面板，点按图片切换选中（支持全选 / 清空 / 反选）再点「下载所选」，只下载选中的图片，自动 PDF 也只包含选中的图片；面板里也可直接「停止任务」，选择会记住到下次启动。
 3. 「资源库」顶部卡片汇总作品 / 视频 / 文件数量与占用空间，下方分段切换三个子页；离开后再回来会停在上次看的子页：
    - 图库：按作品浏览图片与 MP4，可按标题 / 作者 / 文件夹名搜索，排序在 默认 / 最新 / 名称 / 大小 间切换；长按图片进全屏查看器（双击放大，放大后可拖动平移，顶部栏可分享当前图片）；「删除作品」删掉整个作品文件夹。多选图片 / 视频后底部操作为「分享 / 合成 PDF / 保存相册 / 删除」，点「分享」直接转发选中的图片、视频或混合内容。
    - 视频库：集中管理应用下载到本机的 MP4，支持搜索与排序，点一行进入应用内的 B 站风格播放器（见下文），长按或点圆环多选后底部为「全选 / 分享 / 删除所选」，可转发选中的 MP4；播放器标题栏的分享图标可分享当前视频。
    - 文件：列出应用生成的 PDF 和相册副本，支持搜索、排序与多选「分享 / 删除所选」，PDF 与相册里的图片、视频都可直接转发。
 4. 「设置」页可一键清除缓存，「提取加速」卡片显示当前选用的并发数、平均每张耗时与学习次数；「关于」卡片可「检查更新」。
-5. 点底部右侧「工具」打开玻璃工具面板，8 个常用文档工具：
+5. 点底部右侧「工具」打开玻璃工具面板，9 个常用工具：
+   - 打开资源库（直达 图库 · 视频库 · 文件）
    - 图片转 PDF、合并 PDF
    - 拆分 PDF（按页码提取，如 `1-3,5`；或逐页拆成独立 PDF）
    - 页面编辑（缩略图列表：左/右转、上移/下移、删除，另存为新 PDF，原文件保留）
@@ -79,17 +80,18 @@ Windows 版流程相同：粘贴链接 → 选输出目录 → 开始提取；�
 - CI 每次构建都用新的 debug 密钥签名，所以手机升级前要先卸载旧版。
 - 5.1 播放器是本地离线播放器：手势只在视频区域生效，横屏锁定仅在全屏下可用；倍速写入本机 `player_prefs`，如遇系统解码器不支持会保持原速播放；不包含 B 站弹幕 / 版权素材，也没有复制其专有代码或资源。
 - 5.2 分享面板只列出当前设备上能接收对应 MIME 的应用，最多显示 12 个；混合选择使用 `*/*` 时部分应用可能不出现在面板里，可改用「系统分享」；系统选择器界面由 Android 系统提供，接收方能否保存 / 转发取决于对方应用；应用只授予只读 URI 权限，不复制文件也不上传云端；图片查看器与视频播放器只分享当前打开的那个文件。
+- 5.4 的选择性下载只对同一作品的 2 张及以上图文弹出选择面板（单图作品直接下载）；缩略图读取失败时仍会显示带编号的占位方块，不影响勾选与下载；选中的图片保留作品中的原序号（例如只选第 2 张会保存为 `002.jpg`）。
 - 不要把 Cookie 或签名材料放进公开仓库、截图或日志。
 
 ## 开发
 
 ```bash
 python tests/test_douyin_gui.py                            # 桌面版测试，模拟会话，不访问抖音
-cd android && gradle :app:testDebugUnitTest --no-daemon    # 122 个 JVM 用例
+cd android && gradle :app:testDebugUnitTest --no-daemon    # 129 个 JVM 用例
 cd android && gradle :app:assembleDebug --no-daemon        # 产物 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-设备端测试（5.3 布局与模糊 3 项 + 5.2 分享 9 项 + 5.1 播放器 7 项 + 5.0 新功能 8 项 + 4.0 13 项 + 3.0 13 项 + 2.5 13 项 + 2.3 10 项 + 2.1 10 项 + 2.0 13 项 + 1.7 6 项，共 105 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
+设备端测试（5.4 工具迁移与选择性下载 4 项 + 5.3 布局与模糊 3 项 + 5.2 分享 9 项 + 5.1 播放器 7 项 + 5.0 新功能 8 项 + 4.0 13 项 + 3.0 13 项 + 2.5 13 项 + 2.3 10 项 + 2.1 10 项 + 2.0 13 项 + 1.7 6 项，共 109 项）和验收记录见 [android/README.md](android/README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 推送到 `main` 后 CI 依次跑单测、lint、构建，再把 APK 发布到 `android-debug` 预发布，并按 APK 里的版本号发布 `v<版本号>` 发行版。只改文档或 `LICENSE` 不会触发构建。
 

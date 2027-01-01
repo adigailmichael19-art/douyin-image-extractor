@@ -1,5 +1,25 @@
 # 更新记录
 
+## 5.4 - 2027-01-01
+
+### 变更
+
+- 工具入口归并：移除提取页原「工具」卡片（旧的 `pdf_button` / `open_gallery_button` 及其说明文案），提取页只保留链接输入、最近提取、访问与下载、任务进度与运行日志；所有文档工具统一从底部右下角「工具」玻璃面板进入。
+- 工具面板 9 项：在原有 8 个文档工具后新增「打开资源库」（`ToolCatalog.TOOL_LIBRARY`，字形「库」，副标题「图库 · 视频库 · 文件」），点按后面板收起并切入资源中心（恢复上次的图库 / 视频库 / 文件分段）；原提取页「图片转 PDF」与面板已有工具重复，直接由面板第一项承接；工具面板文案改为「常用文档处理与资源入口，点按即可使用」。
+- 访问与下载 · 选择性下载：`advanced_panel` 新增「选择性下载图文图片」复选框（`selective_download`）与说明文字，开关持久化到 `AppSettings`（`KEY_SELECTIVE_DOWNLOAD`，默认关闭）。开启后，遇到 2 张及以上图片的图文作品会在真正下载前暂停，弹出 `ImageSelectionSheet` 底部选择面板。
+- 图片选择面板：`dialog_image_select.xml` + `item_select_image.xml`，3 列缩略图网格，每格带序号角标（01、02…）、选中描边与圆形勾选徽标、未选中圆环；`Extractor.fetchThumbnail(candidates, targetPx)` 复用提取器的 Cookie / UA 连接按候选快速读取并采样解码缩略图（失败保留编号占位块，不阻塞选择与下载）；顶部提供 全选 / 清空 / 反选 与实时「已选 N / M 张」，底部「停止任务」与「下载所选 (N)」，网格高度按图片数自适应（1–3 行，7 张以上固定 3 行可滚动）；返回键等同停止任务。
+- 选择性保存：`Extractor.saveResult(result, root, logger, selectedImageIndices)` 新重载只下载选中的图片，保留作品中的原始序号（只选第 2 张保存为 `002.jpg`），未选图片不下载；`info.json` 额外记录 `selected_indices`（1 起始）与 `selected_image_count`；`SavedResult.total`、完成日志「图片完成: ok/total」与自动 PDF 只统计选中的图片；空选择直接拒绝并清理本次新建目录。`ImageSelection` 纯 Java 管理选择状态与升序索引。
+- 线程与取消：`MainActivity` 在提取工作线程中通过 `SelectionResponse` 等待主线程面板结果，按 100ms 轮询响应「停止任务」/ 停止按钮 / Activity 销毁；停止时关闭选择面板并让工作线程抛 `InterruptedException` 走原有「已停止」清理路径，不留下半成品作品目录或 PDF。
+- 版本号更新为 `5.4`（versionCode 20）；清理旧提取页工具卡遗留的 5 个字符串资源与按钮引用，Lint 22 warning（比 5.3 少 1 条）。
+
+### 验证
+
+- `gradle :app:testDebugUnitTest`：129 个用例全部通过（5.3 的 122 项 + 5.4 新增 7 项：`ImageSelectionTest` 4 项——默认全选、切换 / 设置 / 升序索引、清空 / 反选 / 全选、越界忽略与负数拒绝；`ExtractorTest` 3 项——只保存选中图片且保留原序号 `002.jpg`、`info.json` 记录 `selected_indices` / `selected_image_count`、日志按已选数量统计，空选择拒绝且清理目录，`resolveSelectedIndices` 排序去重与越界忽略）。
+- `gradle :app:lintDebug`：0 error / 22 warning（5.3 为 23 warning；清理旧工具卡 5 个未用字符串，新增布局告警已清掉）；`assembleDebug` / `assembleDebugAndroidTest` 成功，最终本地 debug APK 489,729 字节，aapt2 确认 versionCode 20 / versionName 5.4，SHA-256 `2c76f27b336ddb3f34df5b4f5edff271d38bc9955bc512db5d6bda269ee397f7`。
+- 设备端（Android 9 / API 28 x86 模拟器，双核、无 KVM 纯 CPU）：新增 `MainActivityV54InstrumentedTest` 4 项一次通过——`testExtractionToolsCardMovedIntoBottomToolSheet`（旧 `pdf_button` / `open_gallery_button` ID 不存在、工具面板 9 项、点「库 / 打开资源库」关闭面板并进入资源中心图库）、`testAdvancedPanelShowsPersistedSelectiveDownloadOption`（开关与说明可见、点击后持久化到设置、再点关闭）、`testSelectiveDownloadSavesOnlyChosenImage`（Mock 图文 2 张，点第一张取消选中 → 「下载所选 (1)」→ 确认后只保存 `002.jpg`、`001.jpg` 不存在、`info.json` 的 `selected_indices=[2]` / `selected_image_count=1`、自动 PDF 1 页、日志「选择性下载：已选 1 / 2 张图片」「图片完成: 1/1」）、`testStoppingWhileSelectingCancelsExtraction`（选择面板点「停止任务」后状态「已停止」、无作品目录与 PDF 残留、面板关闭）。回归：`MainActivityV53InstrumentedTest` 3、`ShareV52InstrumentedTest` 9、`MainActivityV50InstrumentedTest` 8、`MainActivityV40InstrumentedTest` 13、`MainActivityV30InstrumentedTest` 13、`MainActivityV25InstrumentedTest` 13、`MainActivityV23InstrumentedTest` 10、`MainActivityV21InstrumentedTest` 10、`MainActivityV2InstrumentedTest` 13、`MainActivityInstrumentedTest` 6，11 套共 102 项全部通过；`VideoPlayerV51InstrumentedTest` 7 项单独运行 7/7，设备端合计 109 项。
+- 首轮 V54 失败 2 项均为测试环境 / 夹具问题：新装模拟器未授权 `WRITE_EXTERNAL_STORAGE` 弹出系统授权框导致提取未开始，测试 `setUp` 通过 `pm grant` 授权后解决；Mock 纯色 JPEG 不足提取器 1 KB 风控阈值导致下载失败，把测试图改成带条纹的 480×640 图片（>2 KB）后通过，产品逻辑未改。
+- 模拟器界面核对（320×640、160dpi，浅色 + 深色）：提取页首屏只剩链接输入与「访问与下载」卡片，旧工具卡消失，「开始提取」仍完整固定在导航坞上方；展开「访问与下载」后滚动可见 Cookie、同时下载视频 MP4、选择性下载图文图片及说明；底部「工具」面板展开 9 个卡片在 320×640 内完整显示（含底部「库 / 打开资源库」），点按后进入资源中心图库；用 6 张 Mock 图文打开选择面板，缩略图全部加载、网格 2 行 3 列、取消第 1 张后显示「已选 5 / 6 张」「下载所选 (5)」，未选格圆环与选中格青色描边 / ✓ 清晰；`cmd uimode night yes` 下面板与深色提取页对比清晰，`cmd uimode night no` 恢复浅色。本轮未调用 DSH。
+
 ## 5.3 - 2027-01-01
 
 ### 修复

@@ -11,6 +11,7 @@ final class AppSettings {
     private static final String KEY_GALLERY_SORT = "gallery_sort_mode";
     private static final String KEY_VIDEOS_SORT = "videos_sort_mode";
     private static final String KEY_FILES_SORT = "files_sort_mode";
+    private static final String KEY_SELECTIVE_DOWNLOAD = "selective_download";
 
     private final SharedPreferences prefs;
 
@@ -53,5 +54,13 @@ final class AppSettings {
 
     void setFilesSort(ListQuery.SortMode mode) {
         prefs.edit().putString(KEY_FILES_SORT, mode.name()).apply();
+    }
+
+    boolean selectiveDownload() {
+        return prefs.getBoolean(KEY_SELECTIVE_DOWNLOAD, false);
+    }
+
+    void setSelectiveDownload(boolean value) {
+        prefs.edit().putBoolean(KEY_SELECTIVE_DOWNLOAD, value).apply();
     }
 }
