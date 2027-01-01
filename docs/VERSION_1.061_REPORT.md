@@ -149,7 +149,15 @@
 
 ### 3.2 GitHub Actions 发布验证（2027-01-02）
 
-<!-- CI_DATA_PENDING -->
+- 触发提交：`2f54a7cf28a885537cd84d336ac2da7aaa3b3343`（`ci(1.061): trigger Android build and release`；其前为 bootstrap workflow 推送的 1.061 功能提交 `32ce10f4afdecd475e119edcfa3b5aaf7dbcbd8e`，bootstrap run `53173540062` 耗时约 3 分 24 秒成功并自动删除 `bootstrap-omni-1.061` 分支）
+- 工作流：`Android APK`，run id `53174095911`（run #61），耗时 `2m 15s`，结论成功
+- Release：`v1.061`（标题「Omni 提取器 1.061」）与 `android-debug` 预发布（标题「Omni 调试版 APK」，版本 `1.061（versionCode 31）`）均已刷新
+- 下载地址：`https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.061/douyin-image-extractor-1.061.apk`
+- CI APK：**27,910,255 字节（约 27.91 MB / 26.62 MiB）**
+  - SHA-256：`0953ef0983f50c4c147adce3409cd794b4a8b09daf45a3bcef96d67322fcbae6`
+  - 签名证书 SHA-256：`3c2df2b1744eff27c07409541adf23e4a0d34fcf7120fb0df4135003ae4a0bd7`（Android Debug，每次 CI 证书不同，升级前需先卸载旧版）
+- 应用标签校验：`aapt2 dump badging` 确认 `application-label:'Omni'`、`versionCode='31'`、`versionName='1.061'`、`package name='com.douyin.extractor'`
+- 本地验收 APK 与 CI APK 字节数一致（27,910,255 字节），因签名/构建时间戳不同 SHA-256 不同（本地 `62f0ca05…`，CI `0953ef09…`），应用代码内容一致
 
 ## 4. 已知限制与后续建议
 
