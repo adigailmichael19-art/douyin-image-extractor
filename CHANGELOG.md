@@ -34,6 +34,7 @@
 - **体积**：本地 debug APK `49,160,671 → 49,189,343` 字节（+28,672 B，约 +0.03 MB），仍低于 50 MB；未新增字体/依赖，增量来自评论区抓取、分析 UI 与新接口代码。
 - **自动化验证**：JVM 单测 **232/232** 通过（`V1063ReleaseTest` 8 项 + `V1063CommentAnalysisTest` 14 项，替换旧 `V1062ReleaseTest` 并保留回归）；Lint **0 error / 64 warning**；`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` 通过。
 - **本地 APK 校验**：SHA-256 `54b196e82bf975ca20855bc96fecfe90873ad370c15e278d0126aee7f5f5765b`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='33'`、`versionName='1.063'`、`application-label:'Omni'`；详细报告见 `docs/VERSION_1.063_REPORT.md`。
+- **GitHub Actions 发布**：`Android APK` run #63 成功（2m 33s），发布 `v1.063` 并刷新 `android-debug`；CI APK **49,189,343 字节**（与本地 clean build 一致），SHA-256 `b893da64417ea4fc6922c157322b257ccfab417da9dfda7648f7bf1b16db3b7c`，证书 SHA-256 `126a0112ccf6f5c8fb931b6bb993fa8375bda4fb0ee119cae288d7932daf917b`；`aapt2` 确认 `versionCode='33'`、`versionName='1.063'`、`application-label:'Omni'`；资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.063/douyin-image-extractor-1.063.apk`。
 - **验证边界**：当前环境无 Android 模拟器/真机，未做设备端仪器测试；评论区抓取、短链跟随、Reddit/JSON-LD/DOM 解析与模型接口均通过 MockHttpServer 与纯 Java 单测验证，真实平台页面结构或风控变化可能影响线上结果。
 
 ## 1.062 - 2027-01-02

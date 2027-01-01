@@ -62,6 +62,7 @@
 - **构建**：`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` 通过。
 - **APK 体积**：本地 debug APK **49,189,343 字节**（约 49.19 MB / 46.91 MiB），比 1.062 的 49,160,671 字节增加 28,672 字节；未新增字体/依赖。
 - **本地 APK 静态校验**：`aapt2 dump badging` 确认 `package name='com.douyin.extractor' versionCode='33' versionName='1.063'`、`application-label:'Omni'`、`minSdk 24`、`targetSdk 34`；SHA-256 `54b196e82bf975ca20855bc96fecfe90873ad370c15e278d0126aee7f5f5765b`；本地 debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`。
+- **GitHub Actions 发布**：`Android APK` run #63 成功（2m 33s），发布 `v1.063` 并刷新 `android-debug` 预发布；CI APK **49,189,343 字节**（与本地 clean build 一致），SHA-256 `b893da64417ea4fc6922c157322b257ccfab417da9dfda7648f7bf1b16db3b7c`，证书 SHA-256 `126a0112ccf6f5c8fb931b6bb993fa8375bda4fb0ee119cae288d7932daf917b`；`aapt2` 确认 `package name='com.douyin.extractor' versionCode='33' versionName='1.063'`、`application-label:'Omni'`、`minSdk 24`、`targetSdk 34`；资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.063/douyin-image-extractor-1.063.apk`。
 
 ## 6. 验证边界与已知限制
 
