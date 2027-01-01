@@ -19,7 +19,7 @@
 - **JVM 单测**：**245/245** 通过（删除 `V110ReleaseTest` 10 项，新增 `V111ReleaseTest` 10 项替换：版本 `1.11/35`、顶栏三段常量与标题、抖音风格源码断言（主题取色与 `blendColors` 混色）、页签映射与 Intent flags、`activity_main.xml` 层级与 52dp 高度、旧入口无残留、`MainActivity` 顶栏/`onNewIntent`/`ToolSheetController` 根容器、`DocumentToolsActivity` 顶栏与 WPS 功能回归、`CommentAnalysisActivity` 顶栏与 1.051 返回按钮/本地模型接线回归、单字体/tessdata_best/libomni_llm.so/模型目录回归、无硬编码 API Key；1.10 的 `V110LocalModelTest` 11 项保留）。
 - **Lint**：**0 error / 66 warning**（1.10 为 0 error / 68 warning，无新增 warning）；clean `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac` 通过（54 tasks，41s）。
 - **本地 debug APK**：56,636,205 字节（约 54.01 MiB / 56.64 MB），SHA-256 `fce69d11e1060910d63db606585156479df55a0de74ab6cb1cbe4502c882cfe6`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='35'`、`versionName='1.11'`、`application-label:'Omni'`、`minSdk 24`、`targetSdk 34`；APK 内 `NotoSansSC-Regular.otf` 8,331,336 B、`chi_sim.traineddata` 13,077,423 B、`eng.traineddata` 15,400,601 B、`lib/arm64-v8a/libomni_llm.so` 7,406,296 B 均未变。
-- **GitHub Actions 发布**：待回填。
+- **GitHub Actions 发布**：`Android APK` run #65（2m 58s）成功，发布 `v1.11` 并刷新 `android-debug`；CI APK 56,636,205 字节、SHA-256 `b1f2fdbc20f292f98dbcd24869fb788a7eb93f08450a6a296e146aa0f9a8e985`、证书 SHA-256 `205c45e90a35b3560a859c694b5830c73bd971526c4a5a608b285944f223f011`；资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.11/douyin-image-extractor-1.11.apk`。
 - **验证边界**：当前环境无 Android 模拟器 / 真机，未执行设备端仪器测试与真机截图/触控验收；顶部栏视觉与切换基于源码、JVM 单测与静态校验，不声称已完成真机验证。
 
 ## 1.10 - 2027-01-02
