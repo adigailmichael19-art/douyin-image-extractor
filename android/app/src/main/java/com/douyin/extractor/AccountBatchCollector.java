@@ -62,12 +62,20 @@ final class AccountBatchCollector {
                     throw e;
                 } catch (Exception e) {
                     lastError = e;
-                    if (attempt < attempts) {
+                    boolean retryable = AccountFetchException.isRetryable(e);
+                    if (attempt < attempts && retryable) {
                         if (logger != null) {
                             logger.log("分页加载失败，第 " + (attempt + 1) + " 次重试: "
                                     + reason(e));
                         }
-                        Thread.sleep(Math.min(600L, 150L * attempt));
+                        // Exponential backoff capped at 1.5s; interruptible so
+                        // "stop" never waits for the whole delay.
+                        Thread.sleep(Math.min(1500L, 200L * (1L << Math.min(3, attempt - 1))));
+                    } else {
+                        if (attempt < attempts && logger != null) {
+                            logger.log("分页错误不可重试，停止翻页: " + reason(e));
+                        }
+                        break;
                     }
                 }
             }

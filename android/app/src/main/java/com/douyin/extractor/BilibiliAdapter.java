@@ -307,7 +307,7 @@ final class BilibiliAdapter {
                                    Config config, Extractor.Logger logger) throws Exception {
         String mid = parseMid(link);
         if (mid.isEmpty()) {
-            throw new Extractor.ExtractorException("无法从链接中解析 B 站 UP 主 mid");
+            throw new AccountFetchException("无法从链接中解析 B 站 UP 主 mid", false);
         }
         int page;
         try {
@@ -321,13 +321,16 @@ final class BilibiliAdapter {
         HttpResponse resp = get(config.apiBase + "/x/space/arc/search?" + query,
                 cookie, config, config.spaceBase + "/" + mid, logger);
         if (resp.code >= 400) {
-            throw new Extractor.ExtractorException("B 站 UP 主投稿请求失败: HTTP " + resp.code);
+            boolean retryable = resp.code == 408 || resp.code == 425
+                    || resp.code == 429 || resp.code >= 500;
+            throw new AccountFetchException("B 站 UP 主投稿请求失败: HTTP " + resp.code,
+                    retryable);
         }
         JSONObject root = new JSONObject(resp.body);
         int code = root.optInt("code", -1);
         if (code != 0) {
-            throw new Extractor.ExtractorException("B 站 UP 主投稿公开接口不可用 (code="
-                    + code + "): " + root.optString("message", ""));
+            throw new AccountFetchException("B 站 UP 主投稿公开接口不可用 (code="
+                    + code + "): " + root.optString("message", ""), false);
         }
         JSONObject data = root.optJSONObject("data");
         JSONObject list = data == null ? null : data.optJSONObject("list");

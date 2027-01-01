@@ -33,6 +33,13 @@ public class AccountCrawlV100Test {
     private final AtomicInteger biliFailRemaining = new AtomicInteger();
     private final AtomicInteger biliPage1Requests = new AtomicInteger();
     private final AtomicInteger biliPage2Requests = new AtomicInteger();
+    private final AtomicInteger douyin403Requests = new AtomicInteger();
+    private final AtomicInteger douyin429Requests = new AtomicInteger();
+    private final AtomicInteger douyinStatusRequests = new AtomicInteger();
+    private final AtomicInteger douyinHtmlRequests = new AtomicInteger();
+    private volatile String lastDouyinQuery = "";
+    private volatile String lastDouyinReferer = "";
+    private volatile String lastDouyinAccept = "";
     private volatile boolean biliRiskControl = false;
 
     @Before
@@ -42,6 +49,13 @@ public class AccountCrawlV100Test {
         biliFailRemaining.set(0);
         biliPage1Requests.set(0);
         biliPage2Requests.set(0);
+        douyin403Requests.set(0);
+        douyin429Requests.set(0);
+        douyinStatusRequests.set(0);
+        douyinHtmlRequests.set(0);
+        lastDouyinQuery = "";
+        lastDouyinReferer = "";
+        lastDouyinAccept = "";
         biliRiskControl = false;
         server = new MockHttpServer(this::handle);
         base = server.baseUrl();
@@ -72,7 +86,45 @@ public class AccountCrawlV100Test {
         }
         String secUid = query(request.query, "sec_uid");
         String cursor = query(request.query, "max_cursor");
+        lastDouyinQuery = request.query;
+        lastDouyinReferer = request.header("referer");
+        lastDouyinAccept = request.header("accept");
         try {
+            if ("SEC_403".equals(secUid)) {
+                douyin403Requests.incrementAndGet();
+                return MockHttpServer.Response.of(403, "application/json",
+                        "{\"status_code\":403,\"status_msg\":\"forbidden\"}");
+            }
+            if ("SEC_429".equals(secUid)) {
+                if (douyin429Requests.incrementAndGet() == 1) {
+                    return MockHttpServer.Response.of(429, "text/plain", "too many requests");
+                }
+                JSONObject root = new JSONObject();
+                root.put("status_code", 0);
+                root.put("aweme_list", new JSONArray().put(noteAweme("7800000000000000401", 1)));
+                root.put("has_more", 0);
+                root.put("max_cursor", 0);
+                return MockHttpServer.Response.of(200, "application/json", root.toString());
+            }
+            if ("SEC_STATUS".equals(secUid)) {
+                douyinStatusRequests.incrementAndGet();
+                JSONObject root = new JSONObject();
+                root.put("status_code", 8);
+                root.put("status_msg", "账号作品需要验证");
+                return MockHttpServer.Response.of(200, "application/json", root.toString());
+            }
+            if ("SEC_HTML".equals(secUid)) {
+                douyinHtmlRequests.incrementAndGet();
+                return MockHttpServer.Response.of(200, "text/html; charset=utf-8",
+                        "<html><body>captcha verify</body></html>");
+            }
+            if ("SEC_PARAMS".equals(secUid)) {
+                JSONObject root = new JSONObject();
+                root.put("status_code", 0);
+                root.put("aweme_list", new JSONArray());
+                root.put("has_more", 0);
+                return MockHttpServer.Response.of(200, "application/json", root.toString());
+            }
             JSONObject root = new JSONObject();
             root.put("status_code", 0);
             JSONArray list = new JSONArray();
@@ -278,7 +330,7 @@ public class AccountCrawlV100Test {
                 byId.get("7800000000000000032").sourceUrl);
         assertEquals("账号作者", byId.get("7800000000000000031").author);
         assertEquals(2, byId.get("7800000000000000031").imageCandidates.size());
-        assertTrue("第一页 503 应触发第二次请求: " + logs, logs.toString().contains("第 2 次请求"));
+        assertTrue("第一页 503 应由分页收集器重试: " + logs, logs.toString().contains("第 2 次重试"));
         assertEquals("1 次 503 + 3 页成功 = 4 次请求", 4, douyinRequests.get());
     }
 
@@ -402,11 +454,13 @@ public class AccountCrawlV100Test {
                 cursor -> BilibiliAdapter.listAccount(
                         "https://space.bilibili.com/98765/video", cursor, 2,
                         "", config, message -> riskLogs.add(message)),
-                3, 0, message -> riskLogs.add(message), () -> false);
+                3, 2, message -> riskLogs.add(message), () -> false);
         assertEquals("第一页成功、第二页风控后停止", 1, risk.pagesLoaded);
         assertEquals(2, risk.items.size());
         assertTrue("应带出 -412 错误: " + risk.error, risk.error.contains("-412"));
         assertTrue(riskLogs.toString().contains("账号分页获取失败"));
+        assertTrue("风控错误不可重试: " + riskLogs, riskLogs.toString().contains("不可重试"));
+        assertEquals("第二页 -412 只请求 1 次（含前一轮共 2 次）", 2, biliPage2Requests.get());
 
         assertEquals("98765", BilibiliAdapter.parseMid("https://space.bilibili.com/98765/video"));
         assertTrue(TaskQueue.isAccountLink("https://space.bilibili.com/98765/video"));
@@ -447,5 +501,66 @@ public class AccountCrawlV100Test {
         assertEquals("7800000000000000032", added.get(0).id);
         assertEquals("video", added.get(0).kind);
         assertEquals("账号作者", added.get(0).author);
+    }
+    @Test
+    public void douyinAccountRequestUsesStandardParamsAndHeaders() throws Exception {
+        Extractor extractor = douyinExtractor();
+        AccountPage page = extractor.fetchAccountPage(
+                "https://www.douyin.com/user/SEC_PARAMS", "123", 25, message -> {
+                });
+        assertEquals(0, page.items.size());
+        assertTrue(lastDouyinQuery, lastDouyinQuery.contains("sec_uid=SEC_PARAMS"));
+        assertTrue(lastDouyinQuery, lastDouyinQuery.contains("count=25"));
+        assertTrue(lastDouyinQuery, lastDouyinQuery.contains("max_cursor=123"));
+        assertTrue(lastDouyinQuery, lastDouyinQuery.contains("aid=1128"));
+        assertEquals("https://www.douyin.com/user/SEC_PARAMS", lastDouyinReferer);
+        assertTrue(lastDouyinAccept.contains("application/json"));
+    }
+
+    @Test
+    public void douyinAccountRetryClassificationAvoidsRequestAmplification() throws Exception {
+        Extractor extractor = douyinExtractor();
+        // 403 is non-retryable: only one request even with retries=2.
+        List<String> logs403 = new ArrayList<>();
+        AccountBatchCollector.CollectResult forbidden = AccountBatchCollector.collect(
+                cursor -> extractor.fetchAccountPage(
+                        "https://www.douyin.com/user/SEC_403", cursor, 20,
+                        message -> logs403.add(message)),
+                3, 2, message -> logs403.add(message), () -> false);
+        assertEquals(1, douyin403Requests.get());
+        assertTrue(forbidden.error.contains("HTTP 403"));
+        assertEquals(0, forbidden.items.size());
+        assertTrue("403 不应重试: " + logs403, logs403.toString().contains("不可重试"));
+
+        // 429 is retryable once and then succeeds.
+        List<String> logs429 = new ArrayList<>();
+        AccountBatchCollector.CollectResult limited = AccountBatchCollector.collect(
+                cursor -> extractor.fetchAccountPage(
+                        "https://www.douyin.com/user/SEC_429", cursor, 20,
+                        message -> logs429.add(message)),
+                3, 2, message -> logs429.add(message), () -> false);
+        assertEquals(2, douyin429Requests.get());
+        assertEquals("", limited.error);
+        assertEquals(1, limited.items.size());
+        assertEquals("7800000000000000401", limited.items.get(0).id);
+        assertTrue(logs429.toString().contains("第 2 次重试"));
+
+        // Business status_code != 0 is non-retryable.
+        AccountBatchCollector.CollectResult status = AccountBatchCollector.collect(
+                cursor -> extractor.fetchAccountPage(
+                        "https://www.douyin.com/user/SEC_STATUS", cursor, 20, message -> {
+                        }),
+                3, 2, null, () -> false);
+        assertEquals(1, douyinStatusRequests.get());
+        assertTrue(status.error.contains("status_code=8"));
+
+        // HTML verification page is reported clearly and not retried or bypassed.
+        AccountBatchCollector.CollectResult html = AccountBatchCollector.collect(
+                cursor -> extractor.fetchAccountPage(
+                        "https://www.douyin.com/user/SEC_HTML", cursor, 20, message -> {
+                        }),
+                3, 2, null, () -> false);
+        assertEquals(1, douyinHtmlRequests.get());
+        assertTrue(html.error.contains("验证内容"));
     }
 }

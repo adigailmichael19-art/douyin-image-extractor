@@ -54,7 +54,7 @@ public final class Extractor {
         void log(String message);
     }
 
-    public static final class ExtractorException extends Exception {
+    public static class ExtractorException extends Exception {
         public ExtractorException(String message) {
             super(message);
         }
@@ -1119,38 +1119,56 @@ public final class Extractor {
         if (secUid.isEmpty()) {
             throw new ExtractorException("无法从链接中解析抖音用户 sec_uid");
         }
+        checkStopped();
         ensureVisitorCookies(logger);
         String count = String.valueOf(Math.max(1, Math.min(limit, 35)));
         String maxCursor = cursor == null || cursor.isEmpty() ? "0" : cursor;
+        // 1.01: 公共 Web 接口标准参数 + Referer/Origin，并减少多页抓取的请求放大。
         String url = config.accountApi + "?sec_uid="
                 + URLEncoder.encode(secUid, "UTF-8") + "&count=" + count
-                + "&max_cursor=" + URLEncoder.encode(maxCursor, "UTF-8");
-        FetchResult fetched = null;
-        String lastError = "";
-        for (int attempt = 0; attempt <= 2; attempt++) {
-            checkStopped();
-            logger.log("  读取账号作品第 " + (attempt + 1) + " 次请求");
-            try {
-                fetched = fetch(url, config.mobileUa, config.timeoutMs);
-                if (fetched.statusCode < 400) {
-                    break;
-                }
-                lastError = "HTTP " + fetched.statusCode;
-            } catch (IOException e) {
-                lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            }
-            if (attempt < 2) {
-                Thread.sleep(250L * (attempt + 1));
-            }
+                + "&max_cursor=" + URLEncoder.encode(maxCursor, "UTF-8")
+                + "&aid=1128";
+        logger.log("  读取账号作品: cursor=" + maxCursor + " count=" + count);
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Accept", "application/json, text/plain, */*");
+        headers.put("Referer", "https://www.douyin.com/user/" + secUid);
+        headers.put("Origin", "https://www.douyin.com");
+        FetchResult fetched;
+        try {
+            fetched = fetch(url, config.mobileUa, config.timeoutMs, headers);
+        } catch (IOException e) {
+            String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            throw new AccountFetchException("账号作品接口请求失败: " + message, true, e);
         }
-        if (fetched == null || fetched.statusCode >= 400) {
-            throw new ExtractorException("账号作品接口请求失败: " + lastError);
+        checkStopped();
+        if (fetched.statusCode >= 400) {
+            boolean retryable = fetched.statusCode == 408 || fetched.statusCode == 425
+                    || fetched.statusCode == 429 || fetched.statusCode >= 500;
+            throw new AccountFetchException("账号作品接口请求失败: HTTP "
+                    + fetched.statusCode, retryable);
         }
-        JSONObject data = new JSONObject(fetched.body);
+        String body = fetched.body == null ? "" : fetched.body.trim();
+        if (body.isEmpty()) {
+            throw new AccountFetchException(
+                    "账号作品接口返回为空（可能被风控拦截），请稍后重试或在高级选项填写 Cookie",
+                    true);
+        }
+        if (body.startsWith("<")) {
+            throw new AccountFetchException(
+                    "账号作品接口返回网页/验证内容（可能被风控拦截），请稍后重试或在高级选项填写 Cookie",
+                    false);
+        }
+        JSONObject data;
+        try {
+            data = new JSONObject(body);
+        } catch (JSONException parseError) {
+            throw new AccountFetchException(
+                    "账号作品接口返回非 JSON 数据（可能被风控拦截），请稍后重试", true, parseError);
+        }
         int statusCode = data.optInt("status_code", 0);
         if (statusCode != 0) {
-            throw new ExtractorException("账号作品接口不可用 (status_code=" + statusCode + ") "
-                    + data.optString("status_msg", ""));
+            throw new AccountFetchException("账号作品接口不可用 (status_code=" + statusCode + ") "
+                    + data.optString("status_msg", ""), false);
         }
         AccountPage page = new AccountPage();
         Set<String> seen = new LinkedHashSet<>();
@@ -1357,12 +1375,22 @@ public final class Extractor {
     }
 
     private FetchResult fetch(String url, String ua, int timeoutMs) throws IOException {
+        return fetch(url, ua, timeoutMs, null);
+    }
+
+    private FetchResult fetch(String url, String ua, int timeoutMs,
+                              Map<String, String> extraHeaders) throws IOException {
         HttpURLConnection connection = null;
         try {
             connection = openConnection(url, ua, timeoutMs);
             // Share pages are large HTML documents; gzip cuts their transfer size
             // substantially on mobile networks (readAll handles the decoded stream).
             connection.setRequestProperty("Accept-Encoding", "gzip");
+            if (extraHeaders != null) {
+                for (Map.Entry<String, String> header : extraHeaders.entrySet()) {
+                    connection.setRequestProperty(header.getKey(), header.getValue());
+                }
+            }
             int code = connection.getResponseCode();
             absorbCookies(connection);
             InputStream raw = code >= 400

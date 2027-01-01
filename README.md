@@ -4,7 +4,7 @@
 
 ## 安装与运行
 
-- Android 7.0+：[v1.00 APK](https://github.com/adigailmichael19-art/omnimedia-extractor/releases/download/v1.00/douyin-image-extractor-1.00.apk)（versionCode 23，约 1.05 MB，内置 jsoup / commonmark-java / Apache Commons 文档处理库；版本号重置为 1.00，versionCode 继续递增以支持覆盖升级）· [android-debug 预发布](https://github.com/adigailmichael19-art/omnimedia-extractor/releases/tag/android-debug)
+- Android 7.0+：[v1.01 APK](https://github.com/adigailmichael19-art/omnimedia-extractor/releases/download/v1.01/douyin-image-extractor-1.01.apk)（versionCode 24，约 1.05 MB，内置 jsoup / commonmark-java / Apache Commons 文档处理库；版本号重置为 1.0x 系列，versionCode 继续递增以支持覆盖升级）· [android-debug 预发布](https://github.com/adigailmichael19-art/omnimedia-extractor/releases/tag/android-debug)
 
 网页版 / 后端（Python 3.12+，仅使用标准库 HTTP 服务；依赖仅 `requests` 与 `Pillow`）：
 
@@ -58,6 +58,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 - [调研与许可证记录（含 7.0 开源文档处理库）](docs/RESEARCH.md)
 - [7.0 升级说明与验收](docs/UPGRADE_7.0_REPORT.md)
 - [1.00 账号抓取修复、图片预览与验收](docs/VERSION_1.00_REPORT.md)
+- [1.01 抖音账号爬取优化与验收](docs/VERSION_1.01_REPORT.md)
 - [6.0 性能与动画优化记录](docs/PERFORMANCE.md)
 - [微信接入可行性研究与最小实现](docs/WECHAT_FEASIBILITY.md)
 - [6.0 中文交付报告](docs/DELIVERY_REPORT.md)
@@ -71,7 +72,7 @@ python3 -m unittest discover -s tests -p 'test_media_core.py' -v   # 统一核�
 python3 -m unittest discover -s tests -p 'test_server.py' -v       # API / 静态网页 / 通用链接 / 微信边界 10 项
 python3 -m unittest discover -s tests -p 'test_douyin_gui.py' -v   # 桌面版旧兼容测试
 python3 tools/bench_download.py --json-out docs/PERFORMANCE.json   # 下载性能对比基准
-cd android && gradle :app:testDebugUnitTest --no-daemon            # JVM 158 项
+cd android && gradle :app:testDebugUnitTest --no-daemon            # JVM 160 项
 ```
 
 设备端测试（Android 9 / API 28 模拟器）与验收记录见 [android/README.md](android/README.md) 与 [docs/DELIVERY_REPORT.md](docs/DELIVERY_REPORT.md)。

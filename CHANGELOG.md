@@ -1,5 +1,21 @@
 # 更新记录
 
+## 1.01 - 2027-01-01
+
+### 抖音账号爬取优化
+
+- **账号分页请求规范化**：抖音账号接口请求补充标准公共参数 `aid=1128` 与 `Accept: application/json, text/plain, */*`、`Referer: https://www.douyin.com/user/<sec_uid>`、`Origin: https://www.douyin.com` 请求头，复用 gzip 与 Cookie；Python `DouyinAdapter.list_account()` 同步补齐。仅访问公开接口，不生成或绕过平台签名/风控。
+- **消除请求放大**：移除 `Extractor.fetchAccountPage()` 内部 3 次重试，改由 `AccountBatchCollector` 统一重试（最多 3 次），最坏情况每页请求数由 9 次降至 3 次。
+- **错误分类与指数退避**：新增 `AccountFetchException`（`retryable` 标记）。网络 IO、HTTP 408/425/429/5xx 可重试，退避 200ms → 400ms → 800ms（上限 1.5s，可被停止中断）；HTTP 403/404/412、业务 `status_code != 0`、HTML 验证页/风控页等不可重试，单次请求即停止并输出明确原因。B 站账号分页同步使用相同分类（如 -412 风控不重试）。
+- **响应健壮性**：空响应、HTML 验证/拦截页、非 JSON 响应、业务错误码分别给出可理解错误信息；仍坚持不绕过登录、验证码、付费或风控。
+- **测试**：`AccountCrawlV100Test` 扩展为 **8 项**（新增请求参数与请求头校验、403/429/业务错误码/HTML 验证页重试分类与请求次数断言、B 站 -412 不重试断言）。
+
+### 验证
+
+- Python：`test_media_core.py` **19/19**、`test_server.py` **10/10** 通过。
+- Android JVM：**160/160** 通过；Lint **0 error / 37 warning**；`assembleDebug` / `assembleDebugAndroidTest` 成功。
+- 发布：@@CI_APK@@
+
 ## 1.00 - 2027-01-01
 
 > 版本号按要求重置为 `1.00`；`versionCode` 保持递增为 `23`（高于 7.0 的 22），确保已有 7.0 安装包可覆盖升级。`applicationId`、包名与签名配置未改。

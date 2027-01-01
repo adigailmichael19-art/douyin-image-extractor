@@ -357,12 +357,20 @@ class DouyinAdapter(PlatformAdapter):
             "sec_uid": sec_uid,
             "count": max(1, min(int(limit), 35)),
             "max_cursor": str(cursor) if cursor not in (None, "") else "0",
+            "aid": "1128",
         }
         if log:
             log(f"读取抖音账号作品: {sec_uid} cursor={params['max_cursor']}")
         try:
-            data = client.get_json(self.account_api, params=params,
-                                   headers={"User-Agent": UA_MOBILE}, retries=2)
+            data = client.get_json(
+                self.account_api, params=params,
+                headers={
+                    "User-Agent": UA_MOBILE,
+                    "Accept": "application/json, text/plain, */*",
+                    "Referer": f"https://www.douyin.com/user/{sec_uid}",
+                    "Origin": "https://www.douyin.com",
+                },
+                retries=2)
         except FetchError as exc:
             raise MediaError(f"账号作品接口请求失败: {exc}") from exc
         if not isinstance(data, dict):
