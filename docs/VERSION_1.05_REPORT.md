@@ -42,13 +42,18 @@
   - 内容校验：仅含 `NotoSansSC-Regular.otf` 一套字体；含 `lib/arm64-v8a` 与 `lib/armeabi-v7a` 共 8 个 Tesseract/Leptonica `.so` 及 `assets/tessdata` 中英文模型。
 - 设备端仪器测试：当前环境无可用 Android 模拟器，OCR 原生识别与图片选择流程未在真机运行验证；已通过单测、Lint、构建与 `aapt2` 静态校验。
 
-### 2.2 GitHub Actions 发布验证
+### 2.2 GitHub Actions 发布验证（2027-01-01）
 
-- 触发提交：待回填
-- 工作流：待回填
-- Release：待回填
-- CI APK 大小 / SHA-256 / 签名证书：待回填
-- 应用标签校验：待回填
+- 触发提交：`e0e96395a5bc2705f318e1ba55060451feefa5f8`（`ci(1.05): trigger Android build and release`，其前为 GitHub Actions bootstrap 提交的 1.05 内容提交）
+- 工作流：`Android APK`，run id `53121266975`（run #57），耗时 `2m 29s`，结论成功
+- Release：`v1.05`（标题「Omni 提取器 1.05」）与 `android-debug` 预发布（标题「Omni 调试版 APK」）均已刷新
+- 下载地址：`https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.05/douyin-image-extractor-1.05.apk`
+- CI APK：**27,885,679 字节（约 27.89 MB / 26.59 MiB）**
+  - SHA-256：`32996808f97291b77db4fd8d2a6f342b53f6dca74846d0ecc3cc2df4b18a9034`
+  - 签名证书 SHA-256：`924e3d267b95d514f2fbfabd50a6e89bc617fdd7c9e0f3dd5a2ca0b84b6211c9`（Android Debug，每次 CI 证书不同，升级前需先卸载旧版）
+- 应用标签校验：`aapt2 dump badging` 确认 `application-label:'Omni'`、`versionCode='27'`、`versionName='1.05'`
+- APK 组成校验：仅含 `assets/fonts/NotoSansSC-Regular.otf` 一套字体；含 `lib/arm64-v8a` 与 `lib/armeabi-v7a` 共 8 个 `.so` 及 `assets/tessdata` 中英文模型与许可证。
+- 本地验收 APK 与 CI APK 字节数一致（27,885,679 字节），因签名/构建时间戳不同 SHA-256 不同（本地 `422a9142…`），应用内容一致。
 
 ## 3. 已知限制与后续建议
 
