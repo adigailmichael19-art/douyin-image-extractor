@@ -14,8 +14,8 @@ import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 
-/** 1.062 发布基线：版本号、WPS 级文档工作台、tessdata_best OCR、单字体与既有交互回归。 */
-public class V1062ReleaseTest {
+/** 1.063 发布基线：版本号、评论区文字可见性、独立文字分析大模型接口、既有 WPS/OCR/单字体回归。 */
+public class V1063ReleaseTest {
 
     @Test
     public void wheelPlatformsHaveThemeColorsAndIcons() {
@@ -90,9 +90,9 @@ public class V1062ReleaseTest {
     }
 
     @Test
-    public void releaseVersionIs1062() {
-        assertEquals("1.062", BuildConfig.VERSION_NAME);
-        assertEquals(32, BuildConfig.VERSION_CODE);
+    public void releaseVersionIs1063() {
+        assertEquals("1.063", BuildConfig.VERSION_NAME);
+        assertEquals(33, BuildConfig.VERSION_CODE);
     }
 
     @Test

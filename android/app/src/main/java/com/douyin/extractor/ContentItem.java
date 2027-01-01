@@ -17,6 +17,7 @@ final class ContentItem {
     static final String PLATFORM_GENERIC = "generic";
     static final String PLATFORM_XGIF = "xgif";
     static final String PLATFORM_YOUTUBE = "youtube";
+    static final String PLATFORM_REDDIT = "reddit";
 
     static final String KIND_NOTE = "note";
     static final String KIND_VIDEO = "video";

@@ -1,5 +1,41 @@
 # 更新记录
 
+## 1.063 - 2027-01-02
+
+> 版本 `1.063`（`versionCode 33`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；未新增依赖与字体，仍是唯一一套 Noto Sans SC；包大小不限，本次仅因功能代码增加约 28 KB，APK 为 49.19 MB。
+
+### 评论区分析：修复“输入链接但看不到文字”
+
+- **显式可读配色**：`CommentAnalysisActivity` 整体改为固定浅色背景（`#F4F6FB`）+ 深色文字（`#0F172A`），输入框、提示文字、状态行与报告区都显式设置文字色/提示色，避免深色主题或部分 ROM 下白底白字/白底浅灰字导致“输入链接后看不到任何文字”。
+- **抓取过程反馈**：点击抓取后自动收起软键盘并滚动到报告区；状态行用主色/危险色区分进行中、成功与失败；抓取失败不再只弹 Toast，而是把失败原因与 5 条排查建议直接写进大报告区（输入区也保持可见文字）。
+- **常用操作补齐**：新增「粘贴」从剪贴板取链接、「保存」（写入应用文档目录）、「复制报告」、「导出 AI 数据」（保存结构化 JSON）；报告区可编辑，顶部显示当前文字分析引擎说明。
+
+### 评论抓取覆盖与稳定性
+
+- **更稳的链接识别**：支持从分享文案中提取首个链接并去掉尾部中英文标点；支持裸 `BV` 号 / `av` 号；遇到 `b23.tv`、`bili2233.cn` 等短链时自动跟随最多 6 跳重定向，拿到真实视频页后再解析。
+- **B 站公开评论**：保留主评论接口并显式请求置顶/热门评论（`data.top` / `data.hots`，兼容对象或数组），解析嵌套回复最多 3 层，并可选展开楼中楼（`reply/reply`，默认可配置并发线程 4、每线程最多 20 条）；`view` 接口被风控/限流/缺字段时回退到公开视频页 HTML 获取标题与 `aid`；错误码 12002/12009 等给出明确中文提示。
+- **Reddit 公开评论**：识别 Reddit 帖子链接，通过公开 `/comments/<id>.json` 接口递归读取嵌套评论与楼中楼，跳过 `[deleted]` / `[removed]`；非 JSON 响应（如登录墙/风控页）直接给出明确失败原因，不伪造空成功。
+- **通用网页评论**：解析页面 JSON-LD 的 `Comment` / `UserComments`，再结合页面上可见的评论正文选择器（`comment-content` / `comment-body` / `review-text` 等）与通用 `comment` 容器回退抽取，避免 JSON-LD 与 DOM 重复；提取作者、点赞数（支持“万/w/k/m”）、时间与父评论 ID；页面确无静态评论时报告明确说明“需要登录/动态加载/无公开评论”及排查建议。
+- **平台字段**：`CommentItem` 新增 `parentId`、`platform` 与 `isReply()`；`CommentFetcher.Result` 新增 `resolvedUrl` 与 `strategy`，报告会显示实际平台与抓取方式。
+
+### 评论区分析能力提升
+
+- **完整文字展示**：报告新增「完整评论摘录」，最多展示 100 条按热度排序的评论正文（含作者、点赞、时间与楼中楼标识），保证用户输入链接后不仅看到统计数字，还能直接看到评论文字。
+- **情感与关键词**：情感词典支持否定词翻转与表情符号，过滤中性寒暄；停用词/停用字扩充；关键词按出现文档数与频次排序；识别「讨论主题」（最多 4 个）与「高频提问」（最多 5 条，按点赞/频次排序）。
+- **报告结构**：概览（评论数、回复/楼中楼数、提问数、情感占比、平均长度）、讨论主题、高频关键词、代表性热评 Top5、高频提问、完整评论摘录，以及下个版本文字分析大模型的数据契约说明；兼容旧版 `buildReport` 调用与旧字段。
+
+### 为下个版本独立文字分析大模型预留接口
+
+- **`TextAnalysisContract`（Schema v1.0 / Prompt v1）**：定义最多 80 条评论、单条最多 500 字、总字符预算 18,000 的结构化请求 JSON：`schema_version`、`prompt_version`、来源信息、统计指标、抽样信息、评论样本、system/user 提示词与输出 JSON Schema；供下一版接入独立文字分析模型直接复用。
+- **`TextAnalysisBackend` + `TextAnalysisEngine`**：可插拔模型后端接口（`id / modelName / isAvailable / analyze`）；引擎默认使用离线规则（`offline-rules-1.063`），支持运行时注册模型后端，模型不可用或抛异常时自动回退离线规则并保留失败说明；`TextAnalysisResult` 容错解析模型返回的 JSON（兼容 ```json 代码块与对象数组），输出「文字分析大模型」报告段落与风险标志、建议等字段。
+
+### APK、测试与构建
+
+- **体积**：本地 debug APK `49,160,671 → 49,189,343` 字节（+28,672 B，约 +0.03 MB），仍低于 50 MB；未新增字体/依赖，增量来自评论区抓取、分析 UI 与新接口代码。
+- **自动化验证**：JVM 单测 **232/232** 通过（`V1063ReleaseTest` 8 项 + `V1063CommentAnalysisTest` 14 项，替换旧 `V1062ReleaseTest` 并保留回归）；Lint **0 error / 64 warning**；`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` 通过。
+- **本地 APK 校验**：SHA-256 `54b196e82bf975ca20855bc96fecfe90873ad370c15e278d0126aee7f5f5765b`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='33'`、`versionName='1.063'`、`application-label:'Omni'`；详细报告见 `docs/VERSION_1.063_REPORT.md`。
+- **验证边界**：当前环境无 Android 模拟器/真机，未做设备端仪器测试；评论区抓取、短链跟随、Reddit/JSON-LD/DOM 解析与模型接口均通过 MockHttpServer 与纯 Java 单测验证，真实平台页面结构或风控变化可能影响线上结果。
+
 ## 1.062 - 2027-01-02
 
 > 版本 `1.062`（`versionCode 32`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体，未新增 Maven / 原生依赖；APK 上升至约 49.16 MB（≤50 MB 预算），增量 99.7% 来自 OCR 模型升级。
