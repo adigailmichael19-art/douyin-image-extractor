@@ -22,6 +22,7 @@ import java.util.concurrent.Future;
 import java.util.zip.GZIPInputStream;
 import java.net.URL;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -68,11 +69,16 @@ public final class Extractor {
         public String kind = "video";
         public String desc = "";
         public String author = "";
+        public String authorId = "";
         public String sourceUrl = "";
         public List<String> imageUrls = new ArrayList<>();
         public List<List<String>> imageCandidates = new ArrayList<>();
         public List<String> videoCandidates = new ArrayList<>();
         public String videoUrl = "";
+        public List<String> audioCandidates = new ArrayList<>();
+        public String musicTitle = "";
+        public String musicAuthor = "";
+        public long durationMs = 0L;
     }
 
     /**
@@ -83,12 +89,19 @@ public final class Extractor {
     public static final class SavedResult {
         public final File saveDir;
         public final List<File> imageFiles;
+        public final List<File> audioFiles;
         public final int ok;
         public final int total;
 
         public SavedResult(File saveDir, List<File> imageFiles, int ok, int total) {
+            this(saveDir, imageFiles, new ArrayList<>(), ok, total);
+        }
+
+        public SavedResult(File saveDir, List<File> imageFiles, List<File> audioFiles,
+                           int ok, int total) {
             this.saveDir = saveDir;
             this.imageFiles = imageFiles == null ? new ArrayList<>() : imageFiles;
+            this.audioFiles = audioFiles == null ? new ArrayList<>() : audioFiles;
             this.ok = ok;
             this.total = total;
         }
@@ -104,6 +117,7 @@ public final class Extractor {
         String iesdouyinHome = "https://www.iesdouyin.com/";
         String shareBase = "https://www.iesdouyin.com/share";
         String desktopBase = "https://www.douyin.com";
+        String accountApi = "https://www.iesdouyin.com/web/api/v2/aweme/post/";
         String ttwidRegister = "https://ttwid.bytedance.com/ttwid/union/register/";
         String ttwidBody = "{\"region\":\"cn\",\"aid\":1768,\"needFid\":false,"
                 + "\"service\":\"www.ixigua.com\",\"migrate_info\":{\"ticket\":\"\",\"source\":\"node\"},"
@@ -143,9 +157,21 @@ public final class Extractor {
     private final boolean wantVideo;
     private final Map<String, String> cookies = new LinkedHashMap<>();
     private volatile boolean stopped;
+    private volatile boolean paused;
     private volatile int imageConcurrency = 4;
     private volatile ExecutorService activeDownloadPool;
     private boolean cookiesReady;
+    private final ResumableDownloader.Gate downloadGate = new ResumableDownloader.Gate() {
+        @Override
+        public boolean isStopped() {
+            return stopped;
+        }
+
+        @Override
+        public boolean isPaused() {
+            return paused;
+        }
+    };
 
     public Extractor(String cookie, boolean wantVideo) {
         this(cookie, wantVideo, new Config());
@@ -160,10 +186,20 @@ public final class Extractor {
 
     public void stop() {
         stopped = true;
+        paused = false;
         ExecutorService pool = activeDownloadPool;
         if (pool != null) {
             pool.shutdownNow();
         }
+    }
+
+    /** Pause keeps .part checkpoints; resume continues with Range requests. */
+    public void setPaused(boolean value) {
+        paused = value;
+    }
+
+    public boolean isPaused() {
+        return paused;
     }
 
     /** Number of parallel connections used for a note's images (1..8). */
@@ -619,8 +655,38 @@ public final class Extractor {
         result.desc = aweme.optString("desc", "");
         JSONObject author = aweme.optJSONObject("author");
         result.author = author == null ? "" : author.optString("nickname", "");
+        if (author != null) {
+            String secUid = author.optString("sec_uid", "");
+            if (secUid.isEmpty()) {
+                secUid = author.optString("uid", "");
+            }
+            result.authorId = secUid;
+        }
         logger.log("作者: " + (result.author.isEmpty() ? "未知" : result.author)
                 + "    文案: " + (result.desc.isEmpty() ? "(无)" : result.desc));
+
+        JSONObject video = aweme.optJSONObject("video");
+        long duration = aweme.optLong("duration", 0L);
+        if (video != null) {
+            duration = video.optLong("duration", duration);
+        }
+        result.durationMs = duration;
+
+        JSONObject music = aweme.optJSONObject("music");
+        if (music != null) {
+            result.musicTitle = music.optString("title", "");
+            result.musicAuthor = music.optString("author", "");
+            LinkedHashSet<String> audios = new LinkedHashSet<>();
+            collectAudioUrls(audios, music.opt("play_url"));
+            Object uri = music.opt("uri");
+            if (uri instanceof String && ((String) uri).startsWith("http")) {
+                audios.add((String) uri);
+            }
+            result.audioCandidates.addAll(audios);
+        } else if (!aweme.optString("music_title", "").isEmpty()) {
+            result.musicTitle = aweme.optString("music_title", "");
+            result.musicAuthor = aweme.optString("music_author", "");
+        }
 
         JSONArray images = aweme.optJSONArray("images");
         if (images != null && images.length() > 0) {
@@ -638,11 +704,14 @@ public final class Extractor {
                 result.imageCandidates.add(candidates);
             }
             logger.log("图文作品, 共 " + result.imageUrls.size() + " 张图片");
+            if (!result.musicTitle.isEmpty() && !result.audioCandidates.isEmpty()) {
+                logger.log("音乐原声: " + result.musicTitle
+                        + " (" + result.audioCandidates.size() + " 个候选地址)");
+            }
             return result;
         }
 
         result.kind = "video";
-        JSONObject video = aweme.optJSONObject("video");
         if (video != null) {
             collectVideoUrls(result, video.optJSONObject("play_addr"));
             if (result.videoCandidates.isEmpty()) {
@@ -655,7 +724,47 @@ public final class Extractor {
         if (!result.videoCandidates.isEmpty()) {
             result.videoUrl = result.videoCandidates.get(0);
         }
+        if (!result.musicTitle.isEmpty() && !result.audioCandidates.isEmpty()) {
+            logger.log("音乐原声: " + result.musicTitle
+                    + " (" + result.audioCandidates.size() + " 个候选地址)");
+        }
         return result;
+    }
+
+    private void collectAudioUrls(Set<String> unique, Object address) {
+        if (address == null) {
+            return;
+        }
+        if (address instanceof JSONObject) {
+            JSONObject object = (JSONObject) address;
+            JSONArray list = object.optJSONArray("url_list");
+            if (list != null) {
+                for (int i = 0; i < list.length(); i++) {
+                    String url = list.optString(i, "");
+                    if (!url.isEmpty()) {
+                        unique.add(url);
+                    }
+                }
+            }
+            String url = object.optString("url", "");
+            if (!url.isEmpty()) {
+                unique.add(url);
+            }
+            String uri = object.optString("uri", "");
+            if (uri.startsWith("http")) {
+                unique.add(uri);
+            }
+        } else if (address instanceof JSONArray) {
+            JSONArray list = (JSONArray) address;
+            for (int i = 0; i < list.length(); i++) {
+                String url = list.optString(i, "");
+                if (!url.isEmpty()) {
+                    unique.add(url);
+                }
+            }
+        } else if (address instanceof String && ((String) address).startsWith("http")) {
+            unique.add((String) address);
+        }
     }
 
     private void collectVideoUrls(Result result, JSONObject address) {
@@ -710,7 +819,7 @@ public final class Extractor {
 
     public SavedResult saveResult(Result result, File root, Logger logger)
             throws IOException, InterruptedException, ExtractorException, JSONException {
-        return saveResult(result, root, logger, null);
+        return saveResult(result, root, logger, null, true);
     }
 
     /**
@@ -720,6 +829,12 @@ public final class Extractor {
      */
     public SavedResult saveResult(Result result, File root, Logger logger,
                                   int[] selectedImageIndices)
+            throws IOException, InterruptedException, ExtractorException, JSONException {
+        return saveResult(result, root, logger, selectedImageIndices, true);
+    }
+
+    public SavedResult saveResult(Result result, File root, Logger logger,
+                                  int[] selectedImageIndices, boolean wantAudio)
             throws IOException, InterruptedException, ExtractorException, JSONException {
         // A task stopped right after start must not leave an empty work folder behind.
         checkStopped();
@@ -732,12 +847,21 @@ public final class Extractor {
         try {
             JSONObject meta = new JSONObject();
             meta.put("aweme_id", result.awemeId);
+            meta.put("id", result.awemeId);
+            meta.put("platform", "douyin");
             meta.put("type", result.kind);
+            meta.put("kind", result.kind);
             meta.put("desc", result.desc);
+            meta.put("title", result.desc);
             meta.put("author", result.author);
+            meta.put("author_id", result.authorId);
             meta.put("source_url", result.sourceUrl);
             meta.put("image_count", result.imageUrls.size());
             meta.put("video_url", result.videoUrl);
+            meta.put("music_title", result.musicTitle);
+            meta.put("music_author", result.musicAuthor);
+            meta.put("duration_ms", result.durationMs);
+            meta.put("audio_urls", new JSONArray(result.audioCandidates));
             if (selectedImageIndices != null) {
                 JSONArray selectedArray = new JSONArray();
                 for (int index : resolveSelectedIndices(
@@ -753,6 +877,7 @@ public final class Extractor {
                     "作者: " + result.author + nl + "文案: " + result.desc + nl + "链接: " + result.sourceUrl + nl);
 
             List<File> imageFiles = new ArrayList<>();
+            List<File> audioFiles = new ArrayList<>();
             if ("note".equals(result.kind)) {
                 int sourceTotal = result.imageCandidates.size();
                 int[] indices = resolveSelectedIndices(sourceTotal, selectedImageIndices);
@@ -837,7 +962,8 @@ public final class Extractor {
                 if (ok == 0) {
                     throw new ExtractorException("图片全部下载失败, 可稍后重试或填写 Cookie");
                 }
-                return new SavedResult(saveDir, imageFiles, ok, total);
+                downloadOriginalSound(result, saveDir, audioFiles, logger, wantAudio);
+                return new SavedResult(saveDir, imageFiles, audioFiles, ok, total);
             } else if (wantVideo && !result.videoCandidates.isEmpty()) {
                 logger.log("视频作品, 开始下载...");
                 File target = new File(saveDir, "video.mp4");
@@ -852,13 +978,43 @@ public final class Extractor {
             } else {
                 throw new ExtractorException("未找到视频地址, 作品可能权限受限");
             }
-            return new SavedResult(saveDir, imageFiles, 0, 0);
+            downloadOriginalSound(result, saveDir, audioFiles, logger, wantAudio);
+            return new SavedResult(saveDir, imageFiles, audioFiles, 0, 0);
         } catch (InterruptedException | ExtractorException | IOException | JSONException
                  | RuntimeException e) {
             if (createdDir) {
                 deleteQuietly(saveDir);
             }
             throw e;
+        }
+    }
+
+    private void downloadOriginalSound(Result result, File saveDir, List<File> audioFiles,
+                                       Logger logger, boolean wantAudio)
+            throws InterruptedException {
+        if (!wantAudio || result.audioCandidates == null || result.audioCandidates.isEmpty()) {
+            return;
+        }
+        if (isStopped() || Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("任务已停止");
+        }
+        String ext = ".mp3";
+        for (String url : result.audioCandidates) {
+            if (url.toLowerCase(Locale.ROOT).contains(".m4a")) {
+                ext = ".m4a";
+                break;
+            }
+        }
+        File target = new File(saveDir, "music" + ext);
+        logger.log("音乐原声下载中: " + (result.musicTitle.isEmpty() ? "原声" : result.musicTitle));
+        if (downloadAny(result.audioCandidates, target, logger)) {
+            logger.log("音乐原声完成 -> " + target);
+            audioFiles.add(target);
+        } else {
+            if (isStopped() || Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException("任务已停止");
+            }
+            logger.log("音乐原声下载失败, 已跳过");
         }
     }
 
@@ -894,6 +1050,93 @@ public final class Extractor {
             }
         }
         return out;
+    }
+
+    public static String parseSecUid(String link) {
+        if (link == null) {
+            return "";
+        }
+        Matcher matcher = Pattern.compile(
+                "(?:douyin\\.com/user/|iesdouyin\\.com/share/user/|sec_uid=)([^/?#&\\s]+)")
+                .matcher(link);
+        return matcher.find() ? matcher.group(1) : "";
+    }
+
+    /**
+     * Public account works pagination. Only uses the platform's public web
+     * endpoint; if it asks for verification/permission an explicit error is
+     * thrown instead of trying to bypass it.
+     */
+    public AccountPage fetchAccountPage(String link, String cursor, int limit, Logger logger)
+            throws ExtractorException, IOException, JSONException, InterruptedException {
+        String secUid = parseSecUid(link);
+        if (secUid.isEmpty()) {
+            throw new ExtractorException("无法从链接中解析抖音用户 sec_uid");
+        }
+        ensureVisitorCookies(logger);
+        String count = String.valueOf(Math.max(1, Math.min(limit, 35)));
+        String maxCursor = cursor == null || cursor.isEmpty() ? "0" : cursor;
+        String url = config.accountApi + "?sec_uid="
+                + URLEncoder.encode(secUid, "UTF-8") + "&count=" + count
+                + "&max_cursor=" + URLEncoder.encode(maxCursor, "UTF-8");
+        FetchResult fetched = null;
+        String lastError = "";
+        for (int attempt = 0; attempt <= 2; attempt++) {
+            checkStopped();
+            logger.log("  读取账号作品第 " + (attempt + 1) + " 次请求");
+            try {
+                fetched = fetch(url, config.mobileUa, config.timeoutMs);
+                if (fetched.statusCode < 400) {
+                    break;
+                }
+                lastError = "HTTP " + fetched.statusCode;
+            } catch (IOException e) {
+                lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            if (attempt < 2) {
+                Thread.sleep(250L * (attempt + 1));
+            }
+        }
+        if (fetched == null || fetched.statusCode >= 400) {
+            throw new ExtractorException("账号作品接口请求失败: " + lastError);
+        }
+        JSONObject data = new JSONObject(fetched.body);
+        int statusCode = data.optInt("status_code", 0);
+        if (statusCode != 0) {
+            throw new ExtractorException("账号作品接口不可用 (status_code=" + statusCode + ") "
+                    + data.optString("status_msg", ""));
+        }
+        AccountPage page = new AccountPage();
+        Set<String> seen = new LinkedHashSet<>();
+        JSONArray list = data.optJSONArray("aweme_list");
+        Logger quiet = message -> {
+        };
+        if (list != null) {
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject aweme = list.optJSONObject(i);
+                if (aweme == null) {
+                    continue;
+                }
+                String awemeId = aweme.optString("aweme_id", "");
+                if (awemeId.isEmpty() || !seen.add(awemeId)) {
+                    continue;
+                }
+                Result result = buildResult("", awemeId, aweme, quiet);
+                String kindPath = "note".equals(result.kind) ? "note" : "video";
+                String sourceLink = "https://www.douyin.com/" + kindPath + "/" + awemeId;
+                page.items.add(ContentItem.fromExtractorResult(result, sourceLink));
+            }
+        }
+        boolean hasMore = data.optBoolean("has_more", false)
+                || data.optInt("has_more", 0) != 0;
+        String nextCursor = data.optString("max_cursor", "");
+        if (hasMore && !nextCursor.isEmpty() && !nextCursor.equals(maxCursor)) {
+            page.hasMore = true;
+            page.nextCursor = nextCursor;
+        }
+        logger.log("  账号本页返回 " + page.items.size() + " 条"
+                + (page.hasMore ? "，还有下一页" : "，已到末页"));
+        return page;
     }
 
     /**
@@ -985,124 +1228,47 @@ public final class Extractor {
         dir.delete();
     }
 
-    /**
-     * Fast candidate failover: try every CDN URL once before spending time on a
-     * second round, and use a single attempt per URL in round one. Replaces the
-     * old 3 x 1.2s/2.4s backoff per dead candidate that easily cost 4+ seconds.
-     */
+    private ResumableDownloader.Result downloadCandidates(List<String> candidates,
+                                                           File target, int retries) {
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Referer", "https://www.douyin.com/");
+        headers.put("Accept", "image/*,video/*,audio/*,*/*;q=0.8");
+        return ResumableDownloader.download(candidates, target, headers, config.mobileUa,
+                null, downloadGate, retries, 1024L, 256L * 1024L);
+    }
+
     private File downloadImage(List<String> candidates, File dir, int index, Logger logger) {
-        for (int round = 0; round < 2; round++) {
-            for (String url : candidates) {
-                if (stopped) {
-                    return null;
-                }
-                String ext = extensionFor(url);
-                File target = new File(dir, String.format(Locale.ROOT, "%03d%s", index, ext));
-                if (download(url, target, 1, 0L)) {
-                    return target;
-                }
-                logger.log("    候选地址失败, 尝试下一个");
-            }
-            if (round == 0) {
-                try {
-                    Thread.sleep(200L);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return null;
-                }
-            }
+        if (candidates == null || candidates.isEmpty()) {
+            return null;
         }
+        String ext = extensionFor(candidates.get(0));
+        File target = new File(dir, String.format(Locale.ROOT, "%03d%s", index, ext));
+        ResumableDownloader.Result result = downloadCandidates(candidates, target, 1);
+        if (result.ok) {
+            if (result.resumedFrom > 0) {
+                logger.log("    断点续传: 从 " + result.resumedFrom + " 字节继续");
+            }
+            return target;
+        }
+        if (isStopped() || Thread.currentThread().isInterrupted()) {
+            return null;
+        }
+        logger.log("    下载失败: " + result.error + ", 尝试下一个候选");
         return null;
     }
 
     private boolean downloadAny(List<String> candidates, File target, Logger logger) {
-        for (String url : candidates) {
-            if (stopped) {
-                return false;
-            }
-            if (download(url, target)) {
-                return true;
-            }
-            logger.log("    候选地址失败, 尝试下一个");
+        if (candidates == null || candidates.isEmpty()) {
+            return false;
+        }
+        ResumableDownloader.Result result = downloadCandidates(candidates, target, 2);
+        if (result.ok) {
+            return true;
+        }
+        if (!isStopped() && !Thread.currentThread().isInterrupted()) {
+            logger.log("    下载失败: " + result.error + ", 尝试下一个候选");
         }
         return false;
-    }
-
-    private boolean download(String url, File target) {
-        return download(url, target, 3, 400L);
-    }
-
-    private boolean download(String url, File target, int maxAttempts, long retryBaseMs) {
-        File part = new File(target.getParentFile(), target.getName() + ".part");
-        for (int attempt = 0; attempt < maxAttempts; attempt++) {
-            if (stopped) {
-                return false;
-            }
-            try {
-                FetchResult result = downloadToFile(url, part);
-                if (result.statusCode >= 400) {
-                    throw new IOException("HTTP " + result.statusCode);
-                }
-                long size = part.length();
-                if (size < 1024) {
-                    throw new IOException("内容过小 (" + size + " 字节), 可能被风控拦截");
-                }
-                if (part.renameTo(target)) {
-                    return true;
-                }
-                throw new IOException("写入目标文件失败");
-            } catch (IOException e) {
-                if (part.exists()) {
-                    part.delete();
-                }
-                if (attempt + 1 >= maxAttempts) {
-                    return false;
-                }
-                if (retryBaseMs > 0L) {
-                    try {
-                        Thread.sleep(retryBaseMs * (attempt + 1));
-                    } catch (InterruptedException interrupted) {
-                        Thread.currentThread().interrupt();
-                        return false;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    private FetchResult downloadToFile(String url, File target) throws IOException {
-        HttpURLConnection connection = null;
-        try {
-            connection = openConnection(url, config.mobileUa, 30000);
-            connection.setRequestProperty("Referer", "https://www.douyin.com/");
-            connection.setRequestProperty("Accept", "image/*,video/*,*/*;q=0.8");
-            int code = connection.getResponseCode();
-            InputStream input = code >= 400
-                    ? connection.getErrorStream() : connection.getInputStream();
-            if (input == null) {
-                return new FetchResult("", connection.getURL().toString(), code);
-            }
-            FileOutputStream output = new FileOutputStream(target);
-            try {
-                byte[] buffer = new byte[65536];
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    if (stopped) {
-                        throw new IOException("任务已停止");
-                    }
-                    output.write(buffer, 0, read);
-                }
-            } finally {
-                output.close();
-                input.close();
-            }
-            return new FetchResult("", connection.getURL().toString(), code);
-        } finally {
-            if (connection != null) {
-                connection.disconnect();
-            }
-        }
     }
 
     /** Union-register hands out a fresh anonymous ttwid cookie. */

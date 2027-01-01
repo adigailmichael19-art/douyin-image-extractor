@@ -12,6 +12,9 @@ final class AppSettings {
     private static final String KEY_VIDEOS_SORT = "videos_sort_mode";
     private static final String KEY_FILES_SORT = "files_sort_mode";
     private static final String KEY_SELECTIVE_DOWNLOAD = "selective_download";
+    private static final String KEY_DOWNLOAD_MUSIC = "download_music";
+    private static final String KEY_CONCURRENCY_CAP = "concurrency_cap";
+    private static final String KEY_ACCOUNT_MAX_PAGES = "account_max_pages";
 
     private final SharedPreferences prefs;
 
@@ -62,5 +65,37 @@ final class AppSettings {
 
     void setSelectiveDownload(boolean value) {
         prefs.edit().putBoolean(KEY_SELECTIVE_DOWNLOAD, value).apply();
+    }
+
+    boolean downloadMusic() {
+        return prefs.getBoolean(KEY_DOWNLOAD_MUSIC, true);
+    }
+
+    void setDownloadMusic(boolean value) {
+        prefs.edit().putBoolean(KEY_DOWNLOAD_MUSIC, value).apply();
+    }
+
+    int concurrencyCap() {
+        int value = prefs.getInt(KEY_CONCURRENCY_CAP, 4);
+        return value == 2 || value == 4 || value == 6 ? value : 4;
+    }
+
+    int nextConcurrencyCap() {
+        int current = concurrencyCap();
+        return current == 2 ? 4 : (current == 4 ? 6 : 2);
+    }
+
+    void setConcurrencyCap(int value) {
+        prefs.edit().putInt(KEY_CONCURRENCY_CAP,
+                value == 2 || value == 4 || value == 6 ? value : 4).apply();
+    }
+
+    int accountMaxPages() {
+        int value = prefs.getInt(KEY_ACCOUNT_MAX_PAGES, 3);
+        return Math.max(1, Math.min(10, value));
+    }
+
+    void setAccountMaxPages(int value) {
+        prefs.edit().putInt(KEY_ACCOUNT_MAX_PAGES, Math.max(1, Math.min(10, value))).apply();
     }
 }

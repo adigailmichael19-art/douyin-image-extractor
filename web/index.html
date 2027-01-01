@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f6fb">
+  <meta name="description" content="OmniMedia 6.0：抖音图文/视频/原声与哔哩哔哩视频的统一解析、批量提取与下载队列网页版。">
+  <title>OmniMedia · 跨平台内容提取与下载队列</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">OM</span>
+        <div class="brand-text">
+          <h1>OmniMedia</h1>
+          <p>抖音 · 哔哩哔哩 · 统一解析与下载队列</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="connectionBadge" class="pill pill-muted">连接中…</span>
+        <div id="authArea" class="auth-area">
+          <span id="authLabel" class="auth-label">正在准备会话…</span>
+          <button id="authOpenBtn" class="btn btn-small btn-ghost" type="button">登录 / 注册</button>
+          <button id="guestBtn" class="btn btn-small btn-ghost" type="button" hidden>访客模式</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="wechatBanner" class="banner hidden" role="note">
+      <strong>微信内访问提示</strong>
+      <span>当前通过 <code>?from=wechat</code> 入口进入：解析、队列与进度查询可正常使用；微信内置浏览器的文件保存、后台下载与弹窗能力有限，建议在系统浏览器打开以获得完整下载体验。未配置微信凭据时不会伪造微信授权，可先以访客身份体验。</span>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <main class="layout">
+      <section class="primary-column">
+        <section class="card composer" aria-labelledby="composerTitle">
+          <div class="card-head">
+            <div>
+              <h2 id="composerTitle">解析与批量提取</h2>
+              <p class="subtitle">粘贴抖音或 B 站链接 / 分享口令；账号主页会自动分页读取并去重。</p>
+            </div>
+            <span class="pill pill-accent">统一内容模型</span>
+          </div>
+
+          <label class="field-label" for="urlsInput">链接或分享口令（每行一个）</label>
+          <textarea id="urlsInput" class="textarea" rows="4" spellcheck="false"
+            placeholder="例如：&#10;https://www.douyin.com/note/7700000000000000001&#10;https://www.bilibili.com/video/BV1xx411c7mD&#10;https://space.bilibili.com/10001/video"></textarea>
+          <p class="hint">支持：抖音图文 / 视频 / 音乐原声 / 账号主页；哔哩哔哩视频 / b23 短链 / UP 主空间。仅处理公开且用户有权保存的内容，不绕过登录、付费、DRM、访问控制或平台风控。</p>
+
+          <div class="composer-actions">
+            <button id="previewBtn" class="btn btn-ghost" type="button">解析预览</button>
+            <button id="createTaskBtn" class="btn btn-primary" type="button">创建提取任务</button>
+          </div>
+
+          <details class="options-panel" open>
+            <summary>
+              <span>提取选项</span>
+              <span id="optionsSummary" class="summary-meta">默认</span>
+            </summary>
+            <div class="options-grid">
+              <label class="check-chip"><input id="optImages" type="checkbox" checked><span>图文图片</span></label>
+              <label class="check-chip"><input id="optVideo" type="checkbox" checked><span>视频</span></label>
+              <label class="check-chip"><input id="optAudio" type="checkbox" checked><span>音乐原声</span></label>
+              <label class="field-inline" for="optConcurrency">
+                <span>并发上限</span>
+                <select id="optConcurrency">
+                  <option value="1">1（最保守）</option>
+                  <option value="2" selected>2（推荐）</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="6">6（最快）</option>
+                </select>
+              </label>
+              <label class="field-inline" for="optAccountPages">
+                <span>账号最多页数</span>
+                <select id="optAccountPages">
+                  <option value="1">1 页</option>
+                  <option value="2">2 页</option>
+                  <option value="3" selected>3 页</option>
+                  <option value="5">5 页</option>
+                  <option value="10">10 页</option>
+                </select>
+              </label>
+            </div>
+          </details>
+
+          <div id="previewPanel" class="preview-panel hidden" aria-live="polite"></div>
+        </section>
+
+        <section class="card tasks-card" aria-labelledby="tasksTitle">
+          <div class="card-head">
+            <div class="title-row">
+              <h2 id="tasksTitle">任务队列</h2>
+              <span id="taskCount" class="pill pill-muted">0</span>
+            </div>
+            <button id="refreshTasksBtn" class="btn btn-small btn-ghost" type="button">刷新</button>
+          </div>
+          <div id="taskList" class="task-list"></div>
+          <div id="taskEmpty" class="empty-state">
+            <span class="empty-mark" aria-hidden="true">⇣</span>
+            <strong>还没有任务</strong>
+            <p>在上方粘贴链接并创建任务后，这里会显示排队、下载进度、暂停 / 继续与重试操作。</p>
+          </div>
+        </section>
+      </section>
+
+      <aside class="secondary-column">
+        <section id="taskDetail" class="card detail-card" aria-live="polite">
+          <div class="card-head">
+            <h2>任务详情</h2>
+            <span id="detailBadge" class="pill pill-muted">未选择</span>
+          </div>
+          <div id="detailBody" class="detail-body">
+            <div class="empty-state empty-small">
+              <strong>选择左侧任务查看详情</strong>
+              <p>详情包含每个作品的文件、失败原因与处理日志。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="settingsTitle">
+          <div class="card-head">
+            <div>
+              <h2 id="settingsTitle">基础设置</h2>
+              <p class="subtitle">保存在当前账号 / 访客配置中，用于新任务的默认选项。</p>
+            </div>
+          </div>
+          <form id="settingsForm" class="settings-form">
+            <label class="field-inline" for="setConcurrency">
+              <span>默认并发上限</span>
+              <select id="setConcurrency">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="6">6</option>
+              </select>
+            </label>
+            <label class="field-inline" for="setAccountPages">
+              <span>账号最多读取页数</span>
+              <select id="setAccountPages">
+                <option value="1">1 页</option>
+                <option value="2">2 页</option>
+                <option value="3">3 页</option>
+                <option value="5">5 页</option>
+                <option value="10">10 页</option>
+              </select>
+            </label>
+            <label class="check-row"><input id="setImages" type="checkbox" checked><span>默认下载图文图片</span></label>
+            <label class="check-row"><input id="setVideo" type="checkbox" checked><span>默认下载视频</span></label>
+            <label class="check-row"><input id="setAudio" type="checkbox" checked><span>默认下载音乐原声</span></label>
+            <button id="saveSettingsBtn" class="btn btn-primary btn-block" type="submit">保存设置</button>
+            <p id="settingsStatus" class="hint" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card compliance-card">
+          <h2>合规与版权提示</h2>
+          <ul class="plain-list">
+            <li>仅处理你本人有权访问、保存与使用的内容，保留作者、来源与原始链接。</li>
+            <li>请遵守抖音、哔哩哔哩的平台规则与版权要求，不要绕过登录、付费、DRM、地区限制或风控验证。</li>
+            <li>任务数据与下载文件仅保存在本服务实例的数据目录中；请勿在公共设备上保存他人隐私内容。</li>
+            <li>Android 客户端与本网页版共用同一套跨平台内容模型与后端能力。</li>
+          </ul>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>OmniMedia 6.0 · Python 标准库后端 + 响应式网页版</span>
+      <span id="apiBaseLabel"></span>
+    </footer>
+  </div>
+
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-backdrop" id="authBackdrop"></div>
+    <div class="modal-panel">
+      <button id="authCloseBtn" class="modal-close" type="button" aria-label="关闭">×</button>
+      <h2 id="authModalTitle">账号登录</h2>
+      <div class="segmented" role="tablist">
+        <button id="loginTab" class="segment active" type="button" role="tab">登录</button>
+        <button id="registerTab" class="segment" type="button" role="tab">注册</button>
+      </div>
+      <form id="authForm" class="auth-form">
+        <label class="field-label" for="authUsername">用户名</label>
+        <input id="authUsername" class="input" type="text" autocomplete="username" required
+          placeholder="3-24 位字母、数字或下划线" minlength="3" maxlength="24">
+        <label class="field-label" for="authPassword">密码</label>
+        <input id="authPassword" class="input" type="password" autocomplete="current-password" required
+          placeholder="至少 6 位" minlength="6" maxlength="128">
+        <p id="authError" class="form-error hidden" role="alert"></p>
+        <button id="authSubmitBtn" class="btn btn-primary btn-block" type="submit">登录</button>
+      </form>
+      <div class="modal-divider"><span>或</span></div>
+      <div class="modal-actions">
+        <button id="modalGuestBtn" class="btn btn-ghost btn-block" type="button">以访客身份继续</button>
+        <button id="wechatLoginBtn" class="btn btn-ghost btn-block" type="button">微信授权登录（需服务端配置）</button>
+      </div>
+      <p class="hint">访客数据按会话隔离；注册账号可在同一服务实例内保留设置。微信登录需配置 AppID/AppSecret、HTTPS 备案域名与隐私政策，未配置时接口会如实返回 503。</p>
+    </div>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

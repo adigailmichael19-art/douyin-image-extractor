@@ -180,6 +180,21 @@
                             android:text="@string/links_help"
                             android:textColor="@color/muted"
                             android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/platform_capability_hint"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/status_pill_bg"
+                            android:lineSpacingExtra="2dp"
+                            android:paddingStart="10dp"
+                            android:paddingTop="6dp"
+                            android:paddingEnd="10dp"
+                            android:paddingBottom="6dp"
+                            android:text="@string/platform_capability_hint"
+                            android:textColor="@color/accent"
+                            android:textSize="11sp" />
                     </LinearLayout>
 
                     <!-- 最近提取（3.0） -->
@@ -335,6 +350,29 @@
                                 android:text="@string/selective_download_help"
                                 android:textColor="@color/muted"
                                 android:textSize="12sp" />
+
+                            <CheckBox
+                                android:id="@+id/download_music"
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:buttonTint="@color/accent"
+                                android:checked="true"
+                                android:gravity="center_vertical"
+                                android:text="@string/download_music"
+                                android:textColor="@color/ink"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:id="@+id/account_batch_help"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:lineSpacingExtra="2dp"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
+                                android:paddingBottom="4dp"
+                                android:text="@string/account_batch_help"
+                                android:textColor="@color/muted"
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -415,6 +453,79 @@
                             android:textSize="12sp" />
                     </LinearLayout>
 
+                    <!-- 6.0：任务队列（批量账号分页展开 / 排队 / 暂停 / 重试） -->
+                    <LinearLayout
+                        android:id="@+id/queue_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:background="@drawable/card_bg"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/queue_title"
+                                android:textColor="@color/ink"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <Button
+                                android:id="@+id/queue_clear_button"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:background="@drawable/button_chip"
+                                android:minWidth="0dp"
+                                android:minHeight="0dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="@string/queue_clear"
+                                android:textAllCaps="false"
+                                android:textColor="@color/accent"
+                                android:textSize="12sp"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/queue_summary"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/status_pill_bg"
+                            android:paddingStart="10dp"
+                            android:paddingTop="4dp"
+                            android:paddingEnd="10dp"
+                            android:paddingBottom="4dp"
+                            android:text="@string/queue_summary_empty"
+                            android:textColor="@color/accent"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/queue_empty"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:lineSpacingExtra="2dp"
+                            android:text="@string/queue_empty"
+                            android:textColor="@color/muted"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:id="@+id/queue_list"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+
                     <!-- 日志 -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -477,15 +588,17 @@
                 </LinearLayout>
             </ScrollView>
 
-            <!-- 5.3：主操作按钮固定在玻璃导航坞上方，提取面板为底部导航坞预留 84dp -->
-            <FrameLayout
+            <!-- 5.3 + 6.0：主操作按钮固定在玻璃导航坞上方；提取中支持暂停 / 继续与停止 -->
+            <LinearLayout
                 android:id="@+id/extract_action_bar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
                 android:layout_marginTop="8dp"
                 android:layout_marginEnd="16dp"
+                android:baselineAligned="false"
                 android:clipToPadding="false"
+                android:orientation="horizontal"
                 android:paddingTop="4dp"
                 android:paddingBottom="4dp">
 
@@ -502,9 +615,26 @@
                     android:textStyle="bold" />
 
                 <Button
-                    android:id="@+id/stop_button"
-                    android:layout_width="match_parent"
+                    android:id="@+id/pause_button"
+                    android:layout_width="0dp"
                     android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/button_secondary"
+                    android:elevation="4dp"
+                    android:enabled="false"
+                    android:text="@string/pause"
+                    android:textAllCaps="false"
+                    android:textColor="@color/accent"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/stop_button"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
                     android:background="@drawable/button_stop"
                     android:elevation="4dp"
                     android:enabled="false"
@@ -514,7 +644,7 @@
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
-            </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
 
         <!-- ============================ 资源中心：图库 + 视频库 + 文件 合并多功能区 ============================ -->
@@ -1415,6 +1545,45 @@
                         android:text="@string/speed_help"
                         android:textColor="@color/muted"
                         android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/concurrency_cap_button"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/button_chip"
+                            android:minWidth="0dp"
+                            android:minHeight="0dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:text="@string/concurrency_cap_default"
+                            android:textAllCaps="false"
+                            android:textColor="@color/accent"
+                            android:textSize="12sp" />
+
+                        <Button
+                            android:id="@+id/account_pages_button"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/button_chip"
+                            android:minWidth="0dp"
+                            android:minHeight="0dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:text="@string/account_pages_default"
+                            android:textAllCaps="false"
+                            android:textColor="@color/accent"
+                            android:textSize="12sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <LinearLayout

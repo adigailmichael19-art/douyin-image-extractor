@@ -29,12 +29,19 @@ final class MockHttpServer implements Runnable {
     static final class Request {
         final String method;
         final String path;
+        final String query;
         final Map<String, String> headers;
         final String body;
 
         Request(String method, String path, Map<String, String> headers, String body) {
+            this(method, path, "", headers, body);
+        }
+
+        Request(String method, String path, String query, Map<String, String> headers,
+                String body) {
             this.method = method;
             this.path = path;
+            this.query = query == null ? "" : query;
             this.headers = headers;
             this.body = body;
         }
@@ -185,8 +192,9 @@ final class MockHttpServer implements Runnable {
 
         int query = target.indexOf('?');
         String path = query >= 0 ? target.substring(0, query) : target;
+        String queryString = query >= 0 ? target.substring(query + 1) : "";
 
-        Request request = new Request(method, path, headers, body);
+        Request request = new Request(method, path, queryString, headers, body);
         requests.add(request);
 
         Response response;

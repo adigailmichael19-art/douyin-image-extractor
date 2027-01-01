@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Outline;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,7 +17,10 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
@@ -27,6 +31,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -67,13 +72,26 @@ public class MainActivity extends Activity {
 
     /** Test seam: points the extractor at a local mock of the Douyin endpoints. */
     static volatile Extractor.Config extractorConfigOverride;
+    /** Test seam: points the Bilibili adapter at a local mock API server. */
+    static volatile BilibiliAdapter.Config bilibiliConfigOverride;
 
     private EditText linksInput;
     private EditText cookieInput;
     private CheckBox downloadVideo;
     private CheckBox selectiveDownload;
+    private CheckBox downloadMusic;
     private Button extractButton;
+    private Button pauseButton;
     private Button stopButton;
+    private Button queueClearButton;
+    private View queueCard;
+    private String lastQueueSignature = "";
+    private int lastQueueCount = 0;
+    private Button concurrencyCapButton;
+    private Button accountPagesButton;
+    private TextView queueSummary;
+    private TextView queueEmpty;
+    private LinearLayout queueList;
     private Button clearButton;
     private Button pasteButton;
     private Button clearInputButton;
@@ -145,6 +163,9 @@ public class MainActivity extends Activity {
     private Thread worker;
     private volatile Extractor extractor;
     private volatile boolean stopRequested;
+    private volatile boolean pauseRequested;
+    private volatile boolean extractionWorking;
+    private final TaskQueue taskQueue = new TaskQueue();
     private volatile ImageSelectionSheet imageSelectionSheet;
     private final Object selectionLock = new Object();
     private SelectionResponse pendingSelection;
@@ -213,8 +234,20 @@ public class MainActivity extends Activity {
         selectiveDownload.setChecked(settings.selectiveDownload());
         selectiveDownload.setOnCheckedChangeListener(
                 (button, checked) -> settings.setSelectiveDownload(checked));
+        downloadMusic = findViewById(R.id.download_music);
+        downloadMusic.setChecked(settings.downloadMusic());
+        downloadMusic.setOnCheckedChangeListener(
+                (button, checked) -> settings.setDownloadMusic(checked));
         extractButton = findViewById(R.id.extract_button);
+        pauseButton = findViewById(R.id.pause_button);
         stopButton = findViewById(R.id.stop_button);
+        queueClearButton = findViewById(R.id.queue_clear_button);
+        queueCard = findViewById(R.id.queue_card);
+        queueSummary = findViewById(R.id.queue_summary);
+        queueEmpty = findViewById(R.id.queue_empty);
+        queueList = findViewById(R.id.queue_list);
+        concurrencyCapButton = findViewById(R.id.concurrency_cap_button);
+        accountPagesButton = findViewById(R.id.account_pages_button);
         clearButton = findViewById(R.id.clear_button);
         pasteButton = findViewById(R.id.paste_button);
         clearInputButton = findViewById(R.id.clear_input_button);
@@ -270,7 +303,11 @@ public class MainActivity extends Activity {
         tools = new ToolSheetController(this, (View) contentRoot.getParent());
 
         extractButton.setOnClickListener(v -> startExtraction());
+        pauseButton.setOnClickListener(v -> togglePause());
         stopButton.setOnClickListener(v -> stopExtraction());
+        if (queueClearButton != null) {
+            queueClearButton.setOnClickListener(v -> clearFinishedQueue());
+        }
         clearButton.setOnClickListener(v -> {
             logView.setText(R.string.log_cleared);
             Toast.makeText(this, R.string.log_cleared_toast, Toast.LENGTH_SHORT).show();
@@ -295,6 +332,7 @@ public class MainActivity extends Activity {
 
         bindSettings();
         refreshSpeedStatus();
+        renderQueue();
         showTab(TAB_EXTRACT);
         handleIncomingIntent(getIntent());
     }
@@ -317,6 +355,38 @@ public class MainActivity extends Activity {
                 clipboardHint.setVisibility(View.GONE);
             }
         });
+
+        updateExtractionSettingLabels();
+        if (concurrencyCapButton != null) {
+            concurrencyCapButton.setOnClickListener(v -> {
+                int next = settings.nextConcurrencyCap();
+                settings.setConcurrencyCap(next);
+                updateExtractionSettingLabels();
+                Toast.makeText(this, getString(R.string.concurrency_cap_changed, next),
+                        Toast.LENGTH_SHORT).show();
+            });
+        }
+        if (accountPagesButton != null) {
+            accountPagesButton.setOnClickListener(v -> {
+                int current = settings.accountMaxPages();
+                int next = current == 1 ? 3 : (current == 3 ? 5 : 1);
+                settings.setAccountMaxPages(next);
+                updateExtractionSettingLabels();
+                Toast.makeText(this, getString(R.string.account_pages_changed, next),
+                        Toast.LENGTH_SHORT).show();
+            });
+        }
+    }
+
+    private void updateExtractionSettingLabels() {
+        if (concurrencyCapButton != null) {
+            concurrencyCapButton.setText(getString(R.string.concurrency_cap,
+                    settings.concurrencyCap()));
+        }
+        if (accountPagesButton != null) {
+            accountPagesButton.setText(getString(R.string.account_pages,
+                    settings.accountMaxPages()));
+        }
     }
 
     private void applyRoundOutline(View view, final float radiusDp) {
@@ -1004,11 +1074,32 @@ public class MainActivity extends Activity {
         firstPublishedIsVideo = false;
         lastSaveDir = null;
         stopRequested = false;
+        pauseRequested = false;
+        taskQueue.reset();
+        List<String> uniqueLinks = new ArrayList<>();
+        List<String> duplicates = new ArrayList<>();
+        for (String link : links) {
+            TaskQueue.Entry entry = taskQueue.addLink(link, PlatformRegistry.detectPlatform(link));
+            if (entry == null) {
+                duplicates.add(link);
+            } else {
+                uniqueLinks.add(link);
+            }
+        }
         setExtractionWorking(true);
         logView.setText("");
         postProgress(0, 100);
-        postLog(getString(R.string.log_task_start, links.size()));
+        if (uniqueLinks.isEmpty()) {
+            setExtractionWorking(false);
+            Toast.makeText(this, R.string.msg_all_duplicate_links, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        postLog(getString(R.string.log_task_start, uniqueLinks.size()));
+        for (String duplicate : duplicates) {
+            postLog(getString(R.string.log_duplicate_link, duplicate));
+        }
         postStatus(getString(R.string.status_processing));
+        renderQueue();
 
         String cookie = cookieInput.getText().toString();
         boolean includeVideo = downloadVideo.isChecked();
@@ -1022,12 +1113,12 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             postLog(getString(R.string.log_init_failed, t.getClass().getSimpleName()
                     + (t.getMessage() == null ? "" : ": " + t.getMessage())));
-            finishExtraction(links.size(), false, new ArrayList<>());
+            finishExtraction(uniqueLinks.size(), false, new ArrayList<>());
             return;
         }
         // Built on the main thread so a stop pressed right after start is seen.
         extractor = instance;
-        worker = new Thread(() -> runExtraction(links, root, instance, selectiveImages));
+        worker = new Thread(() -> runExtraction(uniqueLinks, root, instance, selectiveImages));
         worker.start();
     }
 
@@ -1057,25 +1148,152 @@ public class MainActivity extends Activity {
 
         if (isStopRequested(instance)) {
             postLog(getString(R.string.log_task_stopped));
-            handler.post(() -> finishExtraction(0, true, new ArrayList<>()));
+            markRemainingSkipped();
+            handler.post(() -> {
+                renderQueue();
+                finishExtraction(0, true, new ArrayList<>());
+            });
             return;
         }
 
-        for (int index = 0; index < links.size(); index++) {
+        String cookie = cookieInput == null ? "" : cookieInput.getText().toString();
+        BilibiliAdapter.Config biliConfig = bilibiliConfig();
+        List<TaskQueue.Entry> initial = taskQueue.snapshot();
+
+        // Phase A：账号主页链接先分页收集、跨页去重，再替换占位条目加入队列。
+        for (TaskQueue.Entry entry : initial) {
             if (isStopRequested(instance) || worker == null
                     || Thread.currentThread().isInterrupted()) {
                 cancelled = true;
                 postLog(getString(R.string.log_task_stopped));
                 break;
             }
-            String line = links.get(index);
+            if (!entry.account) {
+                continue;
+            }
+            String platform = entry.platform == null || entry.platform.isEmpty()
+                    ? PlatformRegistry.DOUYIN : entry.platform;
+            taskQueue.update(entry.key, TaskQueue.STATUS_RUNNING, 0.05, "读取账号分页", "");
+            postStatus(getString(R.string.status_processing));
+            postLog(getString(R.string.log_account_collect, settings.accountMaxPages()));
+            renderQueueAsync();
+            try {
+                final String accountLink = entry.sourceLink;
+                AccountBatchCollector.PageLoader loader = cursor ->
+                        PlatformRegistry.listAccount(platform, accountLink, cursor, 20,
+                                cookie, instance, biliConfig, this::postLog);
+                AccountBatchCollector.CollectResult collected = AccountBatchCollector.collect(
+                        loader, settings.accountMaxPages(), 2, this::postLog,
+                        () -> isStopRequested(instance));
+                if (!collected.error.isEmpty()) {
+                    postLog(getString(R.string.log_account_failed, collected.error));
+                }
+                postLog(getString(R.string.log_account_collected,
+                        collected.items.size(), collected.pagesLoaded));
+                List<TaskQueue.Entry> added = taskQueue.expandAccount(entry.key, collected.items);
+                if (collected.items.isEmpty()) {
+                    fail++;
+                    recordHistory(entry.sourceLink, "", "", "", false,
+                            collected.error.isEmpty() ? "账号下没有可提取的公开作品" : collected.error,
+                            SystemClock.elapsedRealtime());
+                } else if (added.isEmpty()) {
+                    postLog(getString(R.string.log_duplicate_link, entry.sourceLink));
+                }
+                renderQueueAsync();
+            } catch (InterruptedException e) {
+                cancelled = true;
+                postLog(getString(R.string.log_task_stopped));
+                break;
+            } catch (Exception e) {
+                if (isStopRequested(instance)) {
+                    cancelled = true;
+                    postLog(getString(R.string.log_task_stopped));
+                    break;
+                }
+                String reason = e.getClass().getSimpleName()
+                        + (e.getMessage() == null ? "" : ": " + e.getMessage());
+                postLog(getString(R.string.log_account_failed, reason));
+                recordHistory(entry.sourceLink, entry.id, "", "", false, reason,
+                        SystemClock.elapsedRealtime());
+                taskQueue.update(entry.key, TaskQueue.STATUS_FAILED, 0, "失败", reason);
+                fail++;
+                renderQueueAsync();
+            }
+        }
+
+        List<TaskQueue.Entry> work = new ArrayList<>();
+        if (!cancelled) {
+            for (TaskQueue.Entry entry : taskQueue.snapshot()) {
+                if (!entry.terminal() && !entry.account) {
+                    work.add(entry);
+                }
+            }
+        }
+        int total = work.size();
+        if (total > 0) {
+            postLog(getString(R.string.log_work_total, total));
+        }
+
+        for (int index = 0; index < total && !cancelled; index++) {
+            TaskQueue.Entry entry = work.get(index);
+            if (isStopRequested(instance) || worker == null
+                    || Thread.currentThread().isInterrupted()) {
+                cancelled = true;
+                postLog(getString(R.string.log_task_stopped));
+                break;
+            }
+            try {
+                while (pauseRequested && !isStopRequested(instance)) {
+                    Thread.sleep(50L);
+                }
+            } catch (InterruptedException e) {
+                cancelled = true;
+                postLog(getString(R.string.log_task_stopped));
+                break;
+            }
+            if (isStopRequested(instance)) {
+                cancelled = true;
+                postLog(getString(R.string.log_task_stopped));
+                break;
+            }
+            String line = entry.sourceLink;
             String resolvedId = "";
             long linkStart = SystemClock.elapsedRealtime();
             int current = index + 1;
-            postStatus(getString(R.string.status_processing_n, current, links.size()));
-            postProgress(index, links.size());
-            postLog("---------- [" + current + "/" + links.size() + "] ----------");
+            postStatus(getString(R.string.status_processing_n, current, total));
+            postProgress(index, total);
+            postLog("---------- [" + current + "/" + total + "] ----------");
+            updateQueueRunning(entry.key, 0.12, "解析内容");
+            renderQueueAsync();
             try {
+                if (PlatformRegistry.BILIBILI.equals(entry.platform)) {
+                    ContentItem item = PlatformRegistry.extractBilibili(
+                            line, cookie, biliConfig, this::postLog);
+                    resolvedId = item.id;
+                    taskQueue.updateMeta(entry.key, item.title, item.author, item.kind);
+                    updateQueueRunning(entry.key, 0.45, "下载媒体");
+                    renderQueueAsync();
+                    boolean includeVideo = downloadVideo != null && downloadVideo.isChecked();
+                    boolean includeAudio = downloadMusic == null || downloadMusic.isChecked();
+                    ContentSaver.SaveResult saved = ContentSaver.save(
+                            item, root, this::postLog, true, includeVideo, includeAudio,
+                            null, settings.concurrencyCap(), downloadGate(instance));
+                    if (saved.error != null && !saved.error.isEmpty()) {
+                        throw new Extractor.ExtractorException(saved.error);
+                    }
+                    long linkElapsed = SystemClock.elapsedRealtime() - linkStart;
+                    if (saved.saveDir != null) {
+                        lastSaveDir = saved.saveDir;
+                        if (saved.ok > 0) {
+                            publishToGallery(saved.saveDir);
+                        }
+                    }
+                    recordHistory(line, item.id, item.title, item.author, true, "", linkElapsed);
+                    taskQueue.update(entry.key, TaskQueue.STATUS_COMPLETED, 1.0, "完成", "");
+                    postProgress(index + 1, total);
+                    continue;
+                }
+
                 Extractor.Result result;
                 String[] resolved = instance.resolvePublic(line, this::postLog);
                 String awemeId = resolved[0];
@@ -1118,6 +1336,7 @@ public class MainActivity extends Activity {
                 } else {
                     result = instance.fetchHttpPublic(line, awemeId, kind, this::postLog);
                 }
+                taskQueue.updateMeta(entry.key, result.desc, result.author, result.kind);
                 int[] selectedIndices = null;
                 if (selectiveImages && "note".equals(result.kind)
                         && result.imageCandidates != null
@@ -1140,13 +1359,18 @@ public class MainActivity extends Activity {
                         : (result.imageCandidates == null ? 0 : result.imageCandidates.size());
                 if ("note".equals(result.kind) && imageCount > 0
                         && speedTuner != null) {
-                    plannedConcurrency = speedTuner.chooseConcurrency(imageCount);
+                    plannedConcurrency = Math.max(1, Math.min(
+                            speedTuner.chooseConcurrency(imageCount),
+                            settings.concurrencyCap()));
                     instance.setImageConcurrency(plannedConcurrency);
                     postLog(getString(R.string.log_speed_plan, plannedConcurrency, imageCount));
                 }
+                updateQueueRunning(entry.key, 0.55, "下载媒体");
+                renderQueueAsync();
                 long saveStart = SystemClock.elapsedRealtime();
+                boolean includeAudio = downloadMusic == null || downloadMusic.isChecked();
                 Extractor.SavedResult saved = instance.saveResult(
-                        result, root, this::postLog, selectedIndices);
+                        result, root, this::postLog, selectedIndices, includeAudio);
                 long saveElapsed = SystemClock.elapsedRealtime() - saveStart;
                 if ("note".equals(result.kind) && imageCount > 0 && saved != null && saved.ok > 0
                         && speedTuner != null) {
@@ -1158,6 +1382,7 @@ public class MainActivity extends Activity {
                 }
                 long linkElapsed = SystemClock.elapsedRealtime() - linkStart;
                 lastSaveDir = saved.saveDir;
+                updateQueueRunning(entry.key, 0.9, "整理文件");
                 publishToGallery(saved.saveDir);
                 recordHistory(line, result.awemeId, result.desc, result.author, true, "",
                         linkElapsed);
@@ -1169,14 +1394,18 @@ public class MainActivity extends Activity {
                         pdfPaths.add(pdfFile.getAbsolutePath());
                     }
                 }
+                taskQueue.update(entry.key, TaskQueue.STATUS_COMPLETED, 1.0, "完成", "");
+                postProgress(index + 1, total);
             } catch (InterruptedException e) {
                 cancelled = true;
                 postLog(getString(R.string.log_task_stopped));
+                taskQueue.update(entry.key, TaskQueue.STATUS_SKIPPED, 0, "已停止", "");
                 break;
             } catch (Exception e) {
                 if (isStopRequested(instance)) {
                     cancelled = true;
                     postLog(getString(R.string.log_task_stopped));
+                    taskQueue.update(entry.key, TaskQueue.STATUS_SKIPPED, 0, "已停止", "");
                     break;
                 }
                 String reason = e.getClass().getSimpleName()
@@ -1184,15 +1413,66 @@ public class MainActivity extends Activity {
                 postLog(getString(R.string.log_failure, reason));
                 recordHistory(line, resolvedId, "", "", false, reason,
                         SystemClock.elapsedRealtime() - linkStart);
+                taskQueue.update(entry.key, TaskQueue.STATUS_FAILED, 0, "失败", reason);
                 fail++;
+            } finally {
+                renderQueueAsync();
             }
         }
 
-        postProgress(links.size(), links.size());
+        if (total == 0 && fail == 0 && !cancelled) {
+            // Only possibilities here: all links were account links that resolved to zero
+            // items (already counted) or every account placeholder was replaced.
+            postLog(getString(R.string.log_task_stopped));
+        }
+        if (cancelled) {
+            markRemainingSkipped();
+        }
+        postProgress(total, Math.max(1, total));
         final int finalFail = fail;
         final boolean finalCancelled = cancelled;
         final List<String> finalPdfPaths = pdfPaths;
-        handler.post(() -> finishExtraction(finalFail, finalCancelled, finalPdfPaths));
+        handler.post(() -> {
+            renderQueue();
+            finishExtraction(finalFail, finalCancelled, finalPdfPaths);
+        });
+    }
+
+    private void updateQueueRunning(String key, double progress, String message) {
+        if (pauseRequested) {
+            taskQueue.update(key, TaskQueue.STATUS_PAUSED, progress, "已暂停", "");
+        } else {
+            taskQueue.update(key, TaskQueue.STATUS_RUNNING, progress, message, "");
+        }
+    }
+
+    private void markRemainingSkipped() {
+        for (TaskQueue.Entry entry : taskQueue.snapshot()) {
+            if (TaskQueue.STATUS_QUEUED.equals(entry.status)
+                    || TaskQueue.STATUS_RUNNING.equals(entry.status)
+                    || TaskQueue.STATUS_PAUSED.equals(entry.status)) {
+                taskQueue.update(entry.key, TaskQueue.STATUS_SKIPPED, 0, "已停止", "");
+            }
+        }
+    }
+
+    private BilibiliAdapter.Config bilibiliConfig() {
+        BilibiliAdapter.Config override = bilibiliConfigOverride;
+        return override == null ? new BilibiliAdapter.Config() : override;
+    }
+
+    private ResumableDownloader.Gate downloadGate(final Extractor instance) {
+        return new ResumableDownloader.Gate() {
+            @Override
+            public boolean isStopped() {
+                return stopRequested || instance.isStopped();
+            }
+
+            @Override
+            public boolean isPaused() {
+                return pauseRequested || instance.isPaused();
+            }
+        };
     }
 
     private void recordHistory(String link, String awemeId, String title, String author,
@@ -1287,6 +1567,12 @@ public class MainActivity extends Activity {
     }
 
     private void finishExtraction(int fail, boolean cancelled, List<String> pdfPaths) {
+        pauseRequested = false;
+        Extractor running = extractor;
+        if (running != null) {
+            running.setPaused(false);
+        }
+        renderQueue();
         List<String> paths = pdfPaths == null ? new ArrayList<>() : pdfPaths;
         String pdfPart = paths.isEmpty() ? "" : getString(R.string.status_pdf_suffix, paths.size());
         postProgress(100, 100);
@@ -1407,8 +1693,10 @@ public class MainActivity extends Activity {
 
     private void stopExtraction() {
         stopRequested = true;
+        pauseRequested = false;
         Extractor running = extractor;
         if (running != null) {
+            running.setPaused(false);
             running.stop();
         }
         ImageSelectionSheet sheet = imageSelectionSheet;
@@ -1419,11 +1707,39 @@ public class MainActivity extends Activity {
         postLog(getString(R.string.log_stop_requested));
         stopButton.setText(R.string.stopping);
         stopButton.setEnabled(false);
+        pauseButton.setEnabled(false);
+    }
+
+    /** 6.0：暂停 / 继续当前提取任务；下载层保留 .part 断点，继续时使用 Range 续传。 */
+    private void togglePause() {
+        if (!extractionWorking || stopRequested) {
+            return;
+        }
+        pauseRequested = !pauseRequested;
+        Extractor running = extractor;
+        if (running != null) {
+            running.setPaused(pauseRequested);
+        }
+        pauseButton.setText(pauseRequested ? R.string.resume : R.string.pause);
+        if (pauseRequested) {
+            postLog(getString(R.string.log_task_paused));
+            postStatus(getString(R.string.status_paused));
+            taskQueue.markAllInFlight(TaskQueue.STATUS_RUNNING, TaskQueue.STATUS_PAUSED, "已暂停");
+        } else {
+            postLog(getString(R.string.log_task_resumed));
+            postStatus(getString(R.string.status_processing));
+            taskQueue.markAllInFlight(TaskQueue.STATUS_PAUSED, TaskQueue.STATUS_RUNNING, "继续任务");
+        }
+        renderQueue();
     }
 
     private void setExtractionWorking(boolean working) {
+        extractionWorking = working;
         extractButton.setVisibility(working ? View.GONE : View.VISIBLE);
         extractButton.setEnabled(!working);
+        pauseButton.setVisibility(working ? View.VISIBLE : View.GONE);
+        pauseButton.setEnabled(working);
+        pauseButton.setText(pauseRequested ? R.string.resume : R.string.pause);
         stopButton.setVisibility(working ? View.VISIBLE : View.GONE);
         stopButton.setEnabled(working);
         stopButton.setText(R.string.stop);
@@ -1431,8 +1747,225 @@ public class MainActivity extends Activity {
         cookieInput.setEnabled(!working);
         downloadVideo.setEnabled(!working);
         selectiveDownload.setEnabled(!working);
+        if (downloadMusic != null) {
+            downloadMusic.setEnabled(!working);
+        }
         pasteButton.setEnabled(!working);
         clearInputButton.setEnabled(!working);
+        renderQueue();
+    }
+
+    // ------------------------------------------------------------------
+    // 6.0 Task queue card
+    // ------------------------------------------------------------------
+    private void renderQueueAsync() {
+        handler.post(this::renderQueue);
+    }
+
+    private void clearFinishedQueue() {
+        if (extractionWorking) {
+            return;
+        }
+        int removed = taskQueue.clearTerminal();
+        renderQueue();
+        if (removed > 0) {
+            Toast.makeText(this, getString(R.string.queue_cleared, removed),
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    void renderQueue() {
+        if (queueList == null || queueSummary == null || queueEmpty == null) {
+            return;
+        }
+        List<TaskQueue.Entry> entries = taskQueue.snapshot();
+        StringBuilder signature = new StringBuilder();
+        signature.append(extractionWorking ? 'w' : 'i');
+        for (TaskQueue.Entry item : entries) {
+            signature.append('|').append(item.key).append(':').append(item.status)
+                    .append(':').append(Math.round(item.progress * 100))
+                    .append(':').append(item.title == null ? "" : item.title)
+                    .append(':').append(item.error == null ? "" : item.error);
+        }
+        if (signature.toString().equals(lastQueueSignature)) {
+            return;
+        }
+        lastQueueSignature = signature.toString();
+        boolean wasEmpty = lastQueueCount == 0;
+        lastQueueCount = entries.size();
+        int completed = 0;
+        int failed = 0;
+        int active = 0;
+        int terminal = 0;
+        for (TaskQueue.Entry entry : entries) {
+            if (TaskQueue.STATUS_COMPLETED.equals(entry.status)) {
+                completed++;
+            } else if (TaskQueue.STATUS_FAILED.equals(entry.status)) {
+                failed++;
+            } else if (TaskQueue.STATUS_QUEUED.equals(entry.status)
+                    || TaskQueue.STATUS_RUNNING.equals(entry.status)
+                    || TaskQueue.STATUS_PAUSED.equals(entry.status)) {
+                active++;
+            }
+            if (entry.terminal()) {
+                terminal++;
+            }
+        }
+        if (entries.isEmpty()) {
+            queueSummary.setText(R.string.queue_summary_empty);
+            queueEmpty.setVisibility(View.VISIBLE);
+            queueList.setVisibility(View.GONE);
+        } else {
+            queueSummary.setText(getString(R.string.queue_summary,
+                    entries.size(), completed, failed, active));
+            queueEmpty.setVisibility(View.GONE);
+            queueList.setVisibility(View.VISIBLE);
+        }
+        if (queueClearButton != null) {
+            queueClearButton.setVisibility(terminal > 0 && !extractionWorking
+                    ? View.VISIBLE : View.GONE);
+            queueClearButton.setEnabled(!extractionWorking);
+        }
+        queueList.removeAllViews();
+        int show = Math.min(entries.size(), 6);
+        for (int i = 0; i < show; i++) {
+            queueList.addView(buildQueueRow(entries.get(i)));
+        }
+        if (entries.size() > show) {
+            TextView more = new TextView(this);
+            more.setText(getString(R.string.queue_more, entries.size() - show));
+            more.setTextSize(11f);
+            more.setTextColor(getColor(R.color.muted));
+            more.setPadding(0, dp(4), 0, dp(2));
+            queueList.addView(more);
+        }
+        if (wasEmpty && !entries.isEmpty() && queueCard != null) {
+            // 克制的进入动画：仅在新任务队列首次出现时淡入，不参与每次进度刷新，
+            // 避免逐帧重建视图与过度重绘。
+            queueCard.setAlpha(0.82f);
+            queueCard.animate().alpha(1f).setDuration(180L)
+                    .setInterpolator(new DecelerateInterpolator()).start();
+        }
+    }
+
+    private View buildQueueRow(TaskQueue.Entry entry) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, dp(7), 0, dp(5));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setBaselineAligned(false);
+
+        TextView badge = new TextView(this);
+        String platform = entry.platform == null || entry.platform.isEmpty()
+                ? PlatformRegistry.DOUYIN : entry.platform;
+        badge.setText(PlatformRegistry.displayName(platform));
+        badge.setTextSize(10f);
+        badge.setTextColor(getColor(R.color.accent));
+        badge.setBackgroundResource(R.drawable.status_pill_bg);
+        badge.setPadding(dp(8), dp(2), dp(8), dp(2));
+        top.addView(badge);
+
+        TextView title = new TextView(this);
+        String label = entry.title == null ? "" : entry.title.replace('\n', ' ').trim();
+        if (label.isEmpty()) {
+            label = entry.sourceLink == null ? "" : entry.sourceLink;
+        }
+        title.setText(label);
+        title.setTextSize(13f);
+        title.setTextColor(getColor(R.color.ink));
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        titleLp.setMarginStart(dp(8));
+        top.addView(title, titleLp);
+
+        TextView status = new TextView(this);
+        status.setText(queueStatusText(entry));
+        status.setTextSize(11f);
+        status.setSingleLine(true);
+        status.setTextColor(queueStatusColor(entry.status));
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statusLp.setMarginStart(dp(8));
+        top.addView(status, statusLp);
+        row.addView(top);
+
+        if (TaskQueue.STATUS_RUNNING.equals(entry.status)
+                || TaskQueue.STATUS_PAUSED.equals(entry.status)) {
+            ProgressBar bar = new ProgressBar(this, null,
+                    android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            bar.setProgress((int) Math.round(entry.progress * 100));
+            bar.setProgressDrawable(getDrawable(R.drawable.progress_track));
+            LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(4));
+            barLp.topMargin = dp(5);
+            row.addView(bar, barLp);
+        }
+        if (TaskQueue.STATUS_FAILED.equals(entry.status)
+                && entry.error != null && !entry.error.isEmpty()) {
+            TextView error = new TextView(this);
+            error.setText(entry.error);
+            error.setTextSize(11f);
+            error.setTextColor(getColor(R.color.danger));
+            error.setMaxLines(2);
+            error.setEllipsize(TextUtils.TruncateAt.END);
+            error.setPadding(0, dp(3), 0, 0);
+            row.addView(error);
+        }
+        return row;
+    }
+
+    private String queueStatusText(TaskQueue.Entry entry) {
+        String status = entry.status == null ? "" : entry.status;
+        switch (status) {
+            case TaskQueue.STATUS_QUEUED:
+                return getString(R.string.queue_status_queued);
+            case TaskQueue.STATUS_RUNNING:
+                return getString(R.string.queue_progress_text,
+                        getString(R.string.queue_status_running),
+                        (int) Math.round(entry.progress * 100));
+            case TaskQueue.STATUS_PAUSED:
+                return getString(R.string.queue_progress_text,
+                        getString(R.string.queue_status_paused),
+                        (int) Math.round(entry.progress * 100));
+            case TaskQueue.STATUS_COMPLETED:
+                return getString(R.string.queue_status_completed);
+            case TaskQueue.STATUS_FAILED:
+                return getString(R.string.queue_status_failed);
+            case TaskQueue.STATUS_CANCELLED:
+                return getString(R.string.queue_status_cancelled);
+            case TaskQueue.STATUS_SKIPPED:
+                return getString(R.string.queue_status_skipped);
+            default:
+                return status;
+        }
+    }
+
+    private int queueStatusColor(String status) {
+        if (TaskQueue.STATUS_COMPLETED.equals(status)) {
+            return getColor(R.color.accent);
+        }
+        if (TaskQueue.STATUS_FAILED.equals(status)) {
+            return getColor(R.color.danger);
+        }
+        if (TaskQueue.STATUS_RUNNING.equals(status)
+                || TaskQueue.STATUS_PAUSED.equals(status)) {
+            return getColor(R.color.ink);
+        }
+        return getColor(R.color.muted);
+    }
+
+    TaskQueue taskQueue() {
+        return taskQueue;
+    }
+
+    boolean isPauseRequested() {
+        return pauseRequested;
     }
 
     void openImagePicker() {
