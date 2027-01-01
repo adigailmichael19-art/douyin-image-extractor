@@ -1,5 +1,25 @@
 # 更新记录
 
+## 6.0 - 2027-01-01
+
+### 新增与变更
+
+- **跨平台统一内容模型**：Python `media_core`（`MediaItem`/`ContentPage`/`Task`）与 Android `ContentItem`/`AccountPage` 字段对齐（platform、kind、title、author、author_id、source_url、cover_url、image_candidates、video_urls、audio_urls、music_title、music_author、duration_ms、stats、extra）；新增 `PlatformRegistry` 平台适配层，页面只消费统一模型；`docs/RESEARCH.md` 记录 GitHub 开源调研版本、许可证与实际借鉴，未引入新依赖。
+- **B 站支持**：`media_core/adapters/bilibili.py` 与 `BilibiliAdapter.java` 支持 BV/av/b23 公开视频基础信息（view）与公开 playurl DASH（优先 H.264、音频最高带宽、durl 兜底）、UP 主投稿分页；无公开码流时保留元数据并在 `extra.stream_error` 说明；canonical `source_url` 统一为 `https://www.bilibili.com/video/<bvid>`。
+- **抖音音乐原声与账号分页**：`Extractor` 解析 `music.title/author/play_url` 并保存原声 `music.mp3`/`music.m4a`；`info.json` 增加 platform/kind/author_id/music_*/duration_ms/audio_urls；`fetchAccountPage` 访问公开账号接口分页；Android `AccountBatchCollector` 负责翻页、跨页去重、页级重试、最大页数与停止检查。
+- **下载重构**：Python `network.py` 支持 Range 探测/分块续传 `.part`、流式回退、暂停/取消、候选切换、指数退避重试与进度回调；`manager.py` 队列支持暂停/继续/取消/重试、每任务并发上限 1–6、fingerprint 重复任务复用与持久化；Android 新增 `ResumableDownloader`、`ContentSaver`，`Extractor` 全部媒体下载改走 Range/流式下载器；`AppSettings` 新增 `download_music`、`concurrency_cap`（2/4/6，默认 4）、`account_max_pages`（1–10，默认 3）。
+- **Android 6.0 UI**：提取页新增平台能力提示条、「任务队列」卡片（平台徽标、状态/百分比进度、失败原因、最多 6 条、空闲「清理已完成」）、暂停/继续按钮与停止并排、「同时下载音乐原声」开关、设置页并发上限与账号页数按钮；`TaskQueue` 规范化去重、重复链接跳过并记录、账号占位条目展开为作品；队列渲染按快照签名去重，仅从空变非空时 180ms 淡入，避免进度回调导致逐帧重建。原有底部玻璃导航坞、资源中心（图库/视频库/文件合并）、9 项工具面板、B 站风格播放器、应用内分享、选择性下载与 5 秒 Mock 提取学习全部保留。
+- **后端 API 与网页版**：新增标准库 `server/app.py`（ThreadingHTTPServer）、`server/auth.py`（访客 / 本地账号 PBKDF2-SHA256 加盐哈希 / 会话 / 设置持久化）、`server/wechat.py`（未配置凭据 503 不伪造授权，配置后调用微信官方 jscode2session / oauth2 access_token）与 `web/` 响应式单页（原生 HTML/CSS/JS、桌面双栏/移动单栏、访客/账号登录、解析预览与多图勾选、批量/账号任务、队列、进度、暂停/继续/取消/重试、鉴权下载（后端支持 Range）、日志、错误提示、基础设置、`?from=wechat` 提示）。
+- **微信最小实现**：`docs/WECHAT_FEASIBILITY.md` 说明 APK 不能运行在公众号/小程序、H5/小程序 + 后端服务边界、成本/频率/版权/审核风险与可上线能力；`wechat-miniprogram/` 提供最小参考客户端（需自备 AppID、HTTPS 备案域名与开发者工具，不在 CI 构建/未做微信真机验证）。
+- **测试与性能**：新增 Python `tests/mock_media_server.py`、`tests/test_media_core.py` 13 项、`tests/test_server.py` 9 项；Android 新增 `MediaCoreV6Test` 15 项（JVM 合计 144 项）、`MainActivityV60InstrumentedTest` 8 项（设备端合计 117 项）；`tools/bench_download.py` 实测批量 10×128KB 耗时 739.9→452.0ms（1.64×）、失败率 10%→0%，断点续传耗时 -49.1%、服务端字节 -50.0%，结果保存于 `docs/PERFORMANCE.json` 与 `docs/PERFORMANCE.md`。
+- **发布**：版本 `6.0`（versionCode 21），CI 发布 `v6.0` 与 `android-debug`；Release APK 资产 `douyin-image-extractor-6.0.apk` 344,134 字节，证书 SHA-256 `3a0c461bc1638962d8b0009b98e7028bb824cb419d135691ef8b8c57f67fa862`，APK SHA-256 `ebd56a9efe9b79208fb9dbcc9596a1852ed241bcbcad3facd5f043cb201a46bc`；applicationId 与签名配置未改，未提交签名文件/API Key/AppSecret。README、android/README、THIRD_PARTY_NOTICES、工作流发布标题同步为 OmniMedia；新仓库名 `omnimedia-extractor` 的文档链接与本地 remote 已准备，但 GitHub OAuth 连接器无重命名接口，实际远端改名需用户在 GitHub 设置执行一次（详见 `docs/DELIVERY_REPORT.md`）。
+
+### 验证
+
+- Python：`test_media_core.py` 13/13、`test_server.py` 9/9 通过；旧桌面版 `test_douyin_gui.py` 引擎/PDF/端到端线程用例通过，Tk GUI 冒烟在 Xvfb/XCB 环境崩溃（未改旧桌面代码）。
+- Android：JVM 144/144 通过，`lintDebug` 0 error / 34 warning，`assembleDebug` / `assembleDebugAndroidTest` 成功；`MainActivityV60InstrumentedTest` 8/8 通过（独立运行 145.033 s）；全量设备回归 **117/117 通过**（`OK (117 tests)`，1591.96 s，0 失败）；同 debug 密钥 5.4→6.0 覆盖升级成功且私有数据保留，CI 6.0 APK 全新安装成功；gfxinfo 软件模拟器采样与网页截图见 `docs/DELIVERY_REPORT.md`。
+- 网页版：Playwright Chromium 本地 Mock 端到端流程（访客→解析→创建 2 链接任务→队列完成→详情下载→移动端 `?from=wechat`）通过，控制台 0 error，截图存于 `docs/screenshots/`。
+
 ## 5.4 - 2027-01-01
 
 ### 变更
