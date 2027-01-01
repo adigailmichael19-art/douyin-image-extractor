@@ -95,6 +95,7 @@
 - **Lint：0 error / 62 warning**（1.061 为 0 error / 75 warning）。
 - **构建命令**：`cd android && gradle clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon` 通过。
 - **本地产物**：`android/app/build/outputs/apk/debug/app-debug.apk`，**49,160,671 字节**，SHA-256 `968081ee20371d39eb6d812889d152f611b2fce53f1d8eebec3309e5dfcacf2c`。
+- **GitHub Actions 发布**：`Android APK` run #62 成功（2m 19s，run id `53181887486`），发布 `v1.062` 并刷新 `android-debug`；CI APK **49,160,671 字节**（与本地 clean build 一致），SHA-256 `ffa006f037eb3d82d52e65e29e977b8ec1eb0f4e8b98c5d44dc2336999d4787f`，证书 SHA-256 `bc6f2bfd32d4de81c77429804b8e6b178231fed31bd7a471fcd9a3b0d3a043b0`；`aapt2` 确认 `versionCode='32'`、`versionName='1.062'`、`application-label:'Omni'`；资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.062/douyin-image-extractor-1.062.apk`。发布说明：首次引导推 main 因本地基线缺少远端 1.061 的 `gradle.properties` 注释行而在 `git apply` 冲突，基于远端 main `89825fd` rebase 后第二次成功，并在触发提交中补回 `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8`。
 - **验证边界**：当前环境无 Android 模拟器/真机，未运行设备端仪器测试；PDF 导出/预览依赖 Android `PdfDocument`、`StaticLayout`、`WebView`，仅通过编译、源码断言与 JVM 纯 Java 单测验证，未做真机渲染核对；OCR 对比为 Linux Tesseract CLI 实验（见 2.3 节）。
 
 ## 6. 已知限制

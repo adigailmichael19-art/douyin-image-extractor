@@ -34,6 +34,7 @@
 - **体积实测**：本地 debug APK `27,910,255 → 49,160,671` 字节（+21,250,416，+76.1%；约 49.16 MB / 46.88 MiB）；tessdata 压缩后 `3,833,923 → 25,022,890` B（+10,300,175 + 10,888,792）；字体压缩后保持 7,233,471 B 不变；dex 压缩后 +60,370 B；增量 99.7% 来自官方 tessdata_best 模型，不是字体填充。
 - **JVM 单测**：**218/218** 通过（新增 `V1062ReleaseTest` 8 项 + `V1062FeaturesTest` 15 项，移除旧 `V1061ReleaseTest` 6 项并更新为 `1.062 / 32`）；**Lint 0 error / 62 warning**；`clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` 通过。
 - **本地 APK 校验**：`968081ee20371d39eb6d812889d152f611b2fce53f1d8eebec3309e5dfcacf2c`，`aapt2` 确认 `versionCode='32'`、`versionName='1.062'`、`application-label:'Omni'`；详细报告见 `docs/VERSION_1.062_REPORT.md`、`docs/OCR_BENCH_1.062.json`。
+- **GitHub Actions 发布**：`Android APK` run #62 成功（2m 19s），发布 `v1.062` 并刷新 `android-debug`；CI APK **49,160,671 字节**（与本地 clean build 一致），SHA-256 `ffa006f037eb3d82d52e65e29e977b8ec1eb0f4e8b98c5d44dc2336999d4787f`，证书 SHA-256 `bc6f2bfd32d4de81c77429804b8e6b178231fed31bd7a471fcd9a3b0d3a043b0`；`aapt2` 确认 `versionCode='32'`、`versionName='1.062'`、`application-label:'Omni'`；资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.062/douyin-image-extractor-1.062.apk`。
 - **验证边界**：当前环境无 Android 模拟器/真机，未做设备端仪器测试；PDF 导出/预览、扫描件 PDF OCR、多图 OCR 与 WebView 预览仅通过编译、源码断言、Lint 与纯 Java 单测验证，未做真机渲染核对。
 
 ## 1.061 - 2027-01-02
