@@ -1,5 +1,18 @@
 # 更新记录
 
+## 1.04 - 2027-01-01
+
+> 版本由 1.02 直接升至 1.04（`versionCode 26`），跳过 1.03；`applicationId` 保持 `com.douyin.extractor`，签名配置未改。
+
+### 新增与优化
+
+- **应用显示名 Omni**：`app_name` 与 README 标题改为 `Omni`，GitHub Actions 发布的 Release 标题同步为 Omni；包名、资产文件名 `douyin-image-extractor-<版本号>.apk` 保持兼容。
+- **轮盘图标与主题色**：14 个轮盘平台全部配置对应主题色与矢量应用图标（`PlatformIcons` 映射 + Simple Icons 16.42.0 CC0 图标、Material Icons Apache-2.0 补充符号）；未选中扇区使用主题色浅底 + 圆形图标徽章，选中扇区使用主题色实心块、白色图标徽章与白色描边。
+- **选中放大回弹**：选中扇区常驻外扩 6dp 并叠加 340ms 一次性弹性放大（峰值外扩 13dp、图标徽章半径 17.5dp、标签自适应字号），中央枢纽同步显示主题色描边环、大号图标与完整名称。
+- **APK 提升至约 25 MB**：新增实际集成的离线字体 `NotoSerifSC-Regular.otf`（约 11.6 MB）与 `MaShanZheng-Regular.ttf`（约 5.9 MB）及各自 OFL 许可证；文档工具箱新增「预览字体：黑体 / 宋体 / 手写」循环切换控件，字体后台加载并缓存，不阻塞首屏。
+- **控件缺陷修复**：合并 1.02 控件修复（轮盘索引错位、ScrollView 抢手势、枢纽误选、指针裁切、分享口令平台识别、文档工具并发写文件与旧回调覆盖、手工编辑被保留格式替换无提示覆盖、评论抓取按钮状态与生命周期保护），详见 `docs/CONTROLS_FIX_1.02.md`。
+- **验证**：JVM 单测 **176/176**（新增 `V104ReleaseTest` 3 项覆盖版本号、图标/主题色映射与离线字体/许可证），Lint **0 error / 76 warning**，`assembleDebug` 通过；本地 APK **24,960,207 字节（约 24.96 MB）**，`application-label:'Omni'`，`versionCode 26 / versionName 1.04`。详细交付报告见 `docs/VERSION_1.04_REPORT.md`。
+
 ## 1.02 - 2027-01-01
 
 ### 修复（应用名与内部控件）

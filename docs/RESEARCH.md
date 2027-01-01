@@ -69,3 +69,14 @@
 - **新增实际二进制/资源依赖仅两项**：`com.tom-roush:pdfbox-android:2.0.27.0`（Apache-2.0）与 Noto Sans SC 字体（SIL OFL 1.1，`assets/fonts/OFL.txt` 随包分发）。二者均与本项目 MIT 许可证兼容。
 - **其余项目仅作为交互/产品形态参考**：调研时未能确认许可证或明确为 GPL/其他许可证的项目一律不复制源代码、不引入二进制；轮盘、GIF 编码、XGIF 适配器、Office 文档内核与评论分析均为独立实现。
 - **平台合规**：所有平台仅访问公开页面/公开接口；X 受保护账号（401/403）、限流（429）、抖音/X 评论签名接口等均明确报错并停止，不绕过登录、付费、DRM、访问控制或平台风控；产物保留作者、来源平台与原始链接，并在 UI 中提示遵守平台规则与版权要求。
+
+
+## 1.04 调研与资源记录
+
+| 项目 | 链接 | 版本 | 许可证 | 实际借鉴 / 集成情况 |
+| --- | --- | --- | --- | --- |
+| Simple Icons | https://github.com/simple-icons/simple-icons | `16.42.0`（2026-12-27 发布） | CC0-1.0 | **实际集成**：将 bilibili / x / xiaohongshu / sinaweibo / kuaishou / wechat / zhihu / youtube / tiktok / instagram / facebook / reddit / pinterest / vimeo 的 SVG path 转为 Android Vector Drawable，用于轮盘扇区与中央枢纽图标；仅 tint 着色，不修改图形。平台商标归各自权利人。 |
+| Material Design Icons | https://github.com/google/material-design-icons | 快照（2027-01-01 获取） | Apache-2.0 | **实际集成**：抖音音乐符号、今日头条资讯符号、通用地球三个矢量路径，补齐 Simple Icons 未覆盖的入口。 |
+| Noto CJK（Noto Sans SC / Noto Serif SC） | https://github.com/notofonts/noto-cjk | `main`（2027-01-01 获取） | SIL Open Font License 1.1 | **实际集成**：`NotoSansSC-Regular.otf` 用于界面与黑体预览，`NotoSerifSC-Regular.otf` 用于宋体预览；随包附 `OFL.txt` 与 `OFL-NotoSerifSC.txt`。 |
+| google/fonts（Ma Shan Zheng） | https://github.com/google/fonts/tree/main/ofl/mashanzheng | 提交 `d50d12f162efc7bde4ce60f64b03949c56c9f317` | SIL Open Font License 1.1 | **实际集成**：`MaShanZheng-Regular.ttf` 用于手写预览字体；随包附 `OFL-MaShanZheng.txt`。 |
+| 轮盘选中放大交互 | 本项目 1.02 调研的 RadialMenu / WheelPicker / LuckyWheelView 设计记录（见上方 1.02 章节） | — | — | 仅借鉴“选中项放大 + 中央枢纽 + 吸附回弹”的交互思路，1.04 的图标徽章、主题色扇区、弹性 `ValueAnimator` 与自适应标签均为独立实现，未复制代码。 |

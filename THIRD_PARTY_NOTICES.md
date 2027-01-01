@@ -127,3 +127,17 @@
 | Noto Sans SC（Noto CJK） | `main` 快照（2027-01-01） | SIL Open Font License 1.1 | Copyright Google / Adobe；`android/app/src/main/assets/fonts/NotoSansSC-Regular.otf`，许可证全文见同目录 `OFL.txt`。https://github.com/notofonts/noto-cjk |
 
 1.02 调研但**未复制代码、未引入二进制**的项目（仅设计/交互参考，许可证以调研记录为准）：SSalem00/XFetch、Jaie55/XtoGIF、Matin-B/TwiGram、xgif.org、gawwr4v/RadialMenu（Apache-2.0）、kalinaji/WheelPicker、BCsl/CursorWheelLayout、caneryilmaz52/LuckyWheelView。详见 `docs/RESEARCH.md` 1.02 章节。轮盘视图、GIF89a 编码、XGIF 适配器、Office 文档内核、评论抓取与分析均为本项目独立实现。
+
+
+## 1.04 新增开源组件与资源声明
+
+1.04 新增以下与 MIT 兼容的字体与图标资源，均随 APK 原样打包或仅做 tint 绘制，未修改原始图标/字体文件：
+
+| 组件 | 版本 / 快照 | 许可证 | 用途与署名 |
+| --- | --- | --- | --- |
+| Noto Serif SC（Noto CJK） | `notofonts/noto-cjk` `main`（2027-01-01 获取） | SIL Open Font License 1.1 | `android/app/src/main/assets/fonts/NotoSerifSC-Regular.otf`，许可证见同目录 `OFL-NotoSerifSC.txt`。https://github.com/notofonts/noto-cjk |
+| Ma Shan Zheng | `google/fonts` 提交 `d50d12f162efc7bde4ce60f64b03949c56c9f317` | SIL Open Font License 1.1 | Copyright 2018 The Ma Shan Zheng Project Authors；`android/app/src/main/assets/fonts/MaShanZheng-Regular.ttf`，许可证见同目录 `OFL-MaShanZheng.txt`。https://github.com/google/fonts/tree/main/ofl/mashanzheng |
+| Simple Icons | `16.42.0` | CC0-1.0 | 平台矢量图标（bilibili / x / xiaohongshu / sinaweibo / kuaishou / wechat / zhihu / youtube / tiktok / instagram / facebook / reddit / pinterest / vimeo），转写为 Android Vector Drawable 存放在 `res/drawable/ic_platform_*.xml`。https://github.com/simple-icons/simple-icons （图标对应的平台商标归各自权利人所有） |
+| Material Icons | Google Material Design Icons | Apache-2.0 | 抖音音乐符号、今日头条资讯符号与通用地球符号三个补充矢量路径（`ic_platform_douyin.xml`、`ic_platform_toutiao.xml`、`ic_platform_generic.xml`）。https://github.com/google/material-design-icons |
+
+1.04 轮盘选中放大动画、图标徽章绘制、文档字体切换控件均为本项目独立实现，未复制第三方代码。
