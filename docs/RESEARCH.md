@@ -113,3 +113,17 @@
 
 - 1.06 未新增任何 Maven / 原生二进制依赖，APK 体积变化来自实际 Java 代码。
 - 本构建环境到 `www.youtube.com` 出口返回 HTTP 503，无法完成真实网络验证；解析逻辑通过 MockHttpServer 覆盖公开 watch 页、可选 InnerTube 客户端、DRM/签名/登录限制等分支。
+
+
+## 1.061 提取质量优化参考
+
+检索时间：2027-01-02。本版不新增依赖，只参考许可证兼容项目的公开算法思路并全部独立实现：
+
+| 项目 | 链接 | 版本 / 快照 | 许可证 | 实际借鉴 / 使用情况 |
+| --- | --- | --- | --- | --- |
+| mozilla/readability | https://github.com/mozilla/readability | 公开算法说明（2027-01-02 查阅） | Apache-2.0 | 参考「去噪声节点 + 容器文本密度/链接密度评分 + 标题清洗 + 署名/日期元数据」的正文抽取思路；`GenericWebAdapter.pickMainArticle` 为项目自研轻量评分（段落文本、段落密度、非段落文字与链接惩罚、正负向 class 权重），未复制源码。 |
+| Readability4J | https://github.com/dankito/Readability4J | `v1.0.8`（调研记录见 7.0 节） | Apache-2.0 | 仅参考其将 Readability 思路用于 JVM/Android 文本抽取的可行性；因 Kotlin 依赖体积未引入，本项目继续用 jsoup 自行实现。 |
+| jhy/jsoup | https://github.com/jhy/jsoup | `1.18.3`（既有依赖） | MIT | 继续使用既有 `select` / `selectFirst` / `wholeText` API 做 DOM 微格式（`.vcard.author .fn`、`time[datetime]` 等）与 `srcset` 解析，无新增依赖。 |
+
+- 质量基准语料为 2027-01-02 抓取的 6 篇公开 HTML 快照（阮一峰周刊 425/424、澎湃新闻 34833906/34829481、GitHub Blog 两篇），仅用于离线测试与对比，原始链接保留在 `docs/VERSION_1.061_REPORT.md` 与 `docs/QUALITY_1.061.json`。
+- 对比基线为 1.06 提交 `b9354f7`；本版仅优化正文抽取、元数据、TXT 结构化输出与下载 payload 校验，不改变任何平台的访问控制与合规边界。

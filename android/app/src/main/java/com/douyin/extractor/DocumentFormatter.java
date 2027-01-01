@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -273,14 +274,34 @@ final class DocumentFormatter {
         String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT)
                 .format(new Date(timestamp));
         StringBuilder out = new StringBuilder();
+        String authorId = inlineText(item.authorId);
+        String published = formatPublishedDate(extra.optString("published_at", ""));
+        String duration = formatDurationDisplay(item, extra);
+        String quality = inlineText(extra.optString("quality_label", ""));
+        String views = formatViewCount(item.stats, extra);
         out.append("标题：").append(title).append('\n');
         out.append("作者：").append(author).append('\n');
+        if (!authorId.isEmpty()) {
+            out.append("作者ID：").append(authorId).append('\n');
+        }
         out.append("平台：").append(platformLabel(item.platform, extra)).append('\n');
         if (!siteName.isEmpty()) {
             out.append("站点：").append(siteName).append('\n');
         }
         String url = item.sourceUrl == null ? "" : item.sourceUrl.trim();
         out.append("链接：").append(url.isEmpty() ? "未提供" : url).append('\n');
+        if (!published.isEmpty()) {
+            out.append("发布时间：").append(published).append('\n');
+        }
+        if (!duration.isEmpty()) {
+            out.append("时长：").append(duration).append('\n');
+        }
+        if (!quality.isEmpty()) {
+            out.append("清晰度：").append(quality).append('\n');
+        }
+        if (!views.isEmpty()) {
+            out.append("播放量：").append(views).append('\n');
+        }
         out.append("字数：").append(words).append('\n');
         out.append("生成时间：").append(stamp).append('\n');
         out.append("────────────────────────────────────────").append('\n');
@@ -289,6 +310,90 @@ final class DocumentFormatter {
         out.append('\n');
         out.append(wrapped).append('\n');
         return out.toString();
+    }
+
+    /** 1.061：把 ISO/中文日期整理成 YYYY-MM-DD，供 TXT 头部稳定展示。 */
+    static String formatPublishedDate(String raw) {
+        String value = inlineText(raw);
+        if (value.isEmpty()) {
+            return "";
+        }
+        Matcher matcher = Pattern.compile(
+                "(20\\d{2})[-/.年](\\d{1,2})[-/.月](\\d{1,2})").matcher(value);
+        if (matcher.find()) {
+            try {
+                return String.format(Locale.ROOT, "%s-%02d-%02d", matcher.group(1),
+                        Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3)));
+            } catch (NumberFormatException ignored) {
+                // fall through to raw value
+            }
+        }
+        return value.length() > 40 ? value.substring(0, 40) : value;
+    }
+
+    /** 1.061：时长统一格式化为 H:MM:SS / M:SS。 */
+    static String formatDurationDisplay(ContentItem item, JSONObject extra) {
+        long durationMs = item == null ? 0L : item.durationMs;
+        if (durationMs <= 0 && extra != null) {
+            long seconds = extra.optLong("duration_seconds", 0L);
+            if (seconds > 0) {
+                durationMs = seconds * 1000L;
+            }
+        }
+        if (durationMs <= 0) {
+            return "";
+        }
+        long total = Math.max(1L, Math.round(durationMs / 1000.0));
+        long hours = total / 3600L;
+        long minutes = (total % 3600L) / 60L;
+        long seconds = total % 60L;
+        if (hours > 0) {
+            return String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds);
+        }
+        return String.format(Locale.ROOT, "%d:%02d", minutes, seconds);
+    }
+
+    /** 1.061：从统一 stats/extra 字段提取播放量并加千分位。 */
+    static String formatViewCount(JSONObject stats, JSONObject extra) {
+        long count = positiveLong(stats, "view_count", "play", "play_count", "view",
+                "read_count", "reads");
+        if (count <= 0) {
+            count = positiveLong(extra, "view_count", "play", "play_count", "views");
+        }
+        if (count <= 0) {
+            return "";
+        }
+        return String.format(Locale.ROOT, "%,d", count);
+    }
+
+    private static long positiveLong(JSONObject object, String... keys) {
+        if (object == null) {
+            return 0L;
+        }
+        for (String key : keys) {
+            Object value = object.opt(key);
+            if (value == null || value == JSONObject.NULL) {
+                continue;
+            }
+            long parsed = 0L;
+            if (value instanceof Number) {
+                parsed = ((Number) value).longValue();
+            } else {
+                String text = String.valueOf(value).trim().replace(",", "");
+                if (text.isEmpty()) {
+                    continue;
+                }
+                try {
+                    parsed = Long.parseLong(text);
+                } catch (NumberFormatException ignored) {
+                    parsed = 0L;
+                }
+            }
+            if (parsed > 0) {
+                return parsed;
+            }
+        }
+        return 0L;
     }
 
     /** HTML → 保留标题/段落/列表层级的纯文本（jsoup 去噪）。 */

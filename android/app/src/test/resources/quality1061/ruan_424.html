@@ -1,0 +1,3265 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+    "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" id="sixapart-standard" lang="zh-CN">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="generator" content="Movable Type  5.2.2" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!--link rel="stylesheet" href="http://www.ruanyifeng.com/blog/styles.css" type="text/css" /-->
+<link rel="start" href="https://www.ruanyifeng.com/blog/" title="Home" />
+<link rel="alternate" type="application/atom+xml" title="Recent Entries" href="https://feeds.feedburner.com/ruanyifeng" />
+<script type="text/javascript" src="https://www.ruanyifeng.com/blog/mt.js"></script>
+<script type="text/javascript" src="/blog/advertisements.js"></script>
+<!--
+<rdf:RDF xmlns="http://web.resource.org/cc/"
+         xmlns:dc="http://purl.org/dc/elements/1.1/"
+         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<Work rdf:about="http://www.ruanyifeng.com/blog/2009/06/unix_philosophy.html">
+<dc:title>关于Unix哲学</dc:title>
+<dc:description>先讲两个很老的小故事。...</dc:description>
+<dc:creator>阮一峰</dc:creator>
+<dc:date>2009-06-18T21:45:29+08:00</dc:date>
+<license rdf:resource="http://creativecommons.org/licenses/by-nc-nd/3.0/" />
+</Work>
+<License rdf:about="http://creativecommons.org/licenses/by-nc-nd/3.0/">
+</License>
+</rdf:RDF>
+-->
+
+<style>
+body {
+  background-color: #f5f5d5;
+}
+
+#container::before {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  background: rgba(0,0,0,0.1);
+  text-align: center;
+  content: "本站显示不正常，可能因为您使用了广告拦截器。";
+}
+
+</style>
+<script>
+function loadjscssfile(filename, filetype){
+    if (filetype=="js"){ //if filename is a external JavaScript file
+        var fileref=document.createElement('script')
+        fileref.setAttribute("type","text/javascript")
+        fileref.setAttribute("src", filename)
+    }
+    else if (filetype=="css"){ //if filename is an external CSS file
+        var fileref=document.createElement("link")
+        fileref.setAttribute("rel", "stylesheet")
+        fileref.setAttribute("type", "text/css")
+        fileref.setAttribute("href", filename)
+    }
+    if (typeof fileref!="undefined")
+        document.getElementsByTagName("head")[0].appendChild(fileref)
+}
+//loadjscssfile("http://www.ruanyifeng.com/blog/styles.css", "css");
+loadjscssfile('/static/themes/theme_scrapbook/theme_scrapbook.min.css', "css");
+
+
+function checker() {
+  if (/mobile|android/i.test(navigator.userAgent)) return; 
+  window.comments && window.comments.setAttribute("style", "!important");
+  // var img = document.querySelector('img[src^="http://www.ruanyifeng.com/blog/images"]');
+  var img = document.querySelector('a > img[src*="wangbase.com/blogimg/asset/"]');
+  var isAdblocker = (typeof adblock === 'undefined');
+  if (
+    /*isAdblocker || */
+    (img && window.getComputedStyle(img).display === 'none') ||
+    (img && window.getComputedStyle(img.parentElement).display === 'none')
+  ){
+    var sponsor = document.querySelector('#main-content');
+    var prompt = document.createElement('div');
+    prompt.style = 'border: 1px solid #c6c6c6;border-radius: 4px;background-color: #f5f2f0;padding: 15px; font-size: 14px;';
+    prompt.innerHTML = '<p>您使用了广告拦截器，导致本站内容无法显示。</p><p>请将 www.ruanyifeng.com 加入白名单，解除广告屏蔽后，刷新页面。谢谢。</p>';
+    sponsor.parentNode.replaceChild(prompt, sponsor);
+    // document.querySelector('#main-content').innerHTML = '';
+  }
+}
+
+setTimeout(checker, 1000);
+</script>
+    
+    <link rel="prev" href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-423.html" title="科技爱好者周刊（第 423 期）：密码学发生了什么事" />
+    <link rel="next" href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-425.html" title="科技爱好者周刊（第 425 期）：数学末日" />
+    
+    <title>科技爱好者周刊（第 424 期）：Awesome 仓库不再 awesome - 阮一峰的网络日志</title>
+</head>
+<body id="scrapbook" class="mt-entry-archive one-column">
+<script>
+if (/mobile/i.test(navigator.userAgent) || /android/i.test(navigator.userAgent)) document.body.classList.add('mobile');
+
+/*
+window.addEventListener('load', function(event) {
+  setTimeout(function () {
+    hab('#sup-post-2');
+    hab('#cre-inner');
+  }, 1000);
+});
+*/
+</script>
+    <div id="container">
+        <div id="container-inner">
+
+            <div id="header">
+    <div id="header-inner">
+        <div id="header-content">
+
+
+            <div id="header-name">阮一峰的网络日志 <span id="site_location"> » <a href="https://www.ruanyifeng.com/blog/" accesskey="1">首页</a></span><span id="site_archive"> » <a href="https://www.ruanyifeng.com/blog/archives.html">档案</a></span>
+</div>
+
+<div id="google_search">
+<!-- SiteSearch Google -->
+<form action="https://www.baidu.com/s" target="_blank" method="get" id="cse-search-box">
+  <div>
+  <input type="text" size="20" name="origin" class="searchbox" id="sbi" value="" />
+  <input type="hidden" name="wd" value="" />
+  <!--input type="image" src="/static/themes/theme_scrapbook/images/top_search_submit.gif" class="searchbox_submit" value="" alt="搜索" name="sa" onclick="this.form.wd.value = this.form.origin.value + ' inurl:www.ruanyifeng.com/blog'" /-->
+  <input type="image" src="/static/themes/theme_scrapbook/images/top_search_submit.gif" class="searchbox_submit" value="" alt="搜索" name="sa" onclick="this.form.wd.value = this.form.origin.value + ' 阮一峰'" />
+</div>
+</form>
+
+<!-- SiteSearch Google -->
+</div>
+<div id="feed_icon">
+<a href="/feed.html?utm_source=" title="订阅Feed">
+<!--img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABGdBTUEAAK/INwWK6QAAABl0RVh0U29mdHdhcmUAQWRvYmUgSW1hZ2VSZWFkeXHJZTwAAAUzSURBVHjavFdbbFRVFF3nPjoz7dTWTittaW0jUDRAUqaNojyqREnEQKgfUj9MqqAmhqRt/OCD4CuY+Kckoh+aiGKC+gMJbdHoRysJ8dkhhmJLNdDKtJU+6GMK87j3Hs85d2Z6HzNtMYWb3Dn3NWftvfba+5xNYDl+e6Fkj6yqb/oDRbWq14vlPBLRKCITkxf0ROLt+hNjp1PPSRK4kA3vF1dXNRcWlyA2OQU9eos9opAkAiKxD+XkKO6t15aRWO7J/MgmAZU8MEgexgZHMX518Dh72sYMmVKShnxWuWHdHtxKIDIYTgMuDzgfmSOIQkYMpdUF8OY92Hytt4/jvkg47czzU16iQovM3QFwmNck+Yyduu7D6NA0Z6JR4THntFs9V4tWQg6Ui3s6MwKDncsFTnXKLJhDSeUK3AgPtyhccDzmVs999buRt/1Vm4i0od+hX7+MRG87jPGB/w1u8FPj9xEw7McVrnYuOCvtpjTth3J/nTg99c8LRhKhr6D3dTB5R24bXFwbMXBsyZzeoXaycEpJ95TB09AGX/NpqLVNtw8urnVzLvHjFNxiFqRy2OOHuqUVnue+ACkoWzo4O6lGzTmuHq6nPvY2m9rVqjrIK2rMEKxqyG5NPAKt+wjo0LklgfNxJkZMA3KJvqRUk3z5UFY3QH14P0h+WUY79HPvgv7VuSg4ZRGY1YgZgqXmORccF17sy2ehnf9AeO085K2HQFbtXBScj0LcpgF2cN+WV+DZ/LJQu6gD4R7oV7pBJwbSgtMvfiPoVp56DySwxm7EtkMs1WdAB7qzggsDJKQYsHucSkOudrkiCPWR/fA2nYCn8SNIK4NptSMyAu3sAdDRkIsJdfth0LzSrODUoPNZ4KI9SxJI5UHk7D4GdQfz2us31c7CoHMjRkKuDPHseCMrONVhNcDJwMJpKFVvg9L4OaTiNWm1x789KCqkrXhVBiEz0WYCT2nAzQAD1/vaETv1GrRfP4Vx5cfMNcDPwvP0h0DhanPym7OIf/+O67vcJ1/PCJ4KgdzaUP6Wz+dU+5yIL6fV+PsHGAOdwlPpvvUOyeeAVGyCdqkDNB6DPjsBSrnndfOGevOh3RhGItxvA+fX1CtbGFhgYUFkFMZPR6F1HnClHq8HyubWtJexX06CRmdt33hrd7nA7SFY4qoGpnYuOKcRykPPgDCBcsHx9Iv+fNL2PueBehCWUfYQIIMGLOCcOmXDXsh1+yCt35tUPfvzGFuSvzvoinXOxqa02qOhM6733nVP2MAdaej2XN11DPKjLZCD+yBvahGCo7JfTKAN9UD7s8Oe9zUNIhz8fWI8DG2k38WCFdxugANcXrvTVd1IEbuv3Jour7Hzn7jLMBNfKs7R3i67gRVrbeCOEDhinmWhAatsqdquM2XzHZINhK2cqTjHr/XZdVJUbgN3MWAVXKbSyg9jesRW2xP9di+lwrL5ojM3m2H/kG9hwcIA37c71W6wJdW2J2S5nrjYbq/t1AHAhJsKQeyfPvf6IMJgghPJhFZ4x0KlfLFvt22du45Au/A1SOlGc0P672XXwhLtOcM0kTTEMMd0qkVmMNXxMd/tsedUjInr4SQDgOfeXMSiN0FCL5WHah4L1qqYXPJOJlttd+a5M+YpcG5poLYKQ5f+6JJ4r8bbJYP47hq4r7QAs9PjYNhHJd4o8l5taiwuOpa7AS4XKqI/5NjJbTnaWK92nLdLuhQAJayRNMiygXPBeQN+Qbvu0zDc3y+aUzhbkGR73sI7ljvUnndx2q3t+X8CDAD66FtrIL864AAAAABJRU5ErkJggg==" alt="" style="border: 0pt none;" /-->
+<img src="https://cdn.beekka.com/blogimg/asset/202107/bg2021072117.png" alt="" style="border: 0pt none;" />
+</a></div>
+
+        </div>
+    </div>
+</div>
+
+
+
+            <div id="content">
+                <div id="content-inner">
+
+
+                    <div id="alpha">
+                        <div id="alpha-inner">
+
+
+                            <div id="entry-2568" class="entry-asset asset hentry">
+                                <div class="asset-header">
+<div class="asset-nav entry-nav">
+
+<div class="entry-location">
+<ul>
+<li>上一篇：<a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-423.html" title="科技爱好者周刊（第 423 期）：密码学发生了什么事">科技爱好者周刊（第&nbsp;4</a></li>
+<li>下一篇：<a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-425.html" title="科技爱好者周刊（第 425 期）：数学末日">科技爱好者周刊（第&nbsp;4</a></li>
+</ul>
+</div>
+
+
+    
+                                    <div class="entry-categories">
+                                        <p>分类<span class="delimiter">：</span></p>
+                                        <ul>
+                                            <li><a href="https://www.ruanyifeng.com/blog/weekly/" rel="tag">周刊</a></li>
+                                        </ul>
+                                    </div>
+    
+
+
+                                            
+<div class="entry-location-mobile" style="float: right;">
+<ul>
+<li><a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-423.html" title="科技爱好者周刊（第 423 期）：密码学发生了什么事">⇐&nbsp;</a></li>
+<li><a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-425.html" title="科技爱好者周刊（第 425 期）：数学末日">&nbsp;⇒</a></li>
+</ul>
+</div>
+
+</div>
+</div>
+
+                          
+<article class="hentry">
+                                    <h1 id="page-title" class="asset-name entry-title">科技爱好者周刊（第 424 期）：Awesome 仓库不再 awesome</h1>
+
+<div class="asset-meta">
+                                        
+
+                                            <p class="vcard author">作者： <a class="fn url" href="https://www.ruanyifeng.com">阮一峰</a></p>
+                                    <p>日期： <a href="https://www.ruanyifeng.com/blog/2026/12/"><abbr class="published" title="2026-12-18T08:12:18+08:00">2026年12月18日</abbr></a></p>
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+                                
+                                <div class="asset-content entry-content" id="main-content">
+
+                                    <!-- div class="asset-body" -->
+                                        <p>这里记录每周值得分享的科技内容，周五发布。</p>
+
+                                    <!-- /div -->
+
+
+                                    <!-- div id="more" class="asset-more" -->
+                                        <p>本杂志<a href="https://github.com/ruanyf/weekly">开源</a>，欢迎<a href="https://github.com/ruanyf/weekly/issues">投稿</a>。另有<a href="https://github.com/ruanyf/weekly/issues/14058">《谁在招人》</a>服务，发布程序员招聘信息。合作请<a href="/cdn-cgi/l/email-protection#21584847444f460f5354404f61464c40484d0f424e4c">邮件联系</a>（<a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="93eafaf5f6fdf4bde1e6f2fdd3f4fef2faffbdf0fcfe">[email&#160;protected]</a>）。</p>
+
+<h2>封面图</h2>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121719.webp" alt="" title="" /></p>
+
+<p>广州琶洲艺术馆的原址是水处理厂，留下了7个大型的混凝土水箱。艺术馆保留了工厂遗址，将入口抬高了8米。这样一来，它的底层是历史空间，上层是展览空间。（<a href="https://www.gooood.cn/pazhou-pi-art-museum-by-land-based-rationalism-design-research-center.htm">via</a>）</p>
+
+<h2>Awesome 仓库不再 awesome</h2>
+
+<p>大家知道，GitHub 上面有一类特殊仓库，叫做"Awesome xxx"，比如 Awesome Java、Awesome Python、Awesome Rust。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121720.webp" alt="" title="" /></p>
+
+<p>awesome 的意思是"精彩的、绝妙的"。</p>
+
+<p>这类仓库包含了相关领域的精选知识和优秀资源。初学者和使用者想要了解该领域，只要看对应的 Awesome 仓库就行了。</p>
+
+<p>它们一直很受欢迎，很短时间内就能得到许多小星星。</p>
+
+<p>但是，我现在觉得，<strong>Awesome 仓库已经不重要了，可能也没用了</strong>。</p>
+
+<p>（1）更新不及时，很快过时。</p>
+
+<p>现在，每天出来的新软件太多了，Awesome 仓库难以跟上这种速度，做不到时时更新，收录的很多项目都过时了。</p>
+
+<p>（2）AI 取代了查阅功能。</p>
+
+<p>这是更重要的原因。现在，你要了解某个领域的优秀项目，还有必要查看 Awesome 仓库吗，直接问 AI 就行了，它会向你更通俗透彻地解答。</p>
+
+<p>这个周刊其实也是一种 Awesome 仓库，收集我个人眼中有意义的项目。所以，我多多少少觉得，这个周刊的用处越来越小。要论信息收集，手工劳动怎么可能比得过 AI。</p>
+
+<p>周刊讨论区投稿的项目，大部分都是 AI 生成，数量之多，你根本看不过来。而且，人工挑选 AI 产物到底意义何在，直接让 AI 处理不就行了吗。</p>
+
+<p>另一方面，这些 AI 生成的项目其实也不太重要，读者了不了解没有太大差别。想用的时候，直接让 AI 为你生成这种工具就可以了。</p>
+
+<p>进一步说，我不仅觉得 Awesome 仓库没用了，还觉得<strong>所有以信息收集、整理为目的的项目都没用了</strong>。</p>
+
+<p>作为应对之策，老读者可能已经发现了，最近一年，周刊的信息采集作用在变弱，而点评和意见表达在变多。</p>
+
+<p>我的想法是，周刊需要改变，不再扮演 Awesome 仓库，而是向个人的知识笔记 + 观点分享转变。</p>
+
+<p>2026年的年底，我依然想把周刊写下去，因为依然有表达欲。但是，信息采集这种工作，更适合交给 AI。我的角色还是立足个人，把这里做成个人学习和思考的园地。</p>
+
+<h2>一个有希望的新职业</h2>
+
+<p>AI 让很多职业变得过时，但也催生了一些新职业。</p>
+
+<p>美国就出现了一个<a href="https://tornikeo.com/your-attention-costs-100k/">全新职业</a>，指导客户怎么用 AI 生成内容，在社媒平台上引起人们的关注，比其他 AI 内容获得更多的流量。</p>
+
+<p>下面就是一家 Doomers AI 公司的作品，全部是为客户在 X 平台上推广新产品。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121006.webp" alt="" title="" /></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121007.webp" alt="" title="" /></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121008.webp" alt="" title="" /></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121009.webp" alt="" title="" /></p>
+
+<p>这些内容都出现在 X 信息流的头部，获得了良好的反响和推广效果。</p>
+
+<p>Doomers AI 目前的报价是，每次推广20万美元起，包含了视频制作和平台推广。这个费用不便宜。</p>
+
+<p>代理 AI 内容的制作，提升传播效果，这可能是很有希望的一个未来新职业。</p>
+
+<h2>科技动态</h2>
+
+<p>1、一家美国研究机构称，全世界的大模型目前<a href="https://www.sid.ai/research/llm-output-vs-human-text">每15天产生的 Token</a>，等于整个公开互联网的信息量。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121715.webp" alt="" title="" /></p>
+
+<p>到了2028年，这个时间将缩短为1天～2天。人类将来消费的大部分信息，不是人类生产的，都是模型生成的。</p>
+
+<p>2、<a href="https://www.manufacturing.net/operations/video/22979924/kodak-revives-microfilm-to-combat-cyberattacks">柯达公司</a>重新开始生产缩微胶片，因为它是实体保存数据，不是数字保存，可以对抗网络攻击，无法感染病毒或被远程删除。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121714.webp" alt="" title="" /></p>
+
+<p>3、文献保存项目，也是世界最大侵权项目"<a href="https://annas-archive.gl/">Anna's Archive</a>" ，宣布由于服务器被没收，项目终结。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121716.webp" alt="" title="" /></p>
+
+<p>4、一家美国公司推出<a href="https://www.techspot.com/news/114988-799-month-water-heater-uses-two-rtx-4090s.html">新型热水器</a>，不使用电热丝加热，而是使用两块4090显卡。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121717.webp" alt="" title="" /></p>
+
+<p>热水器里面是一整台电脑，用户可以用它运行自己的大模型，或者把算力通过制造商租出去。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121718.webp" alt="" title="" /></p>
+
+<p>这种热水器目前不能购买，只能向制造商租借，每月租金799美元。但是，你向制造商出售算力，每月可以得到600美元收入，所以实际租金是每月199美元。</p>
+
+<h2>文章</h2>
+
+<p>1、<a href="https://livingmechanisms.com/blog/piaf-in-shenzhen/">一个法国人在深圳的第一个硬件项目</a>（英文）</p>
+
+<p>一个法国小伙第一次来深圳，听说这里制造业发达，就想生产一个空气质量监测器试试看。</p>
+
+<p>他在中国的时间只剩15天，从没设计过电路板，也不会 CAD 软件。他就让 AI 帮他生成产品示意图和所有硬件设计。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121701.webp" alt="" title="" /></p>
+
+<p>然后，他找人帮他做，顺利在上飞机前拿到成品。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121702.webp" alt="" title="" /></p>
+
+<p>他非常满意，正在法国寻找市场需求。如果有足够的买家，他就会回到深圳，进行量产。</p>
+
+<p>现在的定价是每个199美元，感兴趣可以去<a href="https://livingmechanisms.com">官网</a>看。我觉得这个价格不乐观。（<a href="https://github.com/ruanyf/weekly/issues/15181">@qianyizhang</a> 投稿）</p>
+
+<p>2、<a href="https://quesma.com/blog/i-talked-my-hometown-into-a-3d-game-with-an-old-echo-dot/">我把家乡做成144平方公里的开放世界</a>（英文）</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121602.webp" alt="" title="" /></p>
+
+<p>作者借助大模型，把家乡做成一个可漫游的开放世界（<a href="https://kudowa-zdroj.kotrys.dev/?lang=en">网址</a>），类似于《GTA 6》。</p>
+
+<p>3、<a href="https://ngrok.com/blog/open-weight-models">一个轻量级模型的的内部构造</a>（英文）</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121601.webp" alt="" title="" /></p>
+
+<p>本文使用通俗语言和互动式实例，剖析一个轻量级模型的内部构造。</p>
+
+<p>4、<a href="https://postquantum.com/quantum-computing/quantum-ai-data-centers-space/">太空数据中心行不通</a>（英文）</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026120701.webp" alt="" title="" /></p>
+
+<p>一个量子科学家从物理学散热的角度分析，认为太空数据中心根本不可行。</p>
+
+<h2>工具</h2>
+
+<p>1、<a href="https://zellij.dev/">Zellij</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121501.webp" alt="" title="" /></p>
+
+<p>一个较新的终端复用器，可以当做终端模拟器使用，也可以在一个终端里面管理多个远程连接，中断后还能连上，可以替代 Tmux。</p>
+
+<p>2、<a href="https://portablemarkdown.com/">Portable Markdown</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121502.webp" alt="" title="" /></p>
+
+<p>一种扩展的 Markdown 语法，可以包含样式、字体和图像，因此跨平台打开时，文档样式是一致的，它用来替代 PDF 格式。</p>
+
+<p>3、<a href="https://github.com/rokartur/rscode">RSCode</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121603.webp" alt="" title="" /></p>
+
+<p>使用 Rust 语言重写的 VS Code，据说一致性超过95%。</p>
+
+<p>4、<a href="https://github.com/Lyra-Language/termina">Termina</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121713.webp" alt="" title="" /></p>
+
+<p>一个终端模拟器，特点就是它的命令行是真正的文本编辑器，输入都在窗口底部的输入框，编辑完成后，命令才传给提示符，参见<a href="https://lyra-website.avrame.workers.dev/blog/termina/">这篇介绍文章</a>。</p>
+
+<p>5、<a href="https://github.com/mengdehong/GiliGili">GiliGili</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121703.webp" alt="" title="" /></p>
+
+<p>Rust 和 GPUI 构建的第三方哔哩哔哩的跨平台桌面客户端，资源占用低。（<a href="https://github.com/ruanyf/weekly/issues/15199">@mengdehong</a> 投稿）</p>
+
+<p>6、<a href="https://github.com/Dreamt-Deer-Waking-Fish/galasphere-2027">GalaSphere 2027</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121704.webp" alt="" title="" /></p>
+
+<p>3D 球体年会抽奖大屏，可离线使用。（<a href="https://github.com/ruanyf/weekly/issues/15085">@Dreamt-Deer-Waking-Fish</a> 投稿）</p>
+
+<p>7、<a href="https://github.com/chiehmin/miband-pulse">MiBand Pulse</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121705.webp" alt="" title="" /></p>
+
+<p>小米手环已经采集了夜间 HRV、静息心率、血氧、睡眠分期这些底层数据，但在官方 App 没有很好展示，这个开源安卓/iOS App 把这些数据展示出来。（<a href="https://github.com/ruanyf/weekly/issues/15021">@chiehmin</a> 投稿）</p>
+
+<p>8、<a href="https://github.com/Hugohong258/difftape">DiffTape</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121707.webp" alt="" title="" /></p>
+
+<p>将代码 Diff 变成一段 SVG 动画。（<a href="https://github.com/ruanyf/weekly/issues/14965">@Hugohong258</a> 投稿）</p>
+
+<p>9、<a href="https://github.com/gfddmw/Lightweight-SRT">Lightweight-SRT</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121708.webp" alt="" title="" /></p>
+
+<p>纯离线使用的手语翻译安卓 App。（<a href="https://github.com/ruanyf/weekly/issues/14853">@gfddmw</a> 投稿）</p>
+
+<p>10、<a href="https://github.com/openboard-chat/openboard">信语 OpenBoard</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121709.webp" alt="" title="" /></p>
+
+<p>自托管的即时通信软件，可以跑在 Cloudflare Workers，提供 Android / 鸿蒙 / Windows / Linux / Web 客户端。（<a href="https://github.com/ruanyf/weekly/issues/14842">@openboard-chat</a> 投稿）</p>
+
+<p>11、<a href="https://github.com/holynova/photo-breakout">破框</a>（Photo ）</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121710.webp" alt="" title="" /></p>
+
+<p>为照片添加背景网格，做出人物"跃出"网格的效果。（<a href="https://github.com/ruanyf/weekly/issues/14748">@holynova</a> 投稿）</p>
+
+<p>12、<a href="https://github.com/coneshare/coneshare">coneshare</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121711.webp" alt="" title="" /></p>
+
+<p>一个自托管的文档分享工具，可以了解对方有没有打开、每一页停留了多久，还有动态水印防转发/防截图。（<a href="https://github.com/ruanyf/weekly/issues/14689">@xiez</a> 投稿）</p>
+
+<h2>资源</h2>
+
+<p>1、<a href="https://pet-the-cat.pages.dev/">猫咪抚摸模拟器</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121604.webp" alt="" title="" /></p>
+
+<p>在网站上模拟抚摸猫咪。</p>
+
+<p>2、<a href="https://github.com/xiaoguo123456/qc-meteo">qc-meteo</a>（晴川观象）</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121706.webp" alt="" title="" /></p>
+
+<p>免费不限额的气象与数值天气预报开放 API 平台。（<a href="https://github.com/ruanyf/weekly/issues/14967">@xiaoguo123456</a> 投稿）</p>
+
+<p>3、<a href="https://psa-archive.pages.dev/">公益影像档案馆</a></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121406.webp" alt="" title="" /></p>
+
+<p>该网站收集了1986年到2026年的公益影像，目前共有176部，中国56部、世界120部。（<a href="https://github.com/ruanyf/weekly/issues/14820">@wqe1212</a> 投稿）</p>
+
+<p>4、<a href="https://radar.cloudflare.com/zh-cn/year-in-review/2026">Cloudflare 的2026年互联网使用报告</a>（中文）</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121712.webp" alt="" title="" /></p>
+
+<p>Cloudflare 从互联网使用量的角度，回顾了2026年，比如世界杯期间和 GTA6 发售期间的流量波动，以及机器人流量第一次超过人类流量。</p>
+
+<h2>图片</h2>
+
+<p>1、<a href="https://lamag.com/technology/hidden-oil-wells/">洛杉矶的4口油井</a></p>
+
+<p>美国加州第一大城市洛杉矶，地下有巨大的油田。</p>
+
+<p>为了采集这些石油，有些油井就在市区。为了避免影响公众的生活，这些市区的油井都采用了伪装。</p>
+
+<p>下面这些建筑物内部都是油井。外界根本看不出来，里面正在开采石油。</p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121721.webp" alt="" title="" /></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121722.webp" alt="" title="" /></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121723.webp" alt="" title="" /></p>
+
+<p><img src="https://cdn.beekka.com/blogimg/asset/202612/bg2026121724.webp" alt="" title="" /></p>
+
+<h2>文摘</h2>
+
+<p>1、<a href="https://www.quantamagazine.org/the-evolving-story-of-how-chemistry-became-biology-20261112/">极简地球史</a></p>
+
+<p>90亿年前，宇宙诞生。</p>
+
+<p>46亿年前，一团气体和尘埃云坍缩成太阳，剧烈地向外释放能量。坍缩后，其余残留的物质碎片相互碰撞并聚集，最终形成了太阳系的各个行星，包括我们所在的地球。</p>
+
+<p>接下来的数亿年里，地球是一片炼狱般的熔岩地带，饱受陨石撞击。</p>
+
+<p>后来，地球开始冷却，表面温度降低，水蒸汽冷却后汇聚成广袤的酸性海洋，天空笼罩着粉红色的二氧化碳。那时，地球自转速度是现在的一倍，白昼只有现在的一半长。</p>
+
+<p>从太阳系形成后约3亿年开始，地球上的条件变得适宜进行一场复杂的化学反应。分子相互缠绕，形成自我维持、自我复制的循环。随着时间的推移，这些系统变得越来越复杂，最终出现了生命。</p>
+
+<p>生命不断进化，拥有了获取、储存和利用能量的方式。它开始感知、响应并改变环境。它进行交流，吞食一些邻居，寄居于另一些邻居的体内，并形成了复杂而充满活力的群落。通过出生、繁殖和死亡的循环，生命得以延续，并最终繁荣发展，占据了地球的每一个角落。</p>
+
+<p>后来，在某个时刻，生命获得了自我意识，并最终出现了人类，那是第一种拥有思维和智慧能力的生物。</p>
+
+<p>大约距今三万年前，人类开始组织起社会，地球由此进入了人类的时代。</p>
+
+<h2>言论</h2>
+
+<p>1、</p>
+
+<p>世界上只有两种人：一种是已经遭受过数据丢失灾难的人，另一种是将要遭受数据丢失灾难的人。</p>
+
+<p>-- <a href="https://filipovski.net/2026/09/16/backups-arent-simple.html">《备份并不简单》</a></p>
+
+<p>2、</p>
+
+<p>十几岁的时候，我尝试安装 Linux 系统，遇到了各种各样的问题，于是去 IRC 聊天室寻求帮助。在这个过程中，我结交了一些朋友。现在，我直接问 Claude 就行了。</p>
+
+<p>AI 让所有人都不必寻求他人帮助，我们不再需要彼此。我仍然有朋友，但我的朋友都是在 AI 出现之前，通过各种社群认识的。现在的年轻人没有这样的机会了。</p>
+
+<p>-- <a href="https://borretti.me/article/we-wont-just-hang-out">《我们不要"只是消磨时间"》</a></p>
+
+<p>3、</p>
+
+<p>当生活中大多数事物都存在于那块小小的、明亮的矩形屏幕之中，当你主要通过屏幕来体验生活，你很容易误以为，所有东西都是新的，所有事情都很紧急，一切都瞬息万变。</p>
+
+<p>在你睡觉的间隙，一夜之间发生了五千件新事，你最好赶紧跟上！</p>
+
+<p>我们离奇点总是只有两三年之遥，不是吗？</p>
+
+<p>-- <a href="https://www.namtao.com/it-s-not-wasted-data/">namtao.com</a></p>
+
+<p>4、</p>
+
+<p>我早知道人生道路的结局只有一个----鲁迅说是"坟"，而其实有时候是连"坟"也未必有的----而通往这个结局的道路却可以有无数条。要让宿命的人生变得有趣，就尽可能地多走几条路。</p>
+
+<p>-- 方舟子<a href="http://xysblogs.org/fangzhouzi/archives/790">《我的经典》</a></p>
+
+<h2>往年回顾</h2>
+
+<p><a href="https://www.ruanyifeng.com/blog/2025/12/weekly-issue-377.html">14万美元的贫困线</a>（#377）</p>
+
+<p><a href="https://www.ruanyifeng.com/blog/2024/11/weekly-issue-327.html">没有链接的互联网</a>（#327）</p>
+
+<p><a href="https://www.ruanyifeng.com/blog/2023/11/weekly-issue-277.html">工作台副屏的最佳选择</a>（#277）</p>
+
+<p><a href="https://www.ruanyifeng.com/blog/2022/10/weekly-issue-227.html">脸书的公司入职教育</a>（#227）</p>
+
+<p>（完）</p>
+
+                                    <!-- /div -->
+
+                                </div>
+    <script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script type="text/javascript" src="/newwindow.js"></script>
+                                <div class="asset-footer">
+
+<h3>文档信息</h3>
+<ul>
+<li>版权声明：自由转载-非商用-非衍生-保持署名（<a href="http://creativecommons.org/licenses/by-nc-nd/3.0/deed.zh">创意共享3.0许可证</a>）</li>
+<li>发表日期： <abbr class="published" title="2026-12-18T08:12:18+08:00">2026年12月18日</abbr></li>
+
+</ul>
+                                </div>
+</article>
+                            </div>
+
+
+<div id="related_entries">
+<h2>相关文章</h2>
+<ul>
+
+<li><strong>2026.12.25: <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-425.html">科技爱好者周刊（第 425 期）：数学末日</a></strong>
+
+                           <div class="entry-body">
+                              这里记录每周值得分享的科技内容，周五发布。
+
+                           </div>
+
+</li>
+
+ 
+<li><strong>2026.12.11: <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-423.html">科技爱好者周刊（第 423 期）：密码学发生了什么事</a></strong>
+
+                           <div class="entry-body">
+                              这里记录每周值得分享的科技内容，周五发布。
+
+                           </div>
+
+</li>
+
+ 
+<li><strong>2026.12.04: <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-422.html">科技爱好者周刊（第 422 期）：Anthropic 员工如何看待 AI</a></strong>
+
+                           <div class="entry-body">
+                              这里记录每周值得分享的科技内容，周五发布。
+
+                           </div>
+
+</li>
+
+ 
+<li><strong>2026.11.27: <a href="https://www.ruanyifeng.com/blog/2026/11/weekly-issue-421.html">科技爱好者周刊（第 421 期）：AI 的疯狂造富</a></strong>
+
+                           <div class="entry-body">
+                              这里记录每周值得分享的科技内容，周五发布。
+
+                           </div>
+
+</li>
+
+ 
+</ul>
+</div>
+
+
+
+                    
+
+                    <div id="comments" class="comments">
+
+
+    
+    
+        
+    <h2 class="comments-header">留言（74条）</h2>
+
+    <div id="comments-content" class="comments-content" style="clear: left;">
+        
+        <div id="comment-452547" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">pangyafei</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452547">
+            <p>又到周五了，说点啥呢。。。但愿能有个好工作吧</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  8:22 AM">2026年12月18日 08:22</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452547">#</a>
+ | <a href="#comment-text" title="引用pangyafei的这条留言" onclick="return CommentQuote('comment-quote-452547','pangyafei');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452548" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">嘿嘿</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452548">
+            <p>周刊很好，虽然是采录已有信息，但对我这样的读者来说，轻松地阅读，而不是专门去搜寻这样集中丰富、主题一致又多姿多彩的信息，是很舒服的，而且编录本身也生动地表达了编者自己的观点和感想，像孔子编诗，时文家编文选，专属人类世代的著述方式，希望还是能大致原样地坚守啊……</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  8:33 AM">2026年12月18日 08:33</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452548">#</a>
+ | <a href="#comment-text" title="引用嘿嘿的这条留言" onclick="return CommentQuote('comment-quote-452548','嘿嘿');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452549" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Lin</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452549">
+            <p>但是我仍然喜欢看你选出来的 Awesome 项目，我来看咱周刊的初衷就是这个，现在仍然是。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  8:42 AM">2026年12月18日 08:42</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452549">#</a>
+ | <a href="#comment-text" title="引用Lin的这条留言" onclick="return CommentQuote('comment-quote-452549','Lin');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452550" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">gebiafu</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452550">
+            <p>199美元的空气质量监测器，认真的吗</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  8:55 AM">2026年12月18日 08:55</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452550">#</a>
+ | <a href="#comment-text" title="引用gebiafu的这条留言" onclick="return CommentQuote('comment-quote-452550','gebiafu');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452551" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">C•S•Lewis</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452551">
+            <p>人是有「灵」的活人，而AI只是有「0」的 Machine</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  9:09 AM">2026年12月18日 09:09</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452551">#</a>
+ | <a href="#comment-text" title="引用C•S•Lewis的这条留言" onclick="return CommentQuote('comment-quote-452551','C•S•Lewis');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452552" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">hitripley</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452552">
+            <p>不知道别人的看法，我对周刊很大一部分篇幅介绍的新工具和新实现，比如一个新的终端复用器，一个新的编辑器，一个新的 terminal，没有一点兴趣。一是这些产品的分类已经层出不穷，现在手头的都是头部产品，基本能够满足所有需要，二是即使有不爽的地方，对于这种已经有太多参考项目的需求，自己也可以用AI快速定制出来一个。</p>
+
+<p>如果有不少用户也有这种感觉，建议版主缩减一下这部分内容。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  9:13 AM">2026年12月18日 09:13</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452552">#</a>
+ | <a href="#comment-text" title="引用hitripley的这条留言" onclick="return CommentQuote('comment-quote-452552','hitripley');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452553" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">AI非生命</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452553">
+            <p>AI不是生命，本质上还是工具，放大了个体的影响面，所以AI时代，信赖是最贵的东西，盲目的信赖就像维护地主权益的佃农，为自己的枷锁苦耕一生。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  9:17 AM">2026年12月18日 09:17</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452553">#</a>
+ | <a href="#comment-text" title="引用AI非生命的这条留言" onclick="return CommentQuote('comment-quote-452553','AI非生命');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452555" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">猪猪克里斯托</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452555">
+            <p>2年前偶然看到周刊后养成每周阅读的习惯，从一个什么都不懂的小白变得现在能针对任何事物发表看法都是托了这个周刊的福，会一直支持这个周刊的！</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  9:41 AM">2026年12月18日 09:41</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452555">#</a>
+ | <a href="#comment-text" title="引用猪猪克里斯托的这条留言" onclick="return CommentQuote('comment-quote-452555','猪猪克里斯托');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452557" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">任军庆</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452557">
+            <p>RScode做皮肤的么，除了样子能看以外，功能全卡死，白瞎了rust</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  9:45 AM">2026年12月18日 09:45</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452557">#</a>
+ | <a href="#comment-text" title="引用任军庆的这条留言" onclick="return CommentQuote('comment-quote-452557','任军庆');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452558" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">猪猪克里斯托</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452558">
+            <blockquote>
+<pre>引用嘿嘿的发言：</pre>
+
+<p>周刊很好，虽然是采录已有信息，但对我这样的读者来说，轻松地阅读，而不是专门去搜寻这样集中丰富、主题一致又多姿多彩的信息，是很舒服的，而且编录本身也生动地表达了编者自己的观点和感想，像孔子编诗，时文家编文选，专属人类世代的著述方式，希望还是能大致原样地坚守啊……</p>
+
+</blockquote>
+
+<p>认同！</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  9:46 AM">2026年12月18日 09:46</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452558">#</a>
+ | <a href="#comment-text" title="引用猪猪克里斯托的这条留言" onclick="return CommentQuote('comment-quote-452558','猪猪克里斯托');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452559" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">thinkend</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452559">
+            <p>AI加快了人们获取知识的效率，但是将人与人之间的距离拉得更远了.</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  9:50 AM">2026年12月18日 09:50</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452559">#</a>
+ | <a href="#comment-text" title="引用thinkend的这条留言" onclick="return CommentQuote('comment-quote-452559','thinkend');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452560" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">wulibaibao</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452560">
+            <p>周报还是要的，粉丝够多，爱看</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026 10:06 AM">2026年12月18日 10:06</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452560">#</a>
+ | <a href="#comment-text" title="引用wulibaibao的这条留言" onclick="return CommentQuote('comment-quote-452560','wulibaibao');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452562" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">drawberry</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452562">
+            <blockquote>
+  <p>以信息收集、整理为目的的项目都没用了</p>
+</blockquote>
+
+<p>AI让信息收集和整理变得方便而简洁了。</p>
+
+<p>不过，一方面，由于现在厂商的封闭性，很多一手资料并没有那么容易拿到，真正能整理这部分内容出来的项目依旧必要（但可能违法违纪，这就是信息差，信息差就是生产资料）；</p>
+
+<p>另一方面，人要知道自己要什么，才会去找什么，问题在于并不是谁都知道自己要什么，所以定义什么有用、判断内容真假优劣的工作依旧非常重要。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026 10:12 AM">2026年12月18日 10:12</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452562">#</a>
+ | <a href="#comment-text" title="引用drawberry的这条留言" onclick="return CommentQuote('comment-quote-452562','drawberry');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452563" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">william huang</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452563">
+            <p>学习和思考需要一篇静地，对我而言，这里就是</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026 10:20 AM">2026年12月18日 10:20</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452563">#</a>
+ | <a href="#comment-text" title="引用william huang的这条留言" onclick="return CommentQuote('comment-quote-452563','william huang');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452565" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">OolongFish</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452565">
+            <p>我觉得虽然AI能帮助获取很多不错的资源、信息, 但优质信息源仍然重要. 现在信息的获取更为廉价, 但筛选出优质信息仍不容易. 我们每个人都有不懂的领域, 在这些领域里也很容易被劣质信息蒙骗.</p>
+
+<p>获取的信息质量低是件很糟糕的事情. 最近关于Riemann猜想讨论无数, 但出现在知乎右边的"大家都在搜"和B站特定UP主的内容很少有价值, 甚至有误导的嫌疑. 于是我决定只看陶哲轩的博客了解相关信息.</p>
+
+<p>阮老师的周刊提供的内容质量都很高, 我从这知道了不少优秀的观点和文章. 希望老师能继续写下去!</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026 10:34 AM">2026年12月18日 10:34</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452565">#</a>
+ | <a href="#comment-text" title="引用OolongFish的这条留言" onclick="return CommentQuote('comment-quote-452565','OolongFish');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452566" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Akeuchi</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452566">
+            <p>为什么都在说GPUI资源占用低，只是掩耳盗铃式地把资源占用都转移到GPU上了而已，如果是核显，显存开销导致的内存额外占用可能比Electron还恐怖，而且稍微复杂画面的GPU 3D占用堪比一些游戏了，基本没法用。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026 10:43 AM">2026年12月18日 10:43</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452566">#</a>
+ | <a href="#comment-text" title="引用Akeuchi的这条留言" onclick="return CommentQuote('comment-quote-452566','Akeuchi');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452569" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Lraos</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452569">
+            <p>没啥看的了</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026 11:49 AM">2026年12月18日 11:49</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452569">#</a>
+ | <a href="#comment-text" title="引用Lraos的这条留言" onclick="return CommentQuote('comment-quote-452569','Lraos');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452572" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">行书</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452572">
+            <p>AI现在弱化了部分期刊或者个人教程网站的作用，<br />
+就拿我个人使用的workbuddy AI的命令举例，</p>
+
+<p>以前一些收费的课程，讲解的内容就差不多，<br />
+只不过很多期刊还做的下去，除了期刊作者的坚持之外，<br />
+还有其优秀的信息整合、文案编排能力。<br />
+因为编辑器不能发图片和超过一定字数的内容，<br />
+所以不能发布我自用的workbuddy AI定时任务的提示词内容。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026 12:36 PM">2026年12月18日 12:36</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452572">#</a>
+ | <a href="#comment-text" title="引用行书的这条留言" onclick="return CommentQuote('comment-quote-452572','行书');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452573" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">烤肉盖饭</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452573">
+            <p>显卡热水器最后相当于花199美元租了台热水器？（600美元算力的出租是整个月全部显卡的算力的哈），为爱热水</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026 12:42 PM">2026年12月18日 12:42</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452573">#</a>
+ | <a href="#comment-text" title="引用烤肉盖饭的这条留言" onclick="return CommentQuote('comment-quote-452573','烤肉盖饭');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452574" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">邱朗</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452574">
+            <p>"90亿年前，宇宙诞生。 46亿年前 ..." Around 4.6 billion years ago, some 9 billion years after the birth of the universe ...</p>
+
+<p>这个翻译错误有点业余</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026 12:53 PM">2026年12月18日 12:53</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452574">#</a>
+ | <a href="#comment-text" title="引用邱朗的这条留言" onclick="return CommentQuote('comment-quote-452574','邱朗');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452576" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">chris</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452576">
+            <p>从信息获取的角度，用AI获取东西，会担心在一个回音壁中，只能看到自己想要获取的东西。<br />
+而周刊于我而言像非定向获取，一个无目的的随机，但又多在我关心的大类中。<br />
+就像尽管现在其实能在网上买到大部分书，但我还想逛书展，从而能看到我平时不会去主动找的东西。</p>
+
+<p>从另一个角度，我看周刊，是因为背后有一个人，有他思考的东西。或许有时和我不一样。思考会激发思考。<br />
+如果说awesome仓库是你觉得有趣而真的想分享的东西，那我也会想看</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  1:42 PM">2026年12月18日 13:42</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452576">#</a>
+ | <a href="#comment-text" title="引用chris的这条留言" onclick="return CommentQuote('comment-quote-452576','chris');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452577" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">麦兜</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452577">
+            <p>本质上周刊帮我筛选了一些噪音，网上信息可多了，实际对我产生收益能有多少呢？AI给的? 不贴合社会、人的信息，我还有很大程度不信任它的间隔，接受它给的信息需要一定心理负担，以及我需要跟它交互，所以大概率得到的信息也是我认知范围。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  1:44 PM">2026年12月18日 13:44</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452577">#</a>
+ | <a href="#comment-text" title="引用麦兜的这条留言" onclick="return CommentQuote('comment-quote-452577','麦兜');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452579" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">xxbdh</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452579">
+            <p>想不到Superheat 那个GPU热水器的盈利模式是什么？<br />
+什么人会每月花近200美元租用一台热水器？<br />
+还不保证10年的使用寿命，还要自己付电费！！<br />
+毕竟500-2000美元就能买一台普通热水器了<br />
+感觉不是面向C端的营销策略，估计有政策补贴或者复杂的资产交易</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  1:45 PM">2026年12月18日 13:45</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452579">#</a>
+ | <a href="#comment-text" title="引用xxbdh的这条留言" onclick="return CommentQuote('comment-quote-452579','xxbdh');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452580" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">xxbdh</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452580">
+            <blockquote>
+<pre>引用gebiafu的发言：</pre>
+
+<p>199美元的空气质量监测器，认真的吗</p>
+
+</blockquote>
+
+<p>也不算太离谱吧，一个质量过关的家用空气质量监测装置，在中国也能买到1000元左右，比如青萍2，在欧洲买的200美元也还可以接受吧，小伙子既然敢挂网，那应该是了解过市场的。</p>
+
+<p>这个总比那个每月199美元的GPU热水器要靠谱多了O__O "…</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  1:52 PM">2026年12月18日 13:52</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452580">#</a>
+ | <a href="#comment-text" title="引用xxbdh的这条留言" onclick="return CommentQuote('comment-quote-452580','xxbdh');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452581" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">收数王</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452581">
+            <p>AI的能力有点恐怖了，今天看到可以解读唇语和判断色子的花色了，这样下去，这些强大的功能掌握在算力资源充沛的组织手里还能干什么简直无法想象。 这里还是安静和有生命力的，外面的世界已经崩坏了。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  2:12 PM">2026年12月18日 14:12</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452581">#</a>
+ | <a href="#comment-text" title="引用收数王的这条留言" onclick="return CommentQuote('comment-quote-452581','收数王');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452583" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Anonymous</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452583">
+            <p>"90亿年前，宇宙诞生。</p>
+
+<p>46亿年前，一团气体和尘埃云坍缩成太阳"</p>
+
+<p>这是哪个AI翻译的。原文说的是在宇宙诞生的9B years之后，太阳诞生</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  3:04 PM">2026年12月18日 15:04</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452583">#</a>
+ | <a href="#comment-text" title="引用Anonymous的这条留言" onclick="return CommentQuote('comment-quote-452583','Anonymous');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452584" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">热饭班长</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452584">
+            <p>“指导客户怎么用 AI 生成内容的新职业”</p>
+
+<p>我不看好，因为这种能力可以被ai迅速复制，从而失去价值</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  3:14 PM">2026年12月18日 15:14</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452584">#</a>
+ | <a href="#comment-text" title="引用热饭班长的这条留言" onclick="return CommentQuote('comment-quote-452584','热饭班长');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452585" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Kafka</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452585">
+            <p>在AI变革的时代下 我个人觉得很多交互方式也都在改变和进化 就像博主说的 信息采集VS个人思考和学习的园地。但是我们往好处想想，思考新的变革方式本身不也是一种乐趣么？说不定我们后面会演化出更有意思的周刊互动方式</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  3:18 PM">2026年12月18日 15:18</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452585">#</a>
+ | <a href="#comment-text" title="引用Kafka的这条留言" onclick="return CommentQuote('comment-quote-452585','Kafka');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452586" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">热饭班长</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452586">
+            <p>“指导客户怎么用 AI 生成内容的新职业”</p>
+
+<p>我不看好，因为这种能力可以被ai迅速复制，从而失去价值</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  3:30 PM">2026年12月18日 15:30</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452586">#</a>
+ | <a href="#comment-text" title="引用热饭班长的这条留言" onclick="return CommentQuote('comment-quote-452586','热饭班长');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452587" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">observer</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452587">
+            <p>喜欢阮老师的周刊，希望2062年时依然可以看到。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  3:37 PM">2026年12月18日 15:37</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452587">#</a>
+ | <a href="#comment-text" title="引用observer的这条留言" onclick="return CommentQuote('comment-quote-452587','observer');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452588" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">远行客</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452588">
+            <p>前天刚参加了mushenzhen 的展览， 那个小伙子应该就是在场馆的3<br />
+d 打印机打印的外壳。里面有很多ai 创业的团队在聊，我参加的是fde 讨论</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  4:16 PM">2026年12月18日 16:16</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452588">#</a>
+ | <a href="#comment-text" title="引用远行客的这条留言" onclick="return CommentQuote('comment-quote-452588','远行客');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452590" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">lester_devcable</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452590">
+            <p>“指导客户怎么用 AI 生成内容的新职业”可以换一个高大上的职业名字: prompt engineer</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  4:31 PM">2026年12月18日 16:31</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452590">#</a>
+ | <a href="#comment-text" title="引用lester_devcable的这条留言" onclick="return CommentQuote('comment-quote-452590','lester_devcable');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452591" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">白</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452591">
+            <p>每周必看，都记不清看了多久了</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  4:43 PM">2026年12月18日 16:43</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452591">#</a>
+ | <a href="#comment-text" title="引用白的这条留言" onclick="return CommentQuote('comment-quote-452591','白');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452592" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">木又木</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452592">
+            <p>每周五的放松时间就是阅读本周刊，感谢。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  5:47 PM">2026年12月18日 17:47</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452592">#</a>
+ | <a href="#comment-text" title="引用木又木的这条留言" onclick="return CommentQuote('comment-quote-452592','木又木');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452593" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">zy</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452593">
+            <p>租个热水器，如果算力都给制作商，还需要每月在付199元，那岂不是说，用自己的电帮制造商跑算力，在每月倒贴过去199，就为喝上一杯热水。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  5:57 PM">2026年12月18日 17:57</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452593">#</a>
+ | <a href="#comment-text" title="引用zy的这条留言" onclick="return CommentQuote('comment-quote-452593','zy');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452594" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">xxbdh</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452594">
+            <blockquote>
+<pre>引用《我们不要"只是消磨时间"》</pre>
+十几岁的时候，我尝试安装 Linux 系统，遇到了各种各样的问题，于是去 IRC 聊天室寻求帮助。在这个过程中，我结交了一些朋友。现在，我直接问 Claude 就行了。
+
+</blockquote>
+
+<p>想起小时候装系统，遇到问题先是找网易的BBS，后来是CSDN和Google的邮件组，再后来是CCF、无忧启动、系统爱好者等专业论坛。从小白变成老白，头上白发见证着脑细胞的凋落，还用一顿无用的知识沉淀成渣滓。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  6:10 PM">2026年12月18日 18:10</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452594">#</a>
+ | <a href="#comment-text" title="引用xxbdh的这条留言" onclick="return CommentQuote('comment-quote-452594','xxbdh');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452595" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">左手咖</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452595">
+            <p>谢谢老师。这个年代，周刊是我每个星期都很期待可以慢慢阅读的一段个人时间。和社交软体或短视频不一样的是这个咀嚼消化的方式。</p>
+
+<p>AI可以推送答案，却很难取代会发问题的人。AI也可以海量采集，但取代不了老师有趣分享的眼光。谢谢！</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  6:17 PM">2026年12月18日 18:17</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452595">#</a>
+ | <a href="#comment-text" title="引用左手咖的这条留言" onclick="return CommentQuote('comment-quote-452595','左手咖');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452596" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">polar</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452596">
+            <p>终于又可以爽看周刊了</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  7:26 PM">2026年12月18日 19:26</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452596">#</a>
+ | <a href="#comment-text" title="引用polar的这条留言" onclick="return CommentQuote('comment-quote-452596','polar');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452597" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">russ</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452597">
+            <p>AI时代，还能有这样的周刊，供读者周五可以轻松阅读，实属难得，加油</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 18, 2026  8:34 PM">2026年12月18日 20:34</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452597">#</a>
+ | <a href="#comment-text" title="引用russ的这条留言" onclick="return CommentQuote('comment-quote-452597','russ');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452599" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">大名</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452599">
+            <p>如何交朋友，确实是人最该思考的</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 19, 2026  8:48 AM">2026年12月19日 08:48</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452599">#</a>
+ | <a href="#comment-text" title="引用大名的这条留言" onclick="return CommentQuote('comment-quote-452599','大名');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452600" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">hikerwu</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452600">
+            <p>因为内容比较多，评论和内容隔离比较远。不好交流。想分版块。<br />
+每个内容就近能评论交流，而不是让内容和评论隔得太远。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 19, 2026  8:53 AM">2026年12月19日 08:53</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452600">#</a>
+ | <a href="#comment-text" title="引用hikerwu的这条留言" onclick="return CommentQuote('comment-quote-452600','hikerwu');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452604" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">音无</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452604">
+            <p>从周刊里收获了很多，我现在工作里最常使用的IDE就是周刊里推荐过的TRAE，希望阮老师能继续坚持下去，这里是言论的一片净土</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 19, 2026  2:49 PM">2026年12月19日 14:49</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452604">#</a>
+ | <a href="#comment-text" title="引用音无的这条留言" onclick="return CommentQuote('comment-quote-452604','音无');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452609" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Hyang</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452609">
+            <p>我第一次认识你，是在四五年前在工作的时候，那会儿需要解决跨域问题，然后在搜索引擎找到了你的文章。你的那篇文章写的非常棒，自以后我逐渐翻阅了你的大多数文章。但是现在你貌似不怎么自己写文章了，或者不在这个网站发表了。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 19, 2026 10:44 PM">2026年12月19日 22:44</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452609">#</a>
+ | <a href="#comment-text" title="引用Hyang的这条留言" onclick="return CommentQuote('comment-quote-452609','Hyang');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452610" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Michael</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452610">
+            <p>> 还觉得所有以信息收集、整理为目的的项目都没用了。</p>
+
+<p>说得有点过了。信息收集与整理的过程更重要，这是独立思考与信息鉴别的过程，也是系统化知识的过程。难度网上的信息或者ai的输出，你或者你们都相信吗？</p>
+
+<p>看评论，太多的小白了，没有什么独立思考能力。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 19, 2026 11:44 PM">2026年12月19日 23:44</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452610">#</a>
+ | <a href="#comment-text" title="引用Michael的这条留言" onclick="return CommentQuote('comment-quote-452610','Michael');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452611" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">谢根玉</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452611">
+            <p>与其说来看信息，不如说在审美品味相似的人在这里小憩。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 20, 2026 12:28 AM">2026年12月20日 00:28</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452611">#</a>
+ | <a href="#comment-text" title="引用谢根玉的这条留言" onclick="return CommentQuote('comment-quote-452611','谢根玉');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452613" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">legion</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452613">
+            <p>还是会一直看下去的，从您的博客了解到很多，感谢，期待后续</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 20, 2026  9:20 AM">2026年12月20日 09:20</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452613">#</a>
+ | <a href="#comment-text" title="引用legion的这条留言" onclick="return CommentQuote('comment-quote-452613','legion');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452614" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">yde</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452614">
+            <p>关于周刊，我最喜欢"文摘" 和 "言论" 部分，每周必看。当然其他部分也不错，谢谢阮老师坚持了这么久</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 20, 2026 12:27 PM">2026年12月20日 12:27</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452614">#</a>
+ | <a href="#comment-text" title="引用yde的这条留言" onclick="return CommentQuote('comment-quote-452614','yde');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452615" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Frank</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452615">
+            <p>AI解放了生产力，人们应该把时间投入到思考当中，周刊的意义就在于此。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 20, 2026  3:11 PM">2026年12月20日 15:11</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452615">#</a>
+ | <a href="#comment-text" title="引用Frank的这条留言" onclick="return CommentQuote('comment-quote-452615','Frank');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452616" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">TomDu</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452616">
+            <p>只依赖AI或者今天各种推荐算法加持的app的话，很容易陷入信息茧房，只看到自己了解和试图了解的东西。</p>
+
+<p>我应该是从第一期开始看周刊的，并且一期不落。阮大的周刊让我了解到了业界或者非业界的更多东西，很多之前不知道的东西后来都对我有了帮助，包括用的一些开源工具。图片、文摘、网友的评论也能激发一些深刻的思考并且让我从中受益。</p>
+
+<p>所以请不要停下来，这对我很重要~~</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 20, 2026  6:52 PM">2026年12月20日 18:52</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452616">#</a>
+ | <a href="#comment-text" title="引用TomDu的这条留言" onclick="return CommentQuote('comment-quote-452616','TomDu');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452621" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Huynh Long Ngo</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452621">
+            <p>排查跨平台问题时，可以在 Mac 的 Zellij 里留一个窗格看服务端日志，在 Windows 上复现问题，对一下报错时间。手边只有 iPad 的话，我们做的 Remio 有个 Pro 功能叫 Remio Workspace，可以把这两台电脑的画面并排放在一起。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026  8:18 AM">2026年12月21日 08:18</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452621">#</a>
+ | <a href="#comment-text" title="引用Huynh Long Ngo的这条留言" onclick="return CommentQuote('comment-quote-452621','Huynh Long Ngo');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452622" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">迪迦</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452622">
+            <p>我希望你持续更新下去。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026  9:41 AM">2026年12月21日 09:41</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452622">#</a>
+ | <a href="#comment-text" title="引用迪迦的这条留言" onclick="return CommentQuote('comment-quote-452622','迪迦');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452623" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">李某</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452623">
+            <p>坚守初心，原创内容才是精髓！</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026 10:04 AM">2026年12月21日 10:04</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452623">#</a>
+ | <a href="#comment-text" title="引用李某的这条留言" onclick="return CommentQuote('comment-quote-452623','李某');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452624" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">shuish0071</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452624">
+            <p>还是很喜欢看周刊的，可以扩展自己的边界，让自己知道很多新东西，这有一个好处，只有知道才能不断优化，优化的事可以交给AI，当你连知道都没有的时候，就谈不上优化了</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026 10:09 AM">2026年12月21日 10:09</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452624">#</a>
+ | <a href="#comment-text" title="引用shuish0071的这条留言" onclick="return CommentQuote('comment-quote-452624','shuish0071');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452625" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Tyson</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452625">
+            <p>感谢阮老师的周刊，现在回过头来看看之前的周刊也能感受到科技的进步，身为普通人也能感知到科技背后的原理，这就是周刊带来的魅力。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026 10:38 AM">2026年12月21日 10:38</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452625">#</a>
+ | <a href="#comment-text" title="引用Tyson的这条留言" onclick="return CommentQuote('comment-quote-452625','Tyson');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452626" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">kk</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452626">
+            <p>基本上我每周还是都会看的，机器筛选出来的信息，少了点味道。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026 10:59 AM">2026年12月21日 10:59</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452626">#</a>
+ | <a href="#comment-text" title="引用kk的这条留言" onclick="return CommentQuote('comment-quote-452626','kk');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452627" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">nico</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452627">
+            <p>周刊对于不同人的意义肯定是不一样的。</p>
+
+<p>我最早知道这个网站实际上也是来自于早些年教程系列文章，不过技术可能会过时，但是文章不太会，至今回看那年今天系列的文章，依旧会有一种时空穿越的感觉。</p>
+
+<p>于我来讲，周刊分为两个阶段，实际上就是 没有 AI 和 有 AI 两个时间段。</p>
+
+<p>没有 AI 的时候，周刊实际上对我来讲是一个代餐，甚至说是周五的一种慰藉，我记得小时候上学，早早的起来，然后打开电视，调到 CCTV2 此时正在播放的就是早间新闻，末尾的环节会有一个展示全球各地好玩有趣的发明或者是故事，甚至还会伴随一些冷笑话。后来年纪增长，电视基本上就不看了，而周刊，则完美了弥补了这部分的缺失，每周搜索出全球各地的故事，各种奇怪的发明，让即将放假的周五过的稍显轻松，可以说那是一段非常快乐的时光。</p>
+
+<p>有了 AI 之后，随着工具系列的比例大幅的增加，我实话来讲，趣味性明显减弱了，不过篇幅就这么多，我也能理解，或者是整个世界变得无趣了吧，所以没有那么多有趣的新闻了。慢慢的 看周刊 实际上就成为了一种惯性，甚至说因为 工具 篇幅的加大，实际上工具属性也增强了，就像上面评论说的那样，周刊提供了一个完全不同于现在 推荐算法 的内容视角，他不会贴合人的喜好，不会讨好谄媚，可以说多亏了阮老师的付出，才能让 我有了一个新的可信渠道，一个完全主观的他人是视角 去了解当前的最新的技术、工具、理念等等，这极大地省去了没日没夜的沉迷在信息的海洋中汲取所需要花费的精力。</p>
+
+<p>从这一点来看，阮老师 可以说是 中文互联网上 尤其是技术娱乐相关的 非常重要的支渠道，甚至说，找不到替代品的存在。</p>
+
+<p>希望周刊能越办越好。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026 11:09 AM">2026年12月21日 11:09</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452627">#</a>
+ | <a href="#comment-text" title="引用nico的这条留言" onclick="return CommentQuote('comment-quote-452627','nico');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452628" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">dhclly</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452628">
+            <p>ai 大大增强了人们造轮子的能力，基本可以做到人手一个不同的轮子了</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026  2:49 PM">2026年12月21日 14:49</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452628">#</a>
+ | <a href="#comment-text" title="引用dhclly的这条留言" onclick="return CommentQuote('comment-quote-452628','dhclly');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452629" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Yantares</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452629">
+            <p>周刊让我认识了博客之美，到AI随便建站的今天，我的想法依然没有改变。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026  3:54 PM">2026年12月21日 15:54</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452629">#</a>
+ | <a href="#comment-text" title="引用Yantares的这条留言" onclick="return CommentQuote('comment-quote-452629','Yantares');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452632" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">dreamy</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452632">
+            <p>我觉得不应该称呼 "Anna's Archive" 为 "侵权"，这个词有明显的贬义。 这类项目有属于他们自己的名称：copyleft， 就是 copyright 的英文反义，用中文来说，应该叫传播自由？</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026  5:01 PM">2026年12月21日 17:01</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452632">#</a>
+ | <a href="#comment-text" title="引用dreamy的这条留言" onclick="return CommentQuote('comment-quote-452632','dreamy');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452633" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Qri</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452633">
+            <blockquote>
+<pre>引用Lin的发言：</pre>
+
+<p>但是我仍然喜欢看你选出来的 Awesome 项目，我来看咱周刊的初衷就是这个，现在仍然是。</p>
+
+</blockquote>
+
+<p>那这个周刊岂不就是Awesome-Awesome了</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026  5:57 PM">2026年12月21日 17:57</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452633">#</a>
+ | <a href="#comment-text" title="引用Qri的这条留言" onclick="return CommentQuote('comment-quote-452633','Qri');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452635" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">solitas</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452635">
+            <p>z-lib还在苟延残喘，不知道能支撑多久。<br />
+</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 21, 2026  7:31 PM">2026年12月21日 19:31</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452635">#</a>
+ | <a href="#comment-text" title="引用solitas的这条留言" onclick="return CommentQuote('comment-quote-452635','solitas');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452640" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Ric</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452640">
+            <p>请大神坚持写下去，盼着每周五的周刊发布，已经成为了多少人的固定习惯。这也是为数不多的、似乎仅有的国内同类博客了。</p>
+
+<p>另外关于内容是否应为筛选的问题，是否AI已经让信息筛选变得没有意义？个人认为不是这样的，毕竟AI出现了这么久，大家身边都有AI相伴，可博客中的内容，仍然让我们觉得新颖有趣，同时也在表达着作者的眼界和观点。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 22, 2026 10:12 AM">2026年12月22日 10:12</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452640">#</a>
+ | <a href="#comment-text" title="引用Ric的这条留言" onclick="return CommentQuote('comment-quote-452640','Ric');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452641" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">leon xiao</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452641">
+            <p>感觉目前是一个信息过载的时间，摄入的信息很多，部分人已经有些失去了输出信息的能力。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 22, 2026 11:32 AM">2026年12月22日 11:32</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452641">#</a>
+ | <a href="#comment-text" title="引用leon xiao的这条留言" onclick="return CommentQuote('comment-quote-452641','leon xiao');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452642" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">pei</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452642">
+            <p>AI时代，重要的是人的感受！<br />
+个人以为，周报的最重要意义在于《破圈》。<br />
+AI固然可以收集到你想收集的东西，但是归根结底还是“想”的事情，AI可以强化你的想法，但是没办法帮我们创造想法，就形成了信息茧房。<br />
+大神你对我来说就是帮我破了圈，我是行外人，喜欢这些新奇内容和工具。如果没有大神启发我，让我知道“喔”这里还有这么一个工具，我根本想不到原来还有这种工具。<br />
+信息可以被收集，但是没有办法启发思想，而大神你给我带来的就是活生生“人”的启发。<br />
+人的创造感和分享欲是没有办法被AI取代的，现阶段AI只会根据你的想法延伸，而不是去表达AI的想法是什么。而我喜欢的则是大神您的这种表达和分享欲，试问一个小白应该怎么了解连名词都不知道，更何况知识圈以外的内容呢？<br />
+人分享的味道无法由机器带来，这也算是在工业社会对于手工的执着。<br />
+感谢大神的坚持，这是我的第一次在个人网站留言。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 22, 2026  3:23 PM">2026年12月22日 15:23</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452642">#</a>
+ | <a href="#comment-text" title="引用pei的这条留言" onclick="return CommentQuote('comment-quote-452642','pei');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452643" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Aidi</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452643">
+            <blockquote>
+<pre>引用hikerwu的发言：</pre>
+
+<p>因为内容比较多，评论和内容隔离比较远。不好交流。想分版块。<br />
+每个内容就近能评论交流，而不是让内容和评论隔得太远。</p>
+
+</blockquote>
+
+<p>非常认同。既然对这个项目的定位有所改变，不如趁机重构一下周刊的网站，让讨论在内容原位（in-place）碰撞。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 22, 2026  5:54 PM">2026年12月22日 17:54</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452643">#</a>
+ | <a href="#comment-text" title="引用Aidi的这条留言" onclick="return CommentQuote('comment-quote-452643','Aidi');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452645" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">Jack</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452645">
+            <p>AI的审美不可控，喜欢看也是因为审美和博主匹配，AI暂时无法做到这一点。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 23, 2026  9:39 AM">2026年12月23日 09:39</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452645">#</a>
+ | <a href="#comment-text" title="引用Jack的这条留言" onclick="return CommentQuote('comment-quote-452645','Jack');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452647" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">王二</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452647">
+            <p>地球极简史里居然没有AI，不科学</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 23, 2026  3:31 PM">2026年12月23日 15:31</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452647">#</a>
+ | <a href="#comment-text" title="引用王二的这条留言" onclick="return CommentQuote('comment-quote-452647','王二');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452648" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">yuu</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452648">
+            <blockquote>
+<pre>引用hikerwu的发言：</pre>
+
+<p>因为内容比较多，评论和内容隔离比较远。不好交流。想分版块。<br />
+每个内容就近能评论交流，而不是让内容和评论隔得太远。</p>
+
+</blockquote>
+
+<p>支持，也希望可以看到更多针对内容的讨论与思考。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 23, 2026  7:02 PM">2026年12月23日 19:02</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452648">#</a>
+ | <a href="#comment-text" title="引用yuu的这条留言" onclick="return CommentQuote('comment-quote-452648','yuu');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452650" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">ajin</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452650">
+            <blockquote>
+<pre>引用hikerwu的发言：</pre>
+
+<p>因为内容比较多，评论和内容隔离比较远。不好交流。想分版块。<br />
+每个内容就近能评论交流，而不是让内容和评论隔得太远。</p>
+
+</blockquote>
+
+<p>同意。还可以做一个大板块的折叠功能，不同人不同喜好，不喜欢的直接折叠跳过就行。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 24, 2026  9:58 AM">2026年12月24日 09:58</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452650">#</a>
+ | <a href="#comment-text" title="引用ajin的这条留言" onclick="return CommentQuote('comment-quote-452650','ajin');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452659" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">小豌豆</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452659">
+            <blockquote>
+<pre>引用william huang的发言：</pre>
+
+<p>学习和思考需要一篇静地，对我而言，这里就是</p>
+
+</blockquote>
+
+<p>握爪</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 24, 2026 11:36 PM">2026年12月24日 23:36</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452659">#</a>
+ | <a href="#comment-text" title="引用小豌豆的这条留言" onclick="return CommentQuote('comment-quote-452659','小豌豆');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452682" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">pro</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452682">
+            <p>我真笑死了，没几天就2027年了，GalaSphere 2027这种还能放到工具里面，甚至还好意思收费</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 25, 2026  2:00 PM">2026年12月25日 14:00</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452682">#</a>
+ | <a href="#comment-text" title="引用pro的这条留言" onclick="return CommentQuote('comment-quote-452682','pro');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452709" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">东哥</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452709">
+            <blockquote>
+<pre>引用hitripley的发言：</pre>
+
+<p>不知道别人的看法，我对周刊很大一部分篇幅介绍的新工具和新实现，比如一个新的终端复用器，一个新的编辑器，一个新的 terminal，没有一点兴趣。一是这些产品的分类已经层出不穷，现在手头的都是头部产品，基本能够满足所有需要，二是即使有不爽的地方，对于这种已经有太多参考项目的需求，自己也可以用AI快速定制出来一个。</p>
+
+<p>如果有不少用户也有这种感觉，建议版主缩减一下这部分内容。</p>
+
+</blockquote>
+
+<p>+1，我每次看着部分内容，下滑速度最快</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 26, 2026  5:23 PM">2026年12月26日 17:23</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452709">#</a>
+ | <a href="#comment-text" title="引用东哥的这条留言" onclick="return CommentQuote('comment-quote-452709','东哥');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452723" class="comment">
+    <div  class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">玄乐</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452723">
+            <p>ai已经筛选了一遍人类</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="December 28, 2026 12:11 PM">2026年12月28日 12:11</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452723">#</a>
+ | <a href="#comment-text" title="引用玄乐的这条留言" onclick="return CommentQuote('comment-quote-452723','玄乐');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    
+        
+        <div id="comment-452761" class="comment">
+    <div id="comment-last" class="inner">
+        <div class="comment-header">
+            <div class="asset-meta">
+<p>
+                <span class="byline">
+                    
+
+                    <span class="vcard author">热心市民</span>
+
+ 说：
+                </span>
+</p>
+            </div>
+        </div>
+        <div class="comment-content" id="comment-quote-452761">
+            <p>法国小伙儿持旅游签来中国进行项目开发，这属于违法了。</p>
+        </div>
+<div class="comment-footer">
+<div class="comment-footer-inner">
+<p>
+                   <abbr class="published" title="January  1, 2027 10:19 AM">2027年1月 1日 10:19</abbr>
+ | <a href="https://www.ruanyifeng.com/blog/2026/12/weekly-issue-424.html#comment-452761">#</a>
+ | <a href="#comment-text" title="引用热心市民的这条留言" onclick="return CommentQuote('comment-quote-452761','热心市民');">引用</a>
+</p>
+</div>
+</div>
+    </div>
+</div>
+        
+    </div>
+        
+    
+
+
+    
+    
+    <div class="comments-open" id="comments-open">
+        <h2 class="comments-open-header">我要发表看法</h2>
+        <div class="comments-open-content">
+
+        
+            <div id="comment-greeting"></div>
+
+            <form method="post" action="https://www.ruanyifeng.com/cgi-bin/mtos/mt-comments.cgi" name="comments_form" id="comments-form" onsubmit="return pleaseWait();">
+                <input type="hidden" name="static" value="1" />
+                <input type="hidden" name="entry_id" value="2568" />
+                <input type="hidden" name="__lang" value="en" />
+                <input type="hidden" name="parent_id" value="" id="comment-parent-id" />
+                <input type="hidden" name="armor" value="1" />
+                <input type="hidden" name="preview" value="" />
+                <input type="hidden" name="sid" value="" />
+                <div id="comments-open-data">
+            <div id="comments-open-text">
+                    <p><label for="comment-text">您的留言
+                    （HTML标签部分可用）</label></p>
+                    <p><textarea id="comment-text" name="text" rows="10" cols="50"></textarea></p>
+                </div>
+                    <div id="comment-form-name">
+                        <p><label for="comment-author">您的大名：</label></p>
+                        <p><input id="comment-author" name="author" size="30" value="" />  <span class="hint"> &laquo;-必填</span></p>
+                    </div>
+                    <div id="comment-form-email">
+                        <p><label for="comment-email">电子邮件：</label></p>
+                        <p><input id="comment-email" name="email" size="30" value="" />  <span class="hint"> &laquo;-必填，不公开</span></p>
+                    </div>
+                    <div id="comment-form-url">
+                        <p><label for="comment-url">个人网址：</label></p>
+                        <p><input id="comment-url" name="url" size="30" value="" />  <span class="hint"> &laquo;-我信任你，不会填写广告链接</span></p>
+                    </div>
+                    <div id="comment-form-remember-me">
+                        <p>
+                        <label for="comment-bake-cookie">记住个人信息？</label><input type="checkbox" id="comment-bake-cookie" name="bakecookie" onclick="!this.checked?forgetMe(document.comments_form):rememberMe(document.comments_form)" value="1" accesskey="r" /></p>
+                    </div>
+                </div>
+                    <div id="comment-form-reply" style="display:none">
+                    <input type="checkbox" id="comment-reply" name="comment_reply" value="" onclick="mtSetCommentParentID()" />
+                    <label for="comment-reply" id="comment-reply-label"></label>
+                </div>
+                <div id="comments-open-captcha"></div>
+                <div id="comments-open-footer">
+<div id="wait" style="display:none;">
+<p><strong>正在发表您的评论，请稍候</strong></p>
+<p>
+<input type="text" name="percent" size="3" style="font-family:Arial; color:black;text-align:center; border-width:medium; border-style:none;">           
+<input type="text" name="chart" size="46" style="font-family:Arial;font-weight:bolder; color:black; padding:0px; border-style:none;">
+</p>
+</div>
+
+                    <p><input type="submit" accesskey="s" name="post" id="comment-submit" value="发表" />  <span class="hint"> &laquo;- 点击按钮</span></p>
+                </div>
+            </form>
+
+
+        </div>
+    </div>
+
+    
+
+
+</div>
+
+
+
+
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        <script type="text/javascript" src="https://www.ruanyifeng.com/blog/js/prism.js"></script>
+        <script type="text/javascript" src="/blog/checker.js"></script> 
+            <div id="footer">
+<div id="footer-inner">
+  <div id="footer-content">
+
+      
+<!--
+      <section> 
+     </section>
+  <p><a title="Instagram" target="_blank" href="http://instagram.com/ruanyf">Instagram</a></p>
+       <p><a title="订阅" href="https://app.feedblitz.com/f/f.fbz?Sub=348868" target="_blank">邮件订阅</a></p>
+  
+       <h2>Feed</h2>
+       <p><a title="FeedBurner" href="http://feeds.feedburner.com/ruanyifeng" target="_blank">FeedBurner</a></p>
+       <p><a title="atom.xml" href="http://www.ruanyifeng.com/blog/atom.xml" target="_blank">atom.xml</a></p>
+     
+      <p>支付宝：<a title="支付宝" href="alipays://platformapi/startapp?appId=20000067&url=http%3A%2F%2Fwww.ruanyifeng.com%2Fblog" target="_blank">yifeng.ruan@gmail.com</a></p>
+-->
+
+     <section>
+<!--
+       <h2>授权方式</h2>
+       <p><a title="许可证" href="http://creativecommons.org/licenses/by-nc-nd/3.0/deed.zh" target="_blank">自由转载-非商用-非衍生-保持署名</a></p>
+       <h2>微信公号</h2>
+       <h2>社交帐号</h2>
+       <h2>联系方式</h2>
+     -->
+       <p><img src="https://cdn.beekka.com/blogimg/asset/202001/bg2020013101.jpg" alt="微信扫描"></p>
+       <p>
+         <a title="微博" href="http://weibo.com/ruanyf" target="_blank">Weibo</a> | 
+         <a title="Twitter" target="_blank" href="https://twitter.com/ruanyf">Twitter</a> |
+         <a title="GitHub" target="_blank" href="https://github.com/ruanyf">GitHub</a>
+       </p>
+     
+     <p>Email: <a title="电子邮件" href="/cdn-cgi/l/email-protection#cbb2a2adaea5ace5b9beaaa58baca6aaa2a7e5a8a4a6" target="_blank"><span class="__cf_email__" data-cfemail="572e3e31323930792522363917303a363e3b7934383a">[email&#160;protected]</span></a></p>
+     </section>
+  
+  
+
+
+  </div>
+</div>
+</div>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+function insertLine(e,t){for(var n=0;n<t;n++)e.parentNode.insertBefore(document.createElement("p"),e)}function getImg(){if(!window["main-content"])return!1;for(var e,t=Array.prototype.slice.call(window["main-content"].getElementsByTagName("img")),n=0;n<t.length;n++){if("display: none !important;"===(e=t[n]).getAttribute("style"))return e;if(n===t.length-1)return!1}}function toObjectUrl(e,t){return fetch(e).then(e=>e.blob()).then(e=>{t(URL.createObjectURL(e))})}function toDataURL(e,t){var n=new XMLHttpRequest;n.open("get",e),n.responseType="blob",n.onload=function(){var e=new FileReader;e.onload=function(){t(this.result)},e.readAsDataURL(n.response)},n.send()}setTimeout(function(){var e=getImg();e&&(insertLine(e.parentNode,2),toObjectUrl(e.src,function(t){var n=document.createElement("p"),r=document.createElement("img");r.src=t,n.appendChild(r),e.parentNode.parentNode.insertBefore(n,e.parentNode)}))},3e3);
+</script>                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+
+
+<script type="text/javascript" src="/blog/stats.js"></script>
+<script>
+var supportImg = document.querySelector('#support-img');
+
+if (supportImg && _hmt) {
+  _hmt.push(['_trackEvent', 'banner', 'load']);
+  supportImg.addEventListener('click', function () {
+    _hmt.push(['_trackEvent', 'banner', 'click']);
+  }, false);
+}
+
+var homepageImg = document.querySelector('#homepage_sponsor');
+if (homepageImg && _hmt) {
+  _hmt.push(['_trackEvent', 'homepage-banner', 'load']);
+  homepageImg.addEventListener('click', function () {
+    _hmt.push(['_trackEvent', 'homepage-banner', 'click']);
+  }, false);
+}
+</script>
+
+
+
+        </div>
+    </div>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7332947ddd823d1',t:'MTc5ODgyMzY3Ng=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7332947ddd823d1',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>

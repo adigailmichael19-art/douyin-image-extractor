@@ -4,7 +4,7 @@
 
 ## 安装与运行
 
-- Android 7.0+：[v1.06 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.06/douyin-image-extractor-1.06.apk)（versionCode 30，约 26.61 MiB / 27.90 MB；新增 YouTube 公开视频专用适配器：解析标题、作者、频道、时长、封面、发布日期、观看次数与简介，优选带音轨渐进 MP4 并自动排版 TXT；默认解析公开 watch 页面、不内置任何 API Key；应用显示名 Omni，仅保留 Noto Sans SC 一套离线字体，内置 Tesseract 中英文离线 OCR、平台图标轮盘、PDFBox-Android 文本提取、jsoup / commonmark-java / Apache Commons）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
+- Android 7.0+：[v1.061 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.061/douyin-image-extractor-1.061.apk)（versionCode 31，约 26.62 MiB / 27.91 MB；1.061 提升提取质量：通用网页正文容器评分去噪声、标题/作者/日期/摘要清洗、`srcset` 最大图与懒加载原图、TXT 输出发布时间/作者 ID/时长/清晰度/播放量、下载错误页拦截与候选回退、YouTube 微格式兜底；真实语料实测元数据完整率 83.3% → 100%、正文模板噪声 69 行 → 0；默认解析公开页面、不内置任何 API Key；应用显示名 Omni，仅保留 Noto Sans SC 一套离线字体，内置 Tesseract 中英文离线 OCR、平台图标轮盘、PDFBox-Android 文本提取、jsoup / commonmark-java / Apache Commons）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
 
 Android 自行构建（JDK 17、Android SDK 34、Gradle 8.7）：
 
@@ -28,15 +28,16 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 ## 已知限制
 
 - 仅支持公开可访问的内容；通用链接遇到登录墙、付费墙、验证码、401/403/429 或 DRM 时会直接报错，不绕过限制；HLS/DASH（`.m3u8`/`.mpd`）只记录地址，不下载分片流。
-- 1.06 未执行真机 / 模拟器仪器测试；OCR 原生库仅打包 `arm64-v8a` 与 `armeabi-v7a`，x86 设备或模拟器上 OCR 不可用（其余纯 Java 功能不受影响）；当前环境无可用 Android 模拟器，验收基于 JVM 单测（194/194）、Lint（0 error / 75 warning）、`assembleDebug` 与 `aapt2` 静态校验。本构建环境到 `www.youtube.com` 的出口返回 HTTP 503（`upstream connect error`），因此 YouTube 解析/下载流程以 MockHttpServer 单测验证，未完成真实 YouTube 网络与真机实测；在可正常访问 YouTube 的网络中请以实际结果为准。
+- 1.061 未执行真机 / 模拟器仪器测试；OCR 原生库仅打包 `arm64-v8a` 与 `armeabi-v7a`，x86 设备或模拟器上 OCR 不可用（其余纯 Java 功能不受影响）；当前环境无可用 Android 模拟器，验收基于 JVM 单测（201/201）、Lint（0 error / 75 warning）、`assembleDebug` 与 `aapt2` 静态校验。1.061 的质量对比基于 2027-01-02 抓取的 6 篇公开网页离线快照（离线托管时无 canonical 的页面站点/链接会显示本地测试地址，属测试环境现象），真实网络模板变化仍以实测为准；本构建环境到 `www.youtube.com` 的出口返回 HTTP 503（`upstream connect error`），因此 YouTube 解析/下载与微格式兜底以 MockHttpServer 单测验证，未完成真实 YouTube 网络与真机实测；在可正常访问 YouTube 的网络中请以实际结果为准。
 - CI 每次都用新的 Android debug 密钥签名，APK 证书每次不同；从旧版升级前需先卸载旧版（包名 `com.douyin.extractor` 与现有签名配置未改动，本地同一 debug key 构建可覆盖升级）。**不要提交签名文件、API Key 或其他密钥。**
 - Android 的 PDF 编辑 / 水印 / 压缩基于 `PdfRenderer` 栅格重渲染，输出文字不可再编辑，原文件保留；文本编辑支持 `.txt` / `.md`，文档排版工具额外支持 `.html` / `.htm` 与粘贴文本。
-- APK 约 26.6 MiB（27.9 MB）：只保留一套 Noto Sans SC 字体（压缩后约 7.2 MB），其余增长来自实际代码与 OCR 能力——Tesseract4Android 4.9.0 的 arm64-v8a / armeabi-v7a 原生库（约 13 MB，未压缩存储以支持直接加载）、`tessdata_fast` 中英文语言模型（约 3.8 MB 压缩后）及 PDFBox-Android / 文档解析库，不是空文件或字体填充。
+- APK 约 26.6 MiB（27.9 MB）：只保留一套 Noto Sans SC 字体（压缩后约 7.2 MB），其余增长来自实际代码与 OCR 能力——Tesseract4Android 4.9.0 的 arm64-v8a / armeabi-v7a 原生库（约 13 MB，未压缩存储以支持直接加载）、`tessdata_fast` 中英文语言模型（约 3.8 MB 压缩后）及 PDFBox-Android / 文档解析库，不是空文件或字体填充；1.061 未新增字体或依赖，体积仅增加约 8 KB 代码。
 - 平台图标来自 Simple Icons 16.42.0（CC0-1.0）与 Material Icons（Apache-2.0）；仅用于标识对应平台入口，商标归各自权利人所有。
 - YouTube 仅处理公开可访问内容，不下载无音轨分离流、不绕过登录/付费/DRM/签名/风控；产物保留作者、频道与原始链接，请遵守 YouTube 服务条款与版权要求。
 
 ## 文档
 
+- [1.061 交付报告（提取质量提升与真实语料对比）](docs/VERSION_1.061_REPORT.md) · [机器可读对比数据](docs/QUALITY_1.061.json)
 - [1.06 交付报告（YouTube 公开视频提取）](docs/VERSION_1.06_REPORT.md)
 - [1.052 交付报告（X HTTP 403：FxTwitter 备用解析与下载 Referer 回退）](docs/VERSION_1.052_REPORT.md)
 - [1.051 交付报告（评论区分析返回控件修复）](docs/VERSION_1.051_REPORT.md)
@@ -54,7 +55,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 ## 测试
 
 ```bash
-cd android && gradle :app:testDebugUnitTest --no-daemon   # JVM 194 项
+cd android && gradle :app:testDebugUnitTest --no-daemon   # JVM 201 项
 ```
 
 ## 发布

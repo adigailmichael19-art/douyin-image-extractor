@@ -53,6 +53,47 @@ final class GenericWebAdapter {
             "logo", "avatar", "icon", "emoji", "sprite", "spacer",
             "qrcode", "qr_code", "loading", "pixel", "favicon"
     };
+    // 1.061 正文/元数据质量增强：容器评分、署名/日期微格式、尾部模板噪声清理。
+    private static final Pattern SECTION_NOISE = Pattern.compile(
+            "^(?:往年回顾|往期回顾|相关阅读|相关推荐|推荐阅读|延伸阅读|扩展阅读|热门评论|网友评论|"
+                    + "精彩评论|猜你喜欢|为你推荐|精彩推荐|更多精彩|更多阅读|热门推荐|"
+                    + "Related(?: articles| posts| stories)?|More from .{0,40}|You may also like|"
+                    + "Read next|Up next|Recommended(?: for you)?|Further reading)$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern TAIL_NOISE = Pattern.compile(
+            "^(?:[•·\\-\\s]*(?:版权声明|免责声明|本文仅代表|本文来源|转载请注明|发表日期|发布时间|"
+                    + "编辑|责任编辑|校对|审核|监制|来源)[:：].*|（完）|\\(完\\)|全文完|The End|END|"
+                    + "文档信息|版权声明|免责声明|版权所有|免责条款|新闻报料|报料热线.*|报料邮箱.*|"
+                    + "•?\\s*报料(?:热线|邮箱).*|沪ICP备.*|.*ICP备\\d+号.*|沪公网安备.*|.*公网安备.*|"
+                    + "互联网新闻信息服务许可证.*|增值电信业务经营许可证.*|©.*|Copyright.*|"
+                    + "All rights reserved.*|Register now.*|Follow us.*|Share(?: this| on)?.*|"
+                    + "Tags?[:：].*|•?\\s*(?:澎湃新闻微博|澎湃新闻公众号|澎湃新闻抖音号|iPad版|"
+                    + "SIXTH TONE|IP SHANGHAI|派生万物开放平台|下载客户端|扫码下载).*)$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern LEADING_NOISE = Pattern.compile(
+            "^(?:•|·|\\+?\\d{1,3}|•\\s*\\+?\\d{1,3}|登录|注册|分享|分享到.*|评论|首页|"
+                    + "返回顶部|下载客户端|无障碍|扫码.*|关注我们|Subscribe|Share|Tweet|Follow us|Menu|Home|"
+                    + "Skip to content)$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern BYLINE_LABEL = Pattern.compile(
+            "^(?:作者|本文作者|文|撰文|记者)\\s*[:：]\\s*(.{1,40})$");
+    private static final Pattern BYLINE_EN = Pattern.compile(
+            "^(?:By|Written by)\\s+([\\p{L}\\p{N}][\\p{L}\\p{N} .'’\\-]{1,40})$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern DATE_LABEL = Pattern.compile(
+            "^(?:日期|发布时间|发布日期|发表于|刊发时间|时间|Published(?: on)?|Posted(?: on)?)"
+                    + "\\s*[:：]?\\s*(.{4,40})$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern DATE_ZH = Pattern.compile(
+            "(20\\d{2})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日");
+    private static final Pattern DATE_ISO = Pattern.compile(
+            "(20\\d{2})[-/.](\\d{1,2})[-/.](\\d{1,2})");
+    private static final Pattern NEGATIVE_HINT = Pattern.compile(
+            "(?i)(^|[-_ ])(nav|navbar|menu|header|footer|sidebar|aside|comment|comments|related|"
+                    + "recommend|share|social|copyright|login|signin|signup|popup|modal|advert|ads|"
+                    + "breadcrumb|pagination|toolbar|banner|subscribe|newsletter|beian|baoliao|qrcode)([-_ ]|$)");
+    private static final Pattern POSITIVE_HINT = Pattern.compile(
+            "(?i)(article|content|post|entry|story|detail|rich_media|main-text|text|body|markdown)");
 
     private GenericWebAdapter() {
     }
@@ -282,12 +323,13 @@ final class GenericWebAdapter {
             title = inline(jsonLd.titles.get(0));
         }
         if (title.isEmpty()) {
-            title = pageTitle;
-        }
-        if (title.isEmpty()) {
-            Element h1 = doc.selectFirst("h1");
-            if (h1 != null) {
-                title = inline(h1.text());
+            // 1.061：没有 og/JSON-LD 标题时优先取文章内 h1，其次清洗 <title> 的站点后缀。
+            Element articleH1 = doc.selectFirst("article h1, main h1, [role=main] h1, h1");
+            if (articleH1 != null) {
+                title = cleanPageTitle(inline(articleH1.text()));
+            }
+            if (title.isEmpty()) {
+                title = cleanPageTitle(pageTitle);
             }
         }
         if (title.isEmpty()) {
@@ -301,18 +343,29 @@ final class GenericWebAdapter {
         if (description.isEmpty() && !jsonLd.descriptions.isEmpty()) {
             description = inline(jsonLd.descriptions.get(0));
         }
-        String author = firstMeta(meta, "author", "article:author");
+        String author = firstMeta(meta, "author", "article:author", "itemprop:author");
         if (author.toLowerCase(Locale.ROOT).startsWith("http")) {
             author = "";
         } else if (author.startsWith("@")) {
             author = author.substring(1);
         }
+        author = cleanAuthor(author);
         if (author.isEmpty() && !jsonLd.authors.isEmpty()) {
-            author = inline(jsonLd.authors.get(0));
+            author = cleanAuthor(inline(jsonLd.authors.get(0)));
         }
-        String published = firstMeta(meta, "article:published_time");
+        if (author.isEmpty()) {
+            author = extractAuthorFromDoc(doc);
+        }
+        String published = firstMeta(meta, "article:published_time", "itemprop:datepublished",
+                "datepublished", "pubdate", "publishdate");
         if (published.isEmpty()) {
             published = jsonLd.publishedAt;
+        }
+        if (published.isEmpty()) {
+            published = jsonLd.modifiedAt;
+        }
+        if (published.isEmpty()) {
+            published = extractDateFromDoc(doc);
         }
 
         List<String> trustedImages = new ArrayList<>();
@@ -398,19 +451,7 @@ final class GenericWebAdapter {
             if (images.size() >= 40) {
                 break;
             }
-            String raw = img.attr("src");
-            if (raw.isEmpty()) {
-                raw = img.attr("data-src");
-            }
-            if (raw.isEmpty()) {
-                raw = img.attr("data-original");
-            }
-            if (raw.isEmpty()) {
-                raw = img.attr("data-lazy-src");
-            }
-            if (raw.isEmpty() && !img.attr("srcset").isEmpty()) {
-                raw = img.attr("srcset").split(",")[0].trim().split("\\s+")[0];
-            }
+            String raw = chooseImageSource(img);
             if (raw.isEmpty() || isNoiseImage(raw, img)) {
                 continue;
             }
@@ -424,7 +465,8 @@ final class GenericWebAdapter {
         List<String> audioList = dedupe(audios, 20);
         List<String> hlsList = dedupe(hls, 10);
 
-        String extractedBody = extractReadableText(doc, finalUrl);
+        ExtractedBody extracted = extractReadableText(doc, finalUrl, title, pageTitle);
+        String extractedBody = extracted.text;
         String body = extractedBody;
         for (String candidate : jsonLd.bodies) {
             String cleaned = cleanText(candidate);
@@ -432,6 +474,21 @@ final class GenericWebAdapter {
                 body = cleaned;
                 break;
             }
+        }
+        if (author.isEmpty()) {
+            author = extracted.authorHint;
+        }
+        if (author.isEmpty()) {
+            author = extractAuthorFromDoc(doc);
+        }
+        if (published.isEmpty()) {
+            published = extracted.dateHint;
+        }
+        if (published.isEmpty()) {
+            published = extractDateFromDoc(doc);
+        }
+        if (description.isEmpty() && !extracted.descHint.isEmpty()) {
+            description = extracted.descHint;
         }
         if (body.length() > 20000) {
             body = body.substring(0, 20000).trim() + "…";
@@ -493,6 +550,9 @@ final class GenericWebAdapter {
             item.extra.put("og_type", firstMeta(meta, "og:type"));
             item.extra.put("download_referer", originOf(sourceUrl));
             item.extra.put("generic", true);
+            if (extracted.removedNoise > 0) {
+                item.extra.put("noise_removed", extracted.removedNoise);
+            }
             if (!hlsList.isEmpty()) {
                 item.extra.put("hls_urls", new JSONArray(hlsList));
             }
@@ -566,42 +626,37 @@ final class GenericWebAdapter {
         return false;
     }
 
-    private static String extractReadableText(Document doc, String base) {
+    private static final Pattern TITLE_TRIM = Pattern.compile(
+            "[\\s\\p{Punct}，。！？：；、“”‘’（）《》【】—…·|\\-]+");
+
+    private static final class ExtractedBody {
+        final String text;
+        final String authorHint;
+        final String dateHint;
+        final String descHint;
+        final int removedNoise;
+
+        ExtractedBody(String text, String authorHint, String dateHint, String descHint,
+                      int removedNoise) {
+            this.text = text == null ? "" : text;
+            this.authorHint = authorHint == null ? "" : authorHint;
+            this.dateHint = dateHint == null ? "" : dateHint;
+            this.descHint = descHint == null ? "" : descHint;
+            this.removedNoise = removedNoise;
+        }
+    }
+
+    private static ExtractedBody extractReadableText(Document doc, String base, String title,
+                                                     String pageTitle) {
         Document working = doc.clone();
-        working.select("script,style,noscript,svg,canvas,iframe,nav,footer,header,"
-                + "aside,form,button,select,template").remove();
-        Element container = working.selectFirst("article");
+        working.select("script,style,noscript,svg,canvas,iframe,nav,footer,header,aside,form,"
+                + "button,select,template,[aria-hidden=true]").remove();
+        Element container = chooseContentContainer(working);
         if (container == null) {
-            container = working.selectFirst("main");
-        }
-        if (container == null) {
-            container = working.selectFirst("[role=main]");
-        }
-        if (container == null) {
-            Element best = null;
-            int bestScore = 0;
-            for (Element candidate : working.select("article,main,section,div")) {
-                String text = candidate.text();
-                int length = text.length();
-                if (length < 60) {
-                    continue;
-                }
-                int linkLength = candidate.select("a").text().length();
-                int score = length - linkLength * 2;
-                if ("section".equals(candidate.tagName())) {
-                    score += 10;
-                }
-                if (score > bestScore) {
-                    bestScore = score;
-                    best = candidate;
-                }
-            }
-            container = best != null ? best : working.body();
-        }
-        if (container == null) {
-            return "";
+            return new ExtractedBody("", "", "", "", 0);
         }
         List<String> blocks = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
         for (Element element : container.select(
                 "h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,figcaption,tr")) {
             if (isNestedBlock(element, container)) {
@@ -622,21 +677,485 @@ final class GenericWebAdapter {
                 text = row.toString();
             } else if ("li".equals(element.tagName())) {
                 text = "• " + inline(element.text());
+            } else if ("pre".equals(element.tagName())) {
+                text = cleanText(element.wholeText());
             } else {
                 text = cleanText(element.text());
             }
-            if (!text.isEmpty() && !blocks.contains(text)) {
+            if (!text.isEmpty() && seen.add(text)) {
                 blocks.add(text);
             }
         }
+        int removedNoise = 0;
+        // 1) 开头低信息量控件/导航残留（例如 “• / 登录 / • +1”）。
+        int first = 0;
+        while (first < blocks.size() && isLeadingNoise(blocks.get(first))) {
+            first++;
+        }
+        if (first > 0) {
+            removedNoise += first;
+            blocks = new ArrayList<>(blocks.subList(first, blocks.size()));
+        }
+        // 2) 去掉与标题重复的首块（短文本页保留，避免正文只剩一句话）。
+        if (!blocks.isEmpty() && isTitleBlock(blocks.get(0), title, pageTitle)
+                && totalLength(blocks, 1) >= 120) {
+            blocks.remove(0);
+            removedNoise++;
+        }
+        // 3) 识别开头署名/日期块并转成结构化元数据，正文里不再重复排版。
+        String authorHint = "";
+        String dateHint = "";
+        boolean[] drop = new boolean[blocks.size()];
+        int scanLimit = Math.min(12, blocks.size());
+        for (int i = 0; i < scanLimit; i++) {
+            String block = blocks.get(i);
+            String hintAuthor = parseByline(block);
+            if (!hintAuthor.isEmpty()) {
+                if (authorHint.isEmpty()) {
+                    authorHint = hintAuthor;
+                }
+                if (isStandaloneByline(block)) {
+                    drop[i] = true;
+                    continue;
+                }
+            }
+            String hintDate = parseDateLine(block);
+            if (!hintDate.isEmpty()) {
+                if (dateHint.isEmpty()) {
+                    dateHint = hintDate;
+                }
+                if (isStandaloneDate(block)) {
+                    drop[i] = true;
+                }
+            }
+        }
+        List<String> kept = new ArrayList<>(blocks.size());
+        for (int i = 0; i < blocks.size(); i++) {
+            if (drop[i]) {
+                removedNoise++;
+            } else {
+                kept.add(blocks.get(i));
+            }
+        }
+        blocks = kept;
+        first = 0;
+        while (first < blocks.size() && isLeadingNoise(blocks.get(first))) {
+            first++;
+        }
+        if (first > 0) {
+            removedNoise += first;
+            blocks = new ArrayList<>(blocks.subList(first, blocks.size()));
+        }
+        // 4) 截断尾部 “往年回顾 / 相关阅读 / Related” 等模板区块。
+        int marker = -1;
+        int half = blocks.size() / 2;
+        for (int i = blocks.size() - 1; i >= Math.max(1, half); i--) {
+            String b = inline(blocks.get(i));
+            if (b.length() <= 40 && SECTION_NOISE.matcher(b).matches()) {
+                marker = i;
+                break;
+            }
+        }
+        if (marker >= 0) {
+            removedNoise += blocks.size() - marker;
+            blocks = new ArrayList<>(blocks.subList(0, marker));
+        }
+        // 5) 去掉末尾版权、备案、推广等页脚噪声块。
+        while (!blocks.isEmpty() && isTailNoise(blocks.get(blocks.size() - 1))) {
+            blocks.remove(blocks.size() - 1);
+            removedNoise++;
+        }
+        String descHint = buildDescHint(blocks);
         String joined = cleanText(join(blocks, "\n\n"));
         if (joined.isEmpty()) {
             joined = cleanText(container.text());
         }
-        if (joined.length() > 20000) {
-            joined = joined.substring(0, 20000).trim() + "…";
+        return new ExtractedBody(joined, authorHint, dateHint, descHint, removedNoise);
+    }
+
+    private static Element chooseContentContainer(Document working) {
+        Element mainArticle = pickMainArticle(working);
+        List<Element> candidates = new ArrayList<>();
+        if (mainArticle != null) {
+            // 1.061：页面存在实质性 <article> 时只在其内部选择（避免外层容器把评论区一起算进正文）。
+            candidates.add(mainArticle);
+            candidates.addAll(mainArticle.select("section,div"));
+        } else {
+            candidates.addAll(working.select("article,main,[role=main],section,div"));
         }
-        return joined;
+        Element best = null;
+        double bestScore = -1;
+        for (Element candidate : candidates) {
+            String text = candidate.text();
+            int length = text.length();
+            if (length < 60) {
+                continue;
+            }
+            String hint = (candidate.className() + " " + candidate.id())
+                    .toLowerCase(Locale.ROOT);
+            boolean negative = NEGATIVE_HINT.matcher(hint).find();
+            int linkLength = candidate.select("a").text().length();
+            double linkDensity = linkLength / (double) Math.max(1, length);
+            if (!negative && linkDensity > 0.55) {
+                continue;
+            }
+            int pText = 0;
+            int pCount = 0;
+            for (Element block : candidate.select(
+                    "p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,figcaption")) {
+                if (isNestedBlock(block, candidate)) {
+                    continue;
+                }
+                int bl = block.text().length();
+                if (bl == 0) {
+                    continue;
+                }
+                pText += bl;
+                if (bl >= 20) {
+                    pCount++;
+                }
+            }
+            if (pText < 40) {
+                continue;
+            }
+            double paraDensity = pText / (double) Math.max(1, length);
+            int offText = Math.max(0, length - pText);
+            double score = pText * (0.50 + 0.50 * paraDensity) - offText * 0.55
+                    + pCount * 10.0 - linkLength * 1.8 - (negative ? 1500.0 : 0.0);
+            if ("article".equals(candidate.tagName())) {
+                score += 80;
+            } else if ("main".equals(candidate.tagName())) {
+                score += 20;
+            } else if ("section".equals(candidate.tagName())) {
+                score += 8;
+            }
+            if ("main".equalsIgnoreCase(candidate.attr("role"))) {
+                score += 35;
+            }
+            if (POSITIVE_HINT.matcher(hint).find()) {
+                score += 30;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = candidate;
+            }
+        }
+        if (best != null) {
+            return best;
+        }
+        Element container = working.selectFirst("article");
+        if (container == null) {
+            container = working.selectFirst("main");
+        }
+        if (container == null) {
+            container = working.selectFirst("[role=main]");
+        }
+        if (container == null) {
+            container = working.body();
+        }
+        return container;
+    }
+
+    private static Element pickMainArticle(Document working) {
+        Element best = null;
+        int bestText = 0;
+        for (Element article : working.select("article")) {
+            String hint = (article.className() + " " + article.id()).toLowerCase(Locale.ROOT);
+            if (NEGATIVE_HINT.matcher(hint).find()) {
+                continue;
+            }
+            int length = article.text().length();
+            if (length < 200) {
+                continue;
+            }
+            int pText = 0;
+            for (Element block : article.select("p,li,blockquote,pre,figcaption")) {
+                if (!isNestedBlock(block, article)) {
+                    pText += block.text().length();
+                }
+            }
+            if (pText < 100) {
+                continue;
+            }
+            if (pText > bestText) {
+                bestText = pText;
+                best = article;
+            }
+        }
+        return best;
+    }
+
+    private static boolean isLeadingNoise(String block) {
+        String t = inline(block);
+        return !t.isEmpty() && t.length() <= 30 && LEADING_NOISE.matcher(t).matches();
+    }
+
+    private static String titleKey(String value) {
+        if (value == null) {
+            return "";
+        }
+        return TITLE_TRIM.matcher(value).replaceAll("").toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean isTitleBlock(String block, String title, String pageTitle) {
+        String key = titleKey(block);
+        if (key.isEmpty()) {
+            return false;
+        }
+        String tk = titleKey(title);
+        if (!tk.isEmpty() && key.equals(tk)) {
+            return true;
+        }
+        String pk = titleKey(pageTitle);
+        return !pk.isEmpty() && key.equals(pk);
+    }
+
+    private static int totalLength(List<String> blocks, int from) {
+        int total = 0;
+        for (int i = Math.max(0, from); i < blocks.size(); i++) {
+            total += blocks.get(i).length();
+        }
+        return total;
+    }
+
+    private static String parseByline(String block) {
+        String t = inline(block);
+        if (t.isEmpty() || t.length() > 60) {
+            return "";
+        }
+        Matcher m = BYLINE_LABEL.matcher(t);
+        if (m.matches()) {
+            return cleanAuthor(m.group(1));
+        }
+        m = BYLINE_EN.matcher(t);
+        if (m.matches()) {
+            return cleanAuthor(m.group(1));
+        }
+        return "";
+    }
+
+    private static boolean isStandaloneByline(String block) {
+        String t = inline(block);
+        return t.length() <= 60 && (BYLINE_LABEL.matcher(t).matches()
+                || BYLINE_EN.matcher(t).matches());
+    }
+
+    private static String cleanAuthor(String raw) {
+        String a = inline(raw);
+        a = a.replaceFirst("^(?:作者|文|撰文|By|Written by)\\s*[:：]?\\s*", "");
+        if (a.startsWith("@")) {
+            a = a.substring(1);
+        }
+        if (a.length() < 2 || a.length() > 40
+                || a.toLowerCase(Locale.ROOT).startsWith("http")) {
+            return "";
+        }
+        return a;
+    }
+
+    private static String parseDateLine(String block) {
+        String t = inline(block);
+        if (t.isEmpty() || t.length() > 60) {
+            return "";
+        }
+        Matcher m = DATE_LABEL.matcher(t);
+        if (!m.matches()) {
+            return "";
+        }
+        return normalizeDate(m.group(1));
+    }
+
+    private static boolean isStandaloneDate(String block) {
+        String t = inline(block);
+        if (t.length() > 60) {
+            return false;
+        }
+        Matcher m = DATE_LABEL.matcher(t);
+        return m.matches() && !normalizeDate(m.group(1)).isEmpty();
+    }
+
+    private static String normalizeDate(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String t = inline(raw);
+        Matcher zh = DATE_ZH.matcher(t);
+        if (zh.find()) {
+            return String.format(Locale.ROOT, "%s-%02d-%02d", zh.group(1),
+                    parseInt(zh.group(2)), parseInt(zh.group(3)));
+        }
+        Matcher iso = DATE_ISO.matcher(t);
+        if (iso.find()) {
+            return String.format(Locale.ROOT, "%s-%02d-%02d", iso.group(1),
+                    parseInt(iso.group(2)), parseInt(iso.group(3)));
+        }
+        return "";
+    }
+
+    private static String extractAuthorFromDoc(Document doc) {
+        Element root = doc.selectFirst("article");
+        if (root == null) {
+            root = doc.selectFirst("main");
+        }
+        if (root == null) {
+            root = doc.body();
+        }
+        if (root == null) {
+            return "";
+        }
+        Element el = root.selectFirst(".vcard.author .fn, .author .fn, .fn.author, [rel=author], "
+                + "[itemprop=author] [itemprop=name], [itemprop=author], .byline, .author-name, "
+                + ".post-author, .entry-author, .article-author");
+        if (el == null) {
+            return "";
+        }
+        String raw = el.attr("content");
+        if (raw == null || raw.trim().isEmpty()) {
+            raw = el.text();
+        }
+        String author = cleanAuthor(raw);
+        return "admin".equalsIgnoreCase(author) ? "" : author;
+    }
+
+    private static String extractDateFromDoc(Document doc) {
+        Element root = doc.selectFirst("article");
+        if (root == null) {
+            root = doc.selectFirst("main");
+        }
+        if (root == null) {
+            root = doc.body();
+        }
+        if (root == null) {
+            return "";
+        }
+        String[] selectors = {"abbr.published", "time[datetime]", "time[pubdate]",
+                "[itemprop=datePublished]", ".published", ".entry-date", ".post-date",
+                ".article-date"};
+        for (String selector : selectors) {
+            for (Element el : root.select(selector)) {
+                String raw = el.attr("title");
+                if (raw.isEmpty()) {
+                    raw = el.attr("datetime");
+                }
+                if (raw.isEmpty()) {
+                    raw = el.attr("content");
+                }
+                if (raw.isEmpty()) {
+                    raw = el.text();
+                }
+                raw = inline(raw);
+                if (raw.isEmpty()) {
+                    continue;
+                }
+                String normalized = normalizeDate(raw);
+                if (!normalized.isEmpty()) {
+                    if (raw.matches("20\\d{2}-\\d{2}-\\d{2}T.*")) {
+                        return raw;
+                    }
+                    return normalized;
+                }
+            }
+        }
+        return "";
+    }
+
+    private static String buildDescHint(List<String> blocks) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < blocks.size() && i < 3 && sb.length() < 60; i++) {
+            String b = inline(blocks.get(i));
+            if (b.length() < 12) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(b);
+        }
+        if (sb.length() == 0 && !blocks.isEmpty()) {
+            sb.append(inline(blocks.get(0)));
+        }
+        String out = sb.toString();
+        if (out.length() > 160) {
+            out = out.substring(0, 160).trim() + "…";
+        }
+        return out;
+    }
+
+    private static boolean isTailNoise(String block) {
+        String t = inline(block);
+        if (t.isEmpty()) {
+            return true;
+        }
+        if (t.length() > 140) {
+            return false;
+        }
+        return TAIL_NOISE.matcher(t).matches();
+    }
+
+    private static String cleanPageTitle(String raw) {
+        String t = inline(raw);
+        if (t.isEmpty()) {
+            return "";
+        }
+        String[] separators = {" - ", " | ", " — ", " – ", " _ "};
+        for (String sep : separators) {
+            int index = t.lastIndexOf(sep);
+            if (index >= 4 && t.length() - index - sep.length() <= 24
+                    && t.length() - index - sep.length() >= 2) {
+                String stripped = t.substring(0, index).trim();
+                if (stripped.length() >= 4) {
+                    return stripped;
+                }
+            }
+        }
+        return t;
+    }
+
+    private static String chooseImageSource(Element img) {
+        String best = "";
+        double bestScore = -1;
+        for (String attr : new String[]{"src", "data-original", "data-src", "data-lazy-src",
+                "data-actualsrc", "data-url"}) {
+            String raw = img.attr(attr).trim();
+            if (raw.isEmpty() || raw.startsWith("data:") || raw.startsWith("blob:")) {
+                continue;
+            }
+            double score = "src".equals(attr) ? 800.0 : 1000.0;
+            if (score > bestScore) {
+                bestScore = score;
+                best = raw;
+            }
+        }
+        String srcset = img.attr("srcset").trim();
+        if (!srcset.isEmpty()) {
+            for (String entry : srcset.split(",")) {
+                String[] parts = entry.trim().split("\\s+");
+                if (parts.length == 0 || parts[0].isEmpty()
+                        || parts[0].startsWith("data:") || parts[0].startsWith("blob:")) {
+                    continue;
+                }
+                double score = 500.0;
+                if (parts.length > 1) {
+                    String descriptor = parts[1].toLowerCase(Locale.ROOT);
+                    try {
+                        if (descriptor.endsWith("w")) {
+                            score = Double.parseDouble(
+                                    descriptor.substring(0, descriptor.length() - 1));
+                        } else if (descriptor.endsWith("x")) {
+                            score = Double.parseDouble(
+                                    descriptor.substring(0, descriptor.length() - 1)) * 1000.0;
+                        }
+                    } catch (NumberFormatException ignored) {
+                        score = 500.0;
+                    }
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = parts[0];
+                }
+            }
+        }
+        return best;
     }
 
     private static boolean isNestedBlock(Element element, Element root) {
@@ -913,6 +1432,7 @@ final class GenericWebAdapter {
         final List<String> bodies = new ArrayList<>();
         final List<String> types = new ArrayList<>();
         String publishedAt = "";
+        String modifiedAt = "";
         int durationMs = 0;
 
         void feed(Object node) {
@@ -963,6 +1483,10 @@ final class GenericWebAdapter {
                 String date = object.optString("datePublished", "").trim();
                 if (!date.isEmpty()) {
                     publishedAt = date;
+                }
+                String modified = object.optString("dateModified", "").trim();
+                if (!modified.isEmpty()) {
+                    modifiedAt = modified;
                 }
                 String duration = object.optString("duration", "").trim();
                 if (!duration.isEmpty()) {

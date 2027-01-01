@@ -111,7 +111,7 @@ final class ContentSaver {
                 tasks.add(() -> {
                     ResumableDownloader.Result res = ResumableDownloader.download(
                             candidates, target, headers, ua, null, gate, 1,
-                            MIN_MEDIA_BYTES, 256L * 1024L);
+                            MIN_MEDIA_BYTES, 256L * 1024L, true);
                     if (res.ok) {
                         result.imageFiles.add(target);
                     } else if (!isStopped(gate)) {
@@ -126,7 +126,7 @@ final class ContentSaver {
             tasks.add(() -> {
                 ResumableDownloader.Result res = ResumableDownloader.download(
                         item.videoUrls, target, headers, ua, null, gate, 2,
-                        MIN_MEDIA_BYTES, 512L * 1024L);
+                        MIN_MEDIA_BYTES, 512L * 1024L, true);
                 if (res.ok) {
                     result.videoFiles.add(target);
                 } else if (!isStopped(gate)) {
@@ -151,7 +151,7 @@ final class ContentSaver {
             tasks.add(() -> {
                 ResumableDownloader.Result res = ResumableDownloader.download(
                         item.audioUrls, target, headers, ua, null, gate, 2,
-                        MIN_MEDIA_BYTES, 512L * 1024L);
+                        MIN_MEDIA_BYTES, 512L * 1024L, true);
                 if (res.ok) {
                     result.audioFiles.add(target);
                 } else if (!isStopped(gate)) {

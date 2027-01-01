@@ -1,0 +1,203 @@
+{
+  "method": {
+    "baseline": "1.06 (commit b9354f7)",
+    "optimized": "1.061",
+    "corpus": "6 real HTML snapshots fetched 2027-01-02, served locally via MockHttpServer",
+    "pages": [
+      "ruan_425.html",
+      "gh_rag.html",
+      "paper_34833906.html",
+      "paper_34829481.html",
+      "gh_ai_code.html",
+      "ruan_424.html"
+    ]
+  },
+  "pages": {
+    "ruan_425.html": {
+      "old": {
+        "title": "科技爱好者周刊（第 425 期）：数学末日 - 阮一峰的网络日志",
+        "author": "",
+        "published": "",
+        "desc_len": 0,
+        "images": 36,
+        "body_chars": 5579,
+        "noise_lines": 12,
+        "metadata_fields": "3/6",
+        "txt_fields": "6/8",
+        "key_phrases": "4/4",
+        "published_in_txt": ""
+      },
+      "new": {
+        "title": "科技爱好者周刊（第 425 期）：数学末日",
+        "author": "阮一峰",
+        "published": "2026-12-25T08:21:46+08:00",
+        "desc_len": 81,
+        "images": 36,
+        "body_chars": 5383,
+        "noise_lines": 0,
+        "metadata_fields": "6/6",
+        "txt_fields": "8/8",
+        "key_phrases": "4/4",
+        "published_in_txt": "2026-12-25"
+      }
+    },
+    "gh_rag.html": {
+      "old": {
+        "title": "Unlocking the power of unstructured data with RAG",
+        "author": "Nicole Choi",
+        "published": "2024-06-13T16:00:28.000Z",
+        "desc_len": 199,
+        "images": 9,
+        "body_chars": 13497,
+        "noise_lines": 1,
+        "metadata_fields": "6/6",
+        "txt_fields": "7/8",
+        "key_phrases": "4/4",
+        "published_in_txt": ""
+      },
+      "new": {
+        "title": "Unlocking the power of unstructured data with RAG",
+        "author": "Nicole Choi",
+        "published": "2024-06-13T16:00:28.000Z",
+        "desc_len": 199,
+        "images": 9,
+        "body_chars": 13446,
+        "noise_lines": 0,
+        "metadata_fields": "6/6",
+        "txt_fields": "8/8",
+        "key_phrases": "4/4",
+        "published_in_txt": "2024-06-13"
+      }
+    },
+    "paper_34833906.html": {
+      "old": {
+        "title": "“朱瞻基观展热”从上博八大山人展延伸到南京城墙博物馆",
+        "author": "澎湃新闻",
+        "published": "2027-01-01T11:20:51.896Z",
+        "desc_len": 80,
+        "images": 30,
+        "body_chars": 2733,
+        "noise_lines": 21,
+        "metadata_fields": "6/6",
+        "txt_fields": "7/8",
+        "key_phrases": "4/4",
+        "published_in_txt": ""
+      },
+      "new": {
+        "title": "“朱瞻基观展热”从上博八大山人展延伸到南京城墙博物馆",
+        "author": "澎湃新闻",
+        "published": "2027-01-01T11:20:51.896Z",
+        "desc_len": 80,
+        "images": 40,
+        "body_chars": 2421,
+        "noise_lines": 0,
+        "metadata_fields": "6/6",
+        "txt_fields": "8/8",
+        "key_phrases": "4/4",
+        "published_in_txt": "2027-01-01"
+      }
+    },
+    "paper_34829481.html": {
+      "old": {
+        "title": "十大券商把脉2027年A股：结构性机会增多，下半年震荡向上概率更大",
+        "author": "澎湃新闻",
+        "published": "2027-01-01T14:10:55.189Z",
+        "desc_len": 80,
+        "images": 6,
+        "body_chars": 6182,
+        "noise_lines": 21,
+        "metadata_fields": "6/6",
+        "txt_fields": "7/8",
+        "key_phrases": "4/4",
+        "published_in_txt": ""
+      },
+      "new": {
+        "title": "十大券商把脉2027年A股：结构性机会增多，下半年震荡向上概率更大",
+        "author": "澎湃新闻",
+        "published": "2027-01-01T14:10:55.189Z",
+        "desc_len": 80,
+        "images": 6,
+        "body_chars": 5863,
+        "noise_lines": 0,
+        "metadata_fields": "6/6",
+        "txt_fields": "8/8",
+        "key_phrases": "4/4",
+        "published_in_txt": "2027-01-01"
+      }
+    },
+    "gh_ai_code.html": {
+      "old": {
+        "title": "How AI code generation works",
+        "author": "Jeimy Ruiz",
+        "published": "2024-02-22T18:32:28.000Z",
+        "desc_len": 129,
+        "images": 10,
+        "body_chars": 16420,
+        "noise_lines": 2,
+        "metadata_fields": "6/6",
+        "txt_fields": "7/8",
+        "key_phrases": "4/4",
+        "published_in_txt": ""
+      },
+      "new": {
+        "title": "How AI code generation works",
+        "author": "Jeimy Ruiz",
+        "published": "2024-02-22T18:32:28.000Z",
+        "desc_len": 129,
+        "images": 10,
+        "body_chars": 16374,
+        "noise_lines": 0,
+        "metadata_fields": "6/6",
+        "txt_fields": "8/8",
+        "key_phrases": "4/4",
+        "published_in_txt": "2024-02-22"
+      }
+    },
+    "ruan_424.html": {
+      "old": {
+        "title": "科技爱好者周刊（第 424 期）：Awesome 仓库不再 awesome - 阮一峰的网络日志",
+        "author": "",
+        "published": "",
+        "desc_len": 0,
+        "images": 38,
+        "body_chars": 4586,
+        "noise_lines": 12,
+        "metadata_fields": "3/6",
+        "txt_fields": "6/8",
+        "key_phrases": "4/4",
+        "published_in_txt": ""
+      },
+      "new": {
+        "title": "科技爱好者周刊（第 424 期）：Awesome 仓库不再 awesome",
+        "author": "阮一峰",
+        "published": "2026-12-18T08:12:18+08:00",
+        "desc_len": 81,
+        "images": 38,
+        "body_chars": 4377,
+        "noise_lines": 0,
+        "metadata_fields": "6/6",
+        "txt_fields": "8/8",
+        "key_phrases": "4/4",
+        "published_in_txt": "2026-12-18"
+      }
+    }
+  },
+  "totals": {
+    "old": {
+      "metadata": 30,
+      "txt": 40,
+      "noise": 69,
+      "key_hits": 24,
+      "body_chars": 48997,
+      "images": 129
+    },
+    "new": {
+      "metadata": 36,
+      "txt": 48,
+      "noise": 0,
+      "key_hits": 24,
+      "body_chars": 47864,
+      "images": 139
+    }
+  }
+}

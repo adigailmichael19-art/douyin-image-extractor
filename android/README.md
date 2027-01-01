@@ -1,6 +1,6 @@
 # Android 手机版
 
-本目录是 OmniMedia 提取器的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `1.06`（versionCode 30）；详细版本记录见根目录 `CHANGELOG.md` 与 `docs/VERSION_1.06_REPORT.md`。
+本目录是 OmniMedia 提取器的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `1.061`（versionCode 31）；详细版本记录见根目录 `CHANGELOG.md` 与 `docs/VERSION_1.061_REPORT.md`。
 
 ## 功能
 
@@ -81,6 +81,7 @@
 - 6.0：下载重构与稳定性——新增 `ResumableDownloader`（`HttpURLConnection` Range 探测、按块续传 `.part`、暂停门控、候选切换、5xx/408/429 退避重试、无 Range 流式回退、minSize 风控阈值）、`ContentSaver`（统一保存 B 站视频音频与账号条目，并发受限的下载池，`info.json` + `caption.txt`）；`Extractor` 图片 / 视频 / 音频下载改用 `ResumableDownloader`；`AppSettings` 新增 `download_music`（默认 true）、`concurrency_cap`（2/4/6 循环，默认 4，学习出的并发受其封顶）、`account_max_pages`（1–10，默认 3）
 - 6.0：任务队列与批量——新增 `TaskQueue`（规范化链接去重、平台识别、重复链接跳过并记录、状态/进度/错误、账号占位条目展开为作品、清理已完成）与 `AccountBatchCollector`（分页、跨页去重、页级失败重试、最大页数、停止检查）；提取页新增「任务队列」卡片（平台徽标、标题、状态与百分比进度、失败原因、最多显示 6 条 + 还有 N 条、空闲时「清理已完成」）、暂停 / 继续按钮（提取中与停止并排）、账号批量页数与并发上限设置按钮；标签强化为「抖音 · 哔哩哔哩 · 原声」，输入提示支持 B 站与账号主页；访问与下载新增「同时下载音乐原声（如可用）」；队列渲染按签名去重、仅从空变非空时执行一次 180ms 淡入，避免进度刷新时逐帧重建视图
 - 6.0：JVM 测试扩展到 144 项（新增 `MediaCoreV6Test` 15 项：统一模型 JSON 往返、TaskQueue 去重/平台识别/账号展开/清理、分页收集器去重/重试/停止检查/最大页数、Range 断点续传/流式回退/瞬时错误重试/暂停门控、B 站适配器元数据/码流/API 错误/无码流保留元数据/账号分页去重、ContentSaver B 站视频音频并发下载与选择性图片原序号）；设备端新增 `MainActivityV60InstrumentedTest` 8 项（控件与设置持久化、B 站单视频+原声、B 站账号分页去重、重复链接跳过、暂停/继续、异常断网重试、退出重进保留设置历史且队列重置、平台 API 失败入队失败）；Android 端未引入任何新第三方依赖，包名 `com.douyin.extractor` 与签名配置保持不变
+- 6.1（1.061）：提取质量优化——`GenericWebAdapter` 正文容器评分与实质性 `<article>` 作用域、标题站点后缀清洗、微格式作者/日期回退与正文署名行移除、首段摘要回退、模板噪声清理（控件残留/重复标题/往年回顾/版权页脚）；图片 `srcset` 最大图与懒加载原图优先；`DocumentFormatter` 输出版权之外的 `作者ID / 发布时间 / 时长 / 清晰度 / 播放量`；`ResumableDownloader` 新增 `expectMedia` 载荷校验并阻止 HTML/JSON/XML/纯文本错误页落盘、保留候选具体错误；`YouTubeAdapter` 在 `videoDetails` 缺失或字段不全时用 `microformat.playerMicroformatRenderer` 兜底（仍拒绝直播/DRM/签名流，源码无 API Key 字面量）。6 篇 2027-01-02 真实公开页面快照对比：元数据 30/36 → 36/36、TXT 字段 40/48 → 48/48、模板噪声 69 → 0 行、关键短语 24/24 → 24/24、正文 48,997 → 47,864 字符、图片候选 129 → 139；详见 `docs/VERSION_1.061_REPORT.md` 与 `docs/QUALITY_1.061.json`
 
 
 ## 使用
@@ -117,8 +118,8 @@ app/build/outputs/apk/debug/app-debug.apk
 
 仓库根目录的 `.github/workflows/android.yml` 会在推送到 `main` 或提交 PR 时依次执行 `testDebugUnitTest`、`lintDebug`、`assembleDebug`，并把 APK 作为 Actions 构件上传。推送到 `main` 后 CI 还会发布：
 
-- 预发布 `android-debug`：https://github.com/adigailmichael19-art/omnimedia-extractor/releases/tag/android-debug
-- 按 APK 版本号发布的正式版 `v<版本号>`（当前 `v5.4`）：https://github.com/adigailmichael19-art/omnimedia-extractor/releases/tag/v6.0
+- 预发布 `android-debug`：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug
+- 按 APK 版本号发布的正式版 `v<版本号>`（当前 `v1.061`）：https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/v1.061
 
 APK 用 Android debug 密钥签名，每次构建的证书都不同，所以手机升级前需要先卸载旧版；安装前请在手机上允许来自本仓库来源的安装包。
 
@@ -148,6 +149,7 @@ adb shell am instrument -w -r -e class com.douyin.extractor.MainActivityV30Instr
 
 验收记录：
 
+- 2027-01-02（1.061）：JVM 单测 **201/201** 通过（新增 `ExtractionQualityV1061Test` 7 项：6 篇真实公开网页快照的元数据 36/36、TXT 字段 48/48、模板噪声 0 行、关键短语 24/24 与分页正文校验，`srcset`/懒加载最大图选择，TXT 输出作者 ID/发布时间/时长/清晰度/播放量，错误页 payload 识别与候选回退及旧签名兼容，`ContentSaver` 拒绝错误页视频，YouTube 微格式兜底 + TXT 输出，微格式直播拒绝；`V1061ReleaseTest` 6 项版本断言更新为 `1.061 / 31`），`lintDebug` **0 error / 75 warning**，`clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` 通过；本地 debug APK **27,910,255 字节（约 27.91 MB / 26.62 MiB）**，SHA-256 `62f0ca0504c023bb9e24bd7c2bd372666b5ee02d44bb7f5fa96e0788a7faa544`，`application-label:'Omni'`、`versionCode='31'`、`versionName='1.061'`。真实语料对比与完整数据见 `docs/VERSION_1.061_REPORT.md` 与 `docs/QUALITY_1.061.json`；当前环境无 Android 模拟器/真机且出口访问 `www.youtube.com` 返回 HTTP 503，未执行设备端仪器测试与真实 YouTube 网络验证。
 - 2027-01-02（1.06）：JVM 单测 **194/194** 通过（新增 `V106ReleaseTest` 6 项与 `YouTubeAdapterV106Test` 10 项，覆盖 YouTube URL 识别、公开 watch 页无 Key 解析、可选 InnerTube 客户端回退、登录/DRM/签名流拒绝、队列判重与 `ContentSaver` 端到端 MP4/TXT/`info.json`），`lintDebug` **0 error / 75 warning**，`clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` 通过；本地 debug APK **27,902,063 字节（约 27.90 MB / 26.61 MiB）**，SHA-256 `ebb90ceb1d1008588c2dee0f97133c77bfe354fc13b72879b5ce6eb463dc9dcb`，`application-label:'Omni'`、`versionCode='30'`、`versionName='1.06'`。当前环境无 Android 模拟器/真机，且出口访问 `www.youtube.com` 返回 HTTP 503，因此未执行设备端仪器测试与真实 YouTube 网络验证。
 - 2027-01-01（5.4）：JVM 单测 129 项全部通过（5.3 的 122 项 + 5.4 新增 `ImageSelectionTest` 4 项与 `ExtractorTest` 3 项），`lintDebug` 0 error / 22 warning（比 5.3 少 1 条），`assembleDebug` / `assembleDebugAndroidTest` 成功，最终 debug APK 489,729 字节（versionCode 20 / versionName 5.4，SHA-256 `2c76f27b336ddb3f34df5b4f5edff271d38bc9955bc512db5d6bda269ee397f7`）。Android 9 x86 模拟器（API 28，双核、无 KVM 纯 CPU）上新增 `MainActivityV54InstrumentedTest` 4 项一次通过：工具卡移除与「库 / 打开资源库」入口跳转、选择性下载开关显示与 `SharedPreferences` 持久化、2 张 Mock 图文只勾选第 2 张后仅保存 `002.jpg` 且 `info.json` 记录 `selected_indices=[2]` / 自动 PDF 1 页 / 日志「已选 1 / 2 张图片」「图片完成: 1/1」、选择中停止任务无作品目录与 PDF 残留；设备端回归 `MainActivityV53InstrumentedTest` 3、`ShareV52InstrumentedTest` 9、`MainActivityV50InstrumentedTest` 8、`MainActivityV40InstrumentedTest` 13（适配工具面板 9 项）、`MainActivityV30InstrumentedTest` 13、`MainActivityV25InstrumentedTest` 13、`MainActivityV23InstrumentedTest` 10、`MainActivityV21InstrumentedTest` 10、`MainActivityV2InstrumentedTest` 13、`MainActivityInstrumentedTest` 6，11 套 102 项全部通过，`VideoPlayerV51InstrumentedTest` 7 项单独运行 7/7，设备端合计 109 项。首轮 V54 因新装模拟器未授权存储权限弹出系统授权框、测试用纯色 JPEG 不足提取器 1 KB 阈值被拒（均为测试环境 / 夹具问题），在用例 `setUp` 中 `pm grant` 并把测试图改为带条纹的 480×640 图片后通过，产品代码无需改动。模拟器界面核对（320×640、160dpi）：提取页首屏不再出现旧工具卡，「开始提取」固定在导航坞上方；展开「访问与下载」并滚动可见「同时下载视频作品的 MP4 文件」「选择性下载图文图片」与两行说明；点右下角「工具」打开 9 项玻璃面板（图片转 PDF、合并 PDF、拆分 PDF、页面编辑、添加水印、PDF 转图片、压缩 PDF、文本编辑、打开资源库），整页在 320×640 完整显示，最下方「打开资源库」点按后关闭面板并进入「资源中心 / 图库」；6 张 Mock 图文的选择面板在浅色与深色（`cmd uimode night yes/no`）下缩略图全部加载、2 行 3 列网格自适应、取消第 1 张后显示「已选 5 / 6 张」「下载所选 (5)」、未选格为圆环而选中格带青色描边与 ✓，底部「停止任务 / 下载所选 (5)」完整可见；深色下面板、文案、缩略图与按钮对比清晰。本轮未调用 DSH。
 

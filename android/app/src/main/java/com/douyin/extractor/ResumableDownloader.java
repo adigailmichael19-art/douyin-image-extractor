@@ -1,13 +1,16 @@
 package com.douyin.extractor;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -55,6 +58,17 @@ final class ResumableDownloader {
     static Result download(List<String> candidates, File target, Map<String, String> headers,
                            String userAgent, Listener listener, Gate gate,
                            int retries, long minSize, long chunkSize) {
+        return download(candidates, target, headers, userAgent, listener, gate, retries,
+                minSize, chunkSize, false);
+    }
+
+    /**
+     * 1.061：expectMedia=true 时在落盘前校验响应 payload，拒绝被当作图片/视频/音频保存的
+     * HTML/XML/JSON 错误页或纯文本风控页；旧签名保持 false 以兼容已有核心调用。
+     */
+    static Result download(List<String> candidates, File target, Map<String, String> headers,
+                           String userAgent, Listener listener, Gate gate,
+                           int retries, long minSize, long chunkSize, boolean expectMedia) {
         Result result = new Result();
         if (candidates == null || candidates.isEmpty()) {
             result.error = "没有可用地址";
@@ -123,8 +137,8 @@ final class ResumableDownloader {
                             sleepBackoff(attempt, gate);
                             continue;
                         }
-                        if (!finish(part, target, minSize, result)) {
-                            lastError = result.error;
+                        if (!finish(part, target, minSize, result, expectMedia)) {
+                            candidateError = result.error;
                             break;
                         }
                         result.ok = true;
@@ -150,8 +164,8 @@ final class ResumableDownloader {
                         sleepBackoff(attempt, gate);
                         continue;
                     }
-                    if (!finish(part, target, minSize, result)) {
-                        lastError = result.error;
+                    if (!finish(part, target, minSize, result, expectMedia)) {
+                        candidateError = result.error;
                         break;
                     }
                     result.ok = true;
@@ -195,12 +209,19 @@ final class ResumableDownloader {
         return result;
     }
 
-    private static boolean finish(File part, File target, long minSize, Result result) {
+    private static boolean finish(File part, File target, long minSize, Result result,
+                                  boolean expectMedia) {
         long size = part.length();
         if (minSize > 0 && size < minSize) {
             //noinspection ResultOfMethodCallIgnored
             part.delete();
             result.error = "内容过小 (" + size + " 字节), 可能被风控拦截";
+            return false;
+        }
+        if (expectMedia && looksLikeErrorPayload(part)) {
+            //noinspection ResultOfMethodCallIgnored
+            part.delete();
+            result.error = "返回内容疑似网页或错误页，不是有效媒体文件";
             return false;
         }
         if (target.exists() && !target.delete()) {
@@ -228,6 +249,51 @@ final class ResumableDownloader {
             }
         }
         return true;
+    }
+
+    static boolean looksLikeErrorPayload(File file) {
+        if (file == null || !file.isFile() || file.length() <= 0) {
+            return false;
+        }
+        byte[] head = new byte[512];
+        int read;
+        try (FileInputStream in = new FileInputStream(file)) {
+            read = in.read(head);
+        } catch (IOException e) {
+            return false;
+        }
+        if (read <= 0) {
+            return false;
+        }
+        int offset = 0;
+        if (read >= 3 && (head[0] & 0xff) == 0xEF && (head[1] & 0xff) == 0xBB
+                && (head[2] & 0xff) == 0xBF) {
+            offset = 3;
+        }
+        while (offset < read && (head[offset] == ' ' || head[offset] == '\n'
+                || head[offset] == '\r' || head[offset] == '\t')) {
+            offset++;
+        }
+        String headText = new String(head, offset, read - offset, StandardCharsets.ISO_8859_1)
+                .toLowerCase(Locale.ROOT);
+        if (headText.startsWith("<!doctype html") || headText.startsWith("<html")
+                || headText.startsWith("<head") || headText.startsWith("<body")
+                || headText.startsWith("<?xml") || headText.startsWith("<error")) {
+            return true;
+        }
+        if ((headText.startsWith("{") || headText.startsWith("["))
+                && (headText.contains("\"error\"") || headText.contains("\"errors\"")
+                || headText.contains("\"message\"") || headText.contains("access denied")
+                || headText.contains("forbidden"))) {
+            return true;
+        }
+        if ((headText.contains("<title") || headText.contains("<script"))
+                && headText.contains("</")) {
+            return true;
+        }
+        return headText.startsWith("access denied") || headText.startsWith("forbidden")
+                || headText.startsWith("error") || headText.startsWith("not found")
+                || headText.startsWith("invalid request");
     }
 
     private static RangeInfo probe(String url, Map<String, String> headers,

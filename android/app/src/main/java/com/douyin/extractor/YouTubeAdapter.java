@@ -432,27 +432,53 @@ final class YouTubeAdapter {
                                          Extractor.Logger logger) {
         JSONObject root = parsed.root;
         JSONObject details = root.optJSONObject("videoDetails");
-        if (details == null) {
+        JSONObject micro = root.optJSONObject("microformat");
+        JSONObject playerMicro = micro == null ? null : micro.optJSONObject("playerMicroformatRenderer");
+        if (details == null && playerMicro == null) {
             parsed.error = "YouTube 返回缺少视频详情";
             return null;
         }
-        String title = details.optString("title", "").trim();
+        // 1.061：videoDetails 缺失/字段不全时，用公开播放器 microformat 兜底，提升老页面/精简响应解析成功率。
+        String title = details == null ? "" : details.optString("title", "").trim();
+        if (title.isEmpty() && playerMicro != null) {
+            title = readPlayerText(playerMicro.opt("title"));
+        }
         if (title.isEmpty()) title = "YouTube 视频 " + videoId;
-        String author = details.optString("author", "").trim();
-        String channelId = details.optString("channelId", "").trim();
-        long lengthSeconds = parseLong(details.optString("lengthSeconds", "0"));
+        String author = details == null ? "" : details.optString("author", "").trim();
+        if (author.isEmpty() && playerMicro != null) {
+            author = playerMicro.optString("ownerChannelName", "").trim();
+        }
+        String channelId = details == null ? "" : details.optString("channelId", "").trim();
+        if (channelId.isEmpty() && playerMicro != null) {
+            channelId = playerMicro.optString("externalChannelId", "").trim();
+        }
+        long lengthSeconds = details == null ? 0L : parseLong(details.optString("lengthSeconds", "0"));
+        if (lengthSeconds <= 0 && playerMicro != null) {
+            lengthSeconds = parseLong(playerMicro.optString("lengthSeconds", "0"));
+        }
         long durationMs = lengthSeconds > 0 ? lengthSeconds * 1000L : 0L;
-        String description = details.optString("shortDescription", "").trim();
-        String viewCount = details.optString("viewCount", "").trim();
-        boolean liveContent = details.optBoolean("isLiveContent", false);
+        String description = details == null ? "" : details.optString("shortDescription", "").trim();
+        if (description.isEmpty() && playerMicro != null) {
+            description = readPlayerText(playerMicro.opt("description"));
+        }
+        String viewCount = details == null ? "" : details.optString("viewCount", "").trim();
+        if (viewCount.isEmpty() && playerMicro != null) {
+            viewCount = playerMicro.optString("viewCount", "").trim();
+        }
+        boolean liveContent = details != null && details.optBoolean("isLiveContent", false);
         if (liveContent && (details.optBoolean("isLive", false) || details.optBoolean("isLiveNow", false))) {
             parsed.error = "暂不支持正在进行的 YouTube 直播流";
             return null;
         }
-        String thumbnail = chooseThumbnail(details.optJSONObject("thumbnail"), videoId);
+        JSONObject liveBroadcast = playerMicro == null ? null
+                : playerMicro.optJSONObject("liveBroadcastDetails");
+        if (liveBroadcast != null && liveBroadcast.optBoolean("isLiveNow", false)) {
+            parsed.error = "暂不支持正在进行的 YouTube 直播流";
+            return null;
+        }
+        String thumbnail = chooseThumbnail(details == null ? null : details.optJSONObject("thumbnail"),
+                videoId);
         String publishedAt = "";
-        JSONObject micro = root.optJSONObject("microformat");
-        JSONObject playerMicro = micro == null ? null : micro.optJSONObject("playerMicroformatRenderer");
         if (playerMicro != null) {
             publishedAt = playerMicro.optString("uploadDate",
                     playerMicro.optString("publishDate", "")).trim();
@@ -537,6 +563,9 @@ final class YouTubeAdapter {
             parsed.error = "未找到可直接下载的公开 MP4 地址";
             return null;
         }
+        JSONArray keywords = details == null ? null : details.optJSONArray("keywords");
+        String category = playerMicro == null ? "" : playerMicro.optString("category", "").trim();
+        String channelUrl = playerMicro == null ? "" : playerMicro.optString("ownerProfileUrl", "").trim();
         String canonical = "https://www.youtube.com/watch?v=" + videoId;
         ContentItem item = new ContentItem();
         item.id = videoId;
@@ -572,6 +601,10 @@ final class YouTubeAdapter {
             item.extra.put("format_itag", best.itag);
             item.extra.put("mime_type", best.mimeType);
             item.extra.put("available_formats", available);
+            if (keywords != null && keywords.length() > 0) item.extra.put("keywords", keywords);
+            if (!category.isEmpty()) item.extra.put("category", category);
+            if (!channelUrl.isEmpty()) item.extra.put("channel_url", https(channelUrl));
+            if (details == null) item.extra.put("metadata_source", "microformat");
             // googlevideo 直链不需要 Referer；不写入 download_referer，下载端使用桌面 UA 直接请求。
         } catch (Exception ignored) {
             // JSONObject.put with primitives / JSONArray does not fail in practice.
@@ -601,6 +634,26 @@ final class YouTubeAdapter {
         long s = total % 60;
         return h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s)
                 : String.format(Locale.ROOT, "%d:%02d", m, s);
+    }
+
+    private static String readPlayerText(Object node) {
+        if (node == null) return "";
+        if (node instanceof String) return ((String) node).trim();
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            String simple = object.optString("simpleText", "").trim();
+            if (!simple.isEmpty()) return simple;
+            JSONArray runs = object.optJSONArray("runs");
+            if (runs != null) {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < runs.length(); i++) {
+                    JSONObject run = runs.optJSONObject(i);
+                    if (run != null) sb.append(run.optString("text", ""));
+                }
+                return sb.toString().trim();
+            }
+        }
+        return "";
     }
 
     private static boolean hasDrm(JSONObject fmt) {

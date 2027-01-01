@@ -14,8 +14,8 @@ import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 
-/** 1.06 发布基线：版本号、轮盘、单一字体与 OCR 数据、评论区返回按钮回归检查。 */
-public class V106ReleaseTest {
+/** 1.061 发布基线：版本号、轮盘、单一字体与 OCR 数据、评论区返回按钮回归检查。 */
+public class V1061ReleaseTest {
 
     @Test
     public void wheelPlatformsHaveThemeColorsAndIcons() {
@@ -80,9 +80,9 @@ public class V106ReleaseTest {
     }
 
     @Test
-    public void releaseVersionIs106() {
-        assertEquals("1.06", BuildConfig.VERSION_NAME);
-        assertEquals(30, BuildConfig.VERSION_CODE);
+    public void releaseVersionIs1061() {
+        assertEquals("1.061", BuildConfig.VERSION_NAME);
+        assertEquals(31, BuildConfig.VERSION_CODE);
     }
 
     @Test

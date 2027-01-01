@@ -1,5 +1,21 @@
 # 更新记录
 
+## 1.061 - 2027-01-02
+
+> 版本 `1.061`（`versionCode 31`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容，显示名仍为 Omni；未新增依赖或字体。
+
+### 提升提取质量（真实语料可复现对比）
+
+- **通用网页正文容器评分**：`GenericWebAdapter` 不再固定取第一个 `article` / `main`，改为段落文本量、段落密度、非段落文字与链接惩罚、语义标签/role/正向 class 加权与导航/评论/页脚负向 class 惩罚综合评分；存在实质性 `<article>` 时只在文章内部选取最干净的子容器，避免把评论区（阮一峰博客）或整站页头页脚（澎湃）并入正文。
+- **标题、署名、日期、摘要清洗**：标题缺失时优先文章 `h1`，回退 `<title>` 时剥离 ` - / | / — / – / _` 站点后缀；新增 `.vcard.author .fn`、`.author .fn`、`[rel=author]`、`[itemprop=author]`、`.byline` 等微格式作者回退与 `time[datetime]`、`abbr.published[title]`、`[itemprop=datePublished]`、`日期：…` 行等日期回退；正文开头「作者：/日期：」转为结构化字段并移除；缺少 meta 摘要时用清洗后正文首段生成 ≤160 字摘要。
+- **模板噪声清理**：去除正文开头「• / 登录 / • +1」控件残留、与标题重复的首块（短文本页保留标题兼容旧行为）、正文中重复的署名/日期行、后半段「往年回顾 / 往期回顾 / 相关阅读 / 推荐阅读 / Related」区块，以及尾部版权、发表日期、文档信息、备案号、报料热线/邮箱、客户端下载、推广语等页脚；`extra.noise_removed` 记录清理数量。
+- **图片质量**：`srcset` 按 `w` / `x` 描述符选择最大图；`data-original` / `data-src` / `data-lazy-src` / `data-actualsrc` / `data-url` 懒加载原图优先于占位 `src`，跳过 `data:` / `blob:` 占位图。
+- **TXT 结构化元数据**：`DocumentFormatter.formatContent` 新增可选头部字段 `作者ID`、`发布时间`（归一化为 `YYYY-MM-DD`）、`时长`（`H:MM:SS` / `M:SS`）、`清晰度`、`播放量`（千分位），有值才输出，保持既有格式兼容。
+- **下载 payload 校验**：`ResumableDownloader` 新增 `expectMedia` 重载（旧签名保留默认 `false`）；`ContentSaver` 对图片/视频/音频开启后，拒绝 HTML 错误页、XML/JSON 错误响应及 `Access Denied` / `Forbidden` 等纯文本风控页落盘为媒体，删除 `.part` 并自动回退下一候选；修复候选失败后具体错误被覆盖成「下载失败」的既有缺陷，`ContentSaver` 可显示「不是有效媒体文件」。
+- **YouTube 微格式兜底**：`videoDetails` 缺失或字段不全时从 `microformat.playerMicroformatRenderer` 读取标题、简介、频道名/ID、时长、观看次数、发布日期、分类，并以 `hqdefault.jpg` 兜底封面；新增 `keywords` / `category` / `channel_url` / `metadata_source=microformat`；微格式 `isLiveNow=true` 仍明确拒绝直播；源码仍无任何 API Key 字面量。
+- **真实语料实测（1.06 基线 `b9354f7` → 1.061，6 篇 2027-01-02 公开页面快照）**：元数据完整率 `30/36 (83.3%) → 36/36 (100%)`；TXT 结构化字段 `40/48 (83.3%) → 48/48 (100%)`；正文模板噪声行 `69 → 0`；关键内容短语保留 `24/24 → 24/24`；正文总字符 `48,997 → 47,864`（-2.3%，减少部分均为重复标题/署名/页脚噪声）；图片候选 `129 → 139`（澎湃一篇恢复 10 个懒加载/`srcset` 图）；明细见 `docs/QUALITY_1.061.json` 与 `docs/VERSION_1.061_REPORT.md`。
+- **验证**：JVM **201/201** 通过（新增 `ExtractionQualityV1061Test` 7 项，`V1061ReleaseTest` 6 项版本断言更新）；Lint **0 error / 75 warning**；`clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` 通过；本地 debug APK **27,910,255 字节（约 27.91 MB / 26.62 MiB）**，SHA-256 `62f0ca0504c023bb9e24bd7c2bd372666b5ee02d44bb7f5fa96e0788a7faa544`，`application-label:'Omni'`、`versionCode='31'`、`versionName='1.061'`。当前环境无 Android 模拟器/真机，未执行设备端仪器测试；`www.youtube.com` 出口仍返回 HTTP 503，YouTube 微格式兜底仅由 MockHttpServer 单测验证。
+
 ## 1.06 - 2027-01-02
 
 > 版本 `1.06`（`versionCode 30`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容，显示名仍为 Omni。
