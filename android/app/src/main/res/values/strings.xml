@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">抖音图文提取器</string>
+    <string name="app_name">Omni</string>
     <string name="subtitle">批量保存图文、视频与音乐原声，也能把图片整理成 PDF</string>
     <string name="header_capabilities">抖音 · 哔哩哔哩 · 任意分享链接</string>
     <string name="links_title">作品链接</string>
