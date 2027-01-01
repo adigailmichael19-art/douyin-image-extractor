@@ -9,15 +9,6 @@ body:
         请先说明要解决的实际问题，而不是只写实现方案。
         涉及绕过登录、付费、验证码或访问控制的建议不会实现。
 
-  - type: dropdown
-    id: platform
-    attributes:
-      label: 适用平台
-      options:
-        - Windows 桌面版
-        - Android 版
-        - 两者都要
-
   - type: textarea
     id: problem
     attributes:

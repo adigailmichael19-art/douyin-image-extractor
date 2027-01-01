@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 6.0 跨平台统一内容模型。字段与 Python media_core/models.py、网页版 API 的 JSON 一一对应。
+ * 6.0 跨平台统一内容模型。字段与 info.json 的 JSON 一一对应。
  */
 final class ContentItem {
 

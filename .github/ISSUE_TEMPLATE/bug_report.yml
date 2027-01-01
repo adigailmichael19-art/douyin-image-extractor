@@ -1,5 +1,5 @@
 name: Bug 反馈
-description: 报告桌面版或 Android 版的问题
+description: 报告 Android 版的问题
 title: "[Bug] "
 labels: ["bug"]
 body:
@@ -9,23 +9,12 @@ body:
         感谢反馈。请先搜索已有 Issue，避免重复。
         提交前请删掉日志里的 Cookie、Token、手机号和本机路径。
 
-  - type: dropdown
-    id: platform
-    attributes:
-      label: 平台
-      options:
-        - Windows 桌面版
-        - Android 版
-        - 两者都有
-    validations:
-      required: true
-
   - type: input
     id: version
     attributes:
       label: 版本
-      description: 桌面版看窗口标题，Android 版看系统设置里的应用信息
-      placeholder: 例如 Android 1.7（versionCode 8）/ Windows 源码运行
+      description: 看系统设置里的应用信息
+      placeholder: 例如 Android 1.01（versionCode 24）
     validations:
       required: true
 

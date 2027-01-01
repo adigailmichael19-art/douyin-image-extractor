@@ -6,7 +6,7 @@
 
 ## 1. 本轮改动（抖音账号爬取优化）
 
-1. **账号分页请求规范化**：`Extractor.fetchAccountPage()` 请求补充公开 Web 参数 `aid=1128`，以及 `Accept: application/json, text/plain, */*`、`Referer: https://www.douyin.com/user/<sec_uid>`、`Origin: https://www.douyin.com` 请求头；保留 gzip 压缩传输与同一 `Extractor` 实例内 Cookie 复用；Python `DouyinAdapter.list_account()` 同步补齐。仅访问公开接口，不生成、不绕过平台签名或风控。
+1. **账号分页请求规范化**：`Extractor.fetchAccountPage()` 请求补充公开 Web 参数 `aid=1128`，以及 `Accept: application/json, text/plain, */*`、`Referer: https://www.douyin.com/user/<sec_uid>`、`Origin: https://www.douyin.com` 请求头；保留 gzip 压缩传输与同一 `Extractor` 实例内 Cookie 复用。仅访问公开接口，不生成、不绕过平台签名或风控。
 2. **消除请求放大**：原实现每页在 `fetchAccountPage()` 内部最多重试 3 次，外层 `AccountBatchCollector` 又重试 3 次，最坏可达 9 次/页；现移除内层重试，统一由收集器重试，最坏 3 次/页，降低延迟与触发平台限流的风险。
 3. **错误分类与指数退避**：新增 `AccountFetchException` 携带 `retryable` 标记；收集器对可重试错误采用 200ms → 400ms → 800ms 指数退避（上限 1.5s，可被停止中断）；HTTP 403/404/412、业务 `status_code != 0`、HTML 验证页/风控页等不可重试，单次请求即停止。B 站账号分页同步采用相同分类（如 `-412` 风控不再重试）。
 4. **响应健壮性**：空响应、HTML 验证/拦截页、非 JSON 数据、业务错误码分别返回清晰可理解的错误信息；仍坚持不绕过登录、验证码、付费墙或平台风控。
@@ -19,8 +19,6 @@
 
 | 项目 | 结果 |
 | --- | --- |
-| Python `test_media_core.py` | **19/19** 通过 |
-| Python `test_server.py` | **10/10** 通过 |
 | Android JVM 全量单测 | **160/160** 通过（账号回归 8 项全通过） |
 | Android Lint | **0 error / 37 warning** |
 | 本地构建 | `assembleDebug` / `assembleDebugAndroidTest` 成功；本地 debug APK **1,053,818 字节（约 1.005 MiB）**，`versionCode 24 / versionName 1.01` |

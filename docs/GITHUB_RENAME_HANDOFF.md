@@ -64,7 +64,6 @@ gh repo rename omnimedia-extractor \
 
 ## 剩余本地未推送文档（改名后可用新地址正常 push）
 
-- `docs/DELIVERY_REPORT.md`
 - `CHANGELOG.md`
 - `SECURITY.md`
 - `.github/ISSUE_TEMPLATE/config.yml`

@@ -1,6 +1,6 @@
 # Android 手机版
 
-本目录是桌面版工具的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `6.0`（versionCode 21）。
+本目录是 OmniMedia 提取器的原生 Android 工程，包名 `com.douyin.extractor`，最低支持 Android 7.0（API 24）。当前版本 `6.0`（versionCode 21）。
 
 ## 功能
 
@@ -77,7 +77,7 @@
 - 5.3：修复「开始提取」按钮不可见——`panel_extract` 底部新增 84dp 内边距为玻璃导航坞留位，主操作栏改为 `extract_action_bar`（左右 16dp、上方 8dp 间距，56dp 圆角主按钮 + 4dp 阴影），固定在导航坞上方约 16dp；提取页滚动区 `extract_scroll` 只滚动卡片内容，不再盖住或压住按钮；输入链接进入提取中时同一位置切换为「停止」按钮
 - 5.3：修复底部栏模糊异常——`BlurBackdropView` 采样范围改为「导航坞 / 工具面板尺寸 + 四周 blur 半径外扩边缘」，先缩小、用 Stack Blur 统一模糊（Android 7–15 同一路径，不再在 Android 12+ 切换 `RenderEffect`），绘制时只裁切与坞体重合的中间矩形；消除只采样坞内像素导致的边缘拉伸色带、白色操作栏 / 青色按钮透色和不同系统版本模糊观感差异；`MainActivityV53InstrumentedTest` 3 项设备测试锁定按钮位于导航坞上方 8dp 以上、滚动到底仍可见与模糊快照含外扩边缘
 
-- 6.0：跨平台内容模型与适配层——新增 `ContentItem`（与 Python `media_core.models.MediaItem`、`info.json` 字段语义一致：platform / kind / title / author / author_id / source_url / cover_url / image_candidates / video_urls / audio_urls / music_title / music_author / duration_ms / stats / extra）、`AccountPage`、`PlatformRegistry` 门面与 `BilibiliAdapter`（公开 `/x/web-interface/view` 基础信息、`/x/player/playurl` DASH 优先 H.264 并带候选、音频最高带宽、`durl` 兜底、BV/av 解析、`/x/space/arc/search` UP 主投稿分页、无公开码流时保留元数据并在 `extra.stream_error` 说明）；抖音适配继续复用 `Extractor`（新增音乐原声 `music.mp3/m4a`、作者 sec_uid、时长、账号主页 `/web/api/v2/aweme/post/` 分页接口 `fetchAccountPage`）；所有平台都保留作者、来源与原始链接
+- 6.0：跨平台内容模型与适配层——新增 `ContentItem`（与 `info.json` 字段语义一致：platform / kind / title / author / author_id / source_url / cover_url / image_candidates / video_urls / audio_urls / music_title / music_author / duration_ms / stats / extra）、`AccountPage`、`PlatformRegistry` 门面与 `BilibiliAdapter`（公开 `/x/web-interface/view` 基础信息、`/x/player/playurl` DASH 优先 H.264 并带候选、音频最高带宽、`durl` 兜底、BV/av 解析、`/x/space/arc/search` UP 主投稿分页、无公开码流时保留元数据并在 `extra.stream_error` 说明）；抖音适配继续复用 `Extractor`（新增音乐原声 `music.mp3/m4a`、作者 sec_uid、时长、账号主页 `/web/api/v2/aweme/post/` 分页接口 `fetchAccountPage`）；所有平台都保留作者、来源与原始链接
 - 6.0：下载重构与稳定性——新增 `ResumableDownloader`（`HttpURLConnection` Range 探测、按块续传 `.part`、暂停门控、候选切换、5xx/408/429 退避重试、无 Range 流式回退、minSize 风控阈值）、`ContentSaver`（统一保存 B 站视频音频与账号条目，并发受限的下载池，`info.json` + `caption.txt`）；`Extractor` 图片 / 视频 / 音频下载改用 `ResumableDownloader`；`AppSettings` 新增 `download_music`（默认 true）、`concurrency_cap`（2/4/6 循环，默认 4，学习出的并发受其封顶）、`account_max_pages`（1–10，默认 3）
 - 6.0：任务队列与批量——新增 `TaskQueue`（规范化链接去重、平台识别、重复链接跳过并记录、状态/进度/错误、账号占位条目展开为作品、清理已完成）与 `AccountBatchCollector`（分页、跨页去重、页级失败重试、最大页数、停止检查）；提取页新增「任务队列」卡片（平台徽标、标题、状态与百分比进度、失败原因、最多显示 6 条 + 还有 N 条、空闲时「清理已完成」）、暂停 / 继续按钮（提取中与停止并排）、账号批量页数与并发上限设置按钮；标签强化为「抖音 · 哔哩哔哩 · 原声」，输入提示支持 B 站与账号主页；访问与下载新增「同时下载音乐原声（如可用）」；队列渲染按签名去重、仅从空变非空时执行一次 180ms 淡入，避免进度刷新时逐帧重建视图
 - 6.0：JVM 测试扩展到 144 项（新增 `MediaCoreV6Test` 15 项：统一模型 JSON 往返、TaskQueue 去重/平台识别/账号展开/清理、分页收集器去重/重试/停止检查/最大页数、Range 断点续传/流式回退/瞬时错误重试/暂停门控、B 站适配器元数据/码流/API 错误/无码流保留元数据/账号分页去重、ContentSaver B 站视频音频并发下载与选择性图片原序号）；设备端新增 `MainActivityV60InstrumentedTest` 8 项（控件与设置持久化、B 站单视频+原声、B 站账号分页去重、重复链接跳过、暂停/继续、异常断网重试、退出重进保留设置历史且队列重置、平台 API 失败入队失败）；Android 端未引入任何新第三方依赖，包名 `com.douyin.extractor` 与签名配置保持不变

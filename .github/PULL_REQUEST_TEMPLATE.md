@@ -8,13 +8,11 @@
 
 ## 影响平台
 
-- [ ] Windows 桌面版
 - [ ] Android 版
 - [ ] 仅文档 / CI
 
 ## 验证
 
-- [ ] `python tests/test_douyin_gui.py` 通过
 - [ ] `gradle :app:testDebugUnitTest --no-daemon` 通过
 - [ ] Android 改动已在真机或模拟器跑过一次
 

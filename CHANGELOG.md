@@ -1,10 +1,14 @@
 # 更新记录
 
+## 仓库清理 - 2027-01-01
+
+- 移除网页版（`server/`、`web/`）、微信小程序（`wechat-miniprogram/`）、Python 统一核心（`media_core/`）、Windows 桌面版（`src/douyin_gui.py`、`launch.vbs`）及其测试、工具脚本与相关文档（`docs/WECHAT_FEASIBILITY.md`、`docs/PERFORMANCE.md`、`docs/DELIVERY_REPORT.md`、`docs/UPGRADE_PLAN.md`、网页版截图）；仓库仅保留 Android 版，旧版本内容可查 Git 历史。
+
 ## 1.01 - 2027-01-01
 
 ### 抖音账号爬取优化
 
-- **账号分页请求规范化**：抖音账号接口请求补充标准公共参数 `aid=1128` 与 `Accept: application/json, text/plain, */*`、`Referer: https://www.douyin.com/user/<sec_uid>`、`Origin: https://www.douyin.com` 请求头，复用 gzip 与 Cookie；Python `DouyinAdapter.list_account()` 同步补齐。仅访问公开接口，不生成或绕过平台签名/风控。
+- **账号分页请求规范化**：抖音账号接口请求补充标准公共参数 `aid=1128` 与 `Accept: application/json, text/plain, */*`、`Referer: https://www.douyin.com/user/<sec_uid>`、`Origin: https://www.douyin.com` 请求头，复用 gzip 与 Cookie。仅访问公开接口，不生成或绕过平台签名/风控。
 - **消除请求放大**：移除 `Extractor.fetchAccountPage()` 内部 3 次重试，改由 `AccountBatchCollector` 统一重试（最多 3 次），最坏情况每页请求数由 9 次降至 3 次。
 - **错误分类与指数退避**：新增 `AccountFetchException`（`retryable` 标记）。网络 IO、HTTP 408/425/429/5xx 可重试，退避 200ms → 400ms → 800ms（上限 1.5s，可被停止中断）；HTTP 403/404/412、业务 `status_code != 0`、HTML 验证页/风控页等不可重试，单次请求即停止并输出明确原因。B 站账号分页同步使用相同分类（如 -412 风控不重试）。
 - **响应健壮性**：空响应、HTML 验证/拦截页、非 JSON 响应、业务错误码分别给出可理解错误信息；仍坚持不绕过登录、验证码、付费或风控。
@@ -12,7 +16,6 @@
 
 ### 验证
 
-- Python：`test_media_core.py` **19/19**、`test_server.py` **10/10** 通过。
 - Android JVM：**160/160** 通过；Lint **0 error / 37 warning**；`assembleDebug` / `assembleDebugAndroidTest` 成功。
 - 发布：GitHub Actions `Android APK` 工作流成功（提交 `ded76754` 触发），发布 Release `v1.01` 与 `android-debug` 预发布。CI 资产 `douyin-image-extractor-1.01.apk` 大小 **1,053,818 字节（约 1.005 MiB / 1.054 MB）**，versionCode 24 / versionName 1.01，SHA-256 `3798b6d4894b99641c92b36b0ff17c50cbe6fae727c35513f4ad5a1357624403`，签名证书 SHA-256 `25a992dfd900f5ff8aae09833ff8e591e022db7be51496e0b1156e2fd5fa80f2`（CI debug 密钥）。下载地址：`https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.01/douyin-image-extractor-1.01.apk`（远端改名完成前使用旧仓库路径；改名后 GitHub 自动重定向到 `omnimedia-extractor`）。
 
@@ -23,14 +26,13 @@
 ### 新增与修复
 
 - **应用内图片预览交互修复**：图库内单击图片现在直接打开 `ImageViewerActivity` 全屏预览（左右滑动切换、双指缩放、双击放大/还原、拖动平移、右上角分享当前图片），长按改为切换多选以保留批量分享/删除/导出 PDF 的入口；此前预览只绑定在长按上，单击仅切换选择，用户难以发现。
-- **修复抖音视频/图文链接被误判为账号主页**：`TaskQueue.isAccountLink()` 与 `Extractor.parseSecUid()` 此前会把带有 `?sec_uid=...` 追踪参数的作品链接当作账号链接并触发账号抓取；现在作品路径（`/video/` `/note/` `/slides/` `modal_id=` `aweme_id=`）优先判定为单作品，仅 `/user/`、`/share/user/` 或无作品 ID 的 `sec_uid=` 参数才视为账号；Python `DouyinAdapter` 同步修复并支持 `sec_uid=` 账号链接。
-- **修复分页游标循环**：`AccountBatchCollector` 在 3 页及以上游标循环时不会重复加载已访问游标（使用已访问游标集合，重复时记录「账号分页游标重复，已停止翻页」并停止）；Python `MediaManager._collect_items()` 同步增加游标循环保护。
+- **修复抖音视频/图文链接被误判为账号主页**：`TaskQueue.isAccountLink()` 与 `Extractor.parseSecUid()` 此前会把带有 `?sec_uid=...` 追踪参数的作品链接当作账号链接并触发账号抓取；现在作品路径（`/video/` `/note/` `/slides/` `modal_id=` `aweme_id=`）优先判定为单作品，仅 `/user/`、`/share/user/` 或无作品 ID 的 `sec_uid=` 参数才视为账号。
+- **修复分页游标循环**：`AccountBatchCollector` 在 3 页及以上游标循环时不会重复加载已访问游标（使用已访问游标集合，重复时记录「账号分页游标重复，已停止翻页」并停止）。
 - **增强账号分页健壮性**：`AccountBatchCollector` 处理 `null` 分页/空列表/空条目并重试，不再抛出 NPE；抖音 `fetchAccountPage` 兼容 `has_more` 为 `true/false`、`1/0`、字符串 `"1"/"0"`，单条异常作品跳过并记录日志；账号下无作品或抓取失败时不再删除队列占位，改为保留失败条目并显示原因，历史记录仍同步写入。
-- **版本与测试**：版本名恢复为 `1.00`（versionCode 23）；新增 `AccountCrawlV100Test` 6 项 JVM 账号抓取回归测试（抖音三页+重试+跨页去重+图文/视频混合、字符串 has_more、带 sec_uid 的视频链接识别、三页游标循环与 null 分页、B 站多轮重试/去重/-412 风控、账号展开与直链去重）；Python 新增 `AccountCrawlRegressionTests` 3 项（字符串 has_more、游标循环、带 sec_uid 作品链接端到端）。
+- **版本与测试**：版本名恢复为 `1.00`（versionCode 23）；新增 `AccountCrawlV100Test` 6 项 JVM 账号抓取回归测试（抖音三页+重试+跨页去重+图文/视频混合、字符串 has_more、带 sec_uid 的视频链接识别、三页游标循环与 null 分页、B 站多轮重试/去重/-412 风控、账号展开与直链去重）。
 
 ### 验证
 
-- Python：`test_media_core.py` **19/19** 通过；`test_server.py` **10/10** 通过。
 - Android JVM：**158/158** 通过（新增 6 项）；`lintDebug` **0 error / 37 warning**；本地 debug APK **1,053,034 字节（约 1.004 MiB）**，`versionCode 23 / versionName 1.00`。
 - 发布：GitHub Actions `Android APK` 工作流成功（提交 `3e5dcd3e` 触发），发布 Release `v1.00` 与 `android-debug` 预发布。CI 资产 `douyin-image-extractor-1.00.apk` 大小 **1,053,042 字节（约 1.004 MiB / 1.053 MB）**，versionCode 23 / versionName 1.00，SHA-256 `bfa4a7940b936cd27c97f5d03ca8eee029f3f85f65604ab5faf0b9a7c5216a6f`，签名证书 SHA-256 `73290ba9c21d0be583153d8967a168dc42debad2e7b018696335c1aa7398a4e2`（CI debug 密钥）。下载地址：`https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.00/douyin-image-extractor-1.00.apk`（远端改名完成前使用旧仓库路径；改名后 GitHub 自动重定向到 `omnimedia-extractor`）。
 
@@ -38,17 +40,15 @@
 
 ### 新增与变更
 
-- **任意平台分享链接（通用适配层）**：Python `media_core/adapters/generic.py` 与 Android `GenericWebAdapter.java` 加入统一 `generic` 平台。支持任意公开 http(s) 分享链接与直链媒体：直链按扩展名 / Content-Type 识别图片、视频、音频；网页通过 OpenGraph、Twitter Card、JSON-LD（Article / VideoObject / ImageObject / AudioObject）、`<video>/<audio>/<img>`、`<link rel=canonical>` 与 Readability 风格正文抽取标题、作者、站点名、正文、封面与媒体候选；过滤 logo/头像/小图标等噪声；HLS/DASH 只记录 `extra.hls_urls` 不下载分片流；遇到 401/402/403/407/429/451、验证码、登录墙、付费墙时如实报错，不绕过任何访问控制或 DRM。Python 后端默认启用 SSRF 防护（拒绝 loopback / 内网 / 保留地址，测试通过 `generic.allow_private=True` 访问本地 Mock）。
-- **文字自动转 TXT 排版**：新增 Python `media_core/doc_processing.py` 与 Android `DocumentFormatter.java`：提取内容自动生成 `content.txt`（标题、作者、平台/站点、链接、字数、生成时间、【正文】、按中文显示宽度 38 列折行）；Python `MediaManager` 将 `content.txt` 作为 `TaskFile(kind=text)` 纳入任务文件列表并可经 API 下载；Android `ContentSaver` 与抖音 `Extractor.saveResult` 同样自动写出 `content.txt`，纯文字通用页面也可以无媒体任务成功完成。`ContentSaver` 支持通用平台桌面 UA 与 Referer。
+- **任意平台分享链接（通用适配层）**：Android `GenericWebAdapter.java` 加入统一 `generic` 平台。支持任意公开 http(s) 分享链接与直链媒体：直链按扩展名 / Content-Type 识别图片、视频、音频；网页通过 OpenGraph、Twitter Card、JSON-LD（Article / VideoObject / ImageObject / AudioObject）、`<video>/<audio>/<img>`、`<link rel=canonical>` 与 Readability 风格正文抽取标题、作者、站点名、正文、封面与媒体候选；过滤 logo/头像/小图标等噪声；HLS/DASH 只记录 `extra.hls_urls` 不下载分片流；遇到 401/402/403/407/429/451、验证码、登录墙、付费墙时如实报错，不绕过任何访问控制或 DRM。
+- **文字自动转 TXT 排版**：新增 Android `DocumentFormatter.java`：提取内容自动生成 `content.txt`（标题、作者、平台/站点、链接、字数、生成时间、【正文】、按中文显示宽度 38 列折行）；Android `ContentSaver` 与抖音 `Extractor.saveResult` 自动写出 `content.txt`，纯文字通用页面也可以无媒体任务成功完成。`ContentSaver` 支持通用平台桌面 UA 与 Referer。
 - **开源文档处理代码集成**：Android 实际引入 Maven 宽松许可依赖：`org.jsoup:jsoup:1.18.3`（MIT）、`org.commonmark:commonmark:0.22.0` 与 gfm-tables / autolink / gfm-strikethrough / task-list-items / yaml-front-matter / ins / image-attributes / heading-anchor 扩展（BSD-2-Clause）、`org.apache.commons:commons-text:1.11.0` + `commons-lang3:3.13.0`（Apache-2.0）。用于 HTML 抓取去噪、Markdown 解析渲染为纯文本、HTML 实体反转义与空白规范化；未引入 GPL/AGPL 代码。调研记录见 `docs/RESEARCH.md` 7.0 章节与 `THIRD_PARTY_NOTICES.md`。
 - **底部工具区扩充**：`ToolCatalog` 增加第 10 项「文档排版」（`TOOL_DOC`，字形「排」，副标题「HTML / MD 转 TXT 排版」）。`ToolSheetController` 支持选择文档目录中的 `.txt` / `.md` / `.html` / `.htm` 文件或直接粘贴文本 / Markdown / HTML，转换后保存 `<原名>_排版.txt` 或 `排版_<时间戳>.txt` 到 `docDirectory/douyin_docs`；文本编辑工具保留。
 - **APK 体积达到约 1MB**：通过真实集成上述文档处理库，APK 从 6.0 的约 0.34 MB 提升到约 1.05 MB（本地 debug 构建 1,051,986 字节，versionCode 22 / versionName 7.0），其中 classes.dex 体积增长来自实际依赖，并非空资源填充。applicationId `com.douyin.extractor`、minSdk 24 / targetSdk 34 与签名配置未改。
-- **网页版与后端**：`/api/health` 平台列表动态返回 `douyin / bilibili / generic`；`/api/parse`、任务队列与文件下载支持通用链接及 `content.txt`；网页版平台标签增加「通用平台」，首屏说明与占位示例更新为任意公开分享链接与自动 TXT 输出。
 - **Android UI 文案**：首屏标题能力条改为「抖音 · 哔哩哔哩 · 任意分享链接」，链接提示/帮助/平台能力提示说明通用公开链接与自动 TXT 导出；队列平台识别将任意 http(s) 链接归入 `generic`（初始 kind 为 `text`，解析后更新为 note/video/audio/text），重复链接按 `generic:url:<链接>` 去重；多图通用图文同样支持「选择性下载图文图片」缩略图选择。
 
 ### 验证
 
-- Python：`test_media_core.py` 16/16（新增通用页面 OpenGraph/JSON-LD/正文抽取、直链媒体、HTML/Markdown/TXT 排版折行等 3 项）；`test_server.py` 10/10（健康检查平台列表、通用链接解析与任务 TXT 文件下载）。
 - Android：JVM 单测 152/152（新增 `MediaCoreV7Test` 8 项：通用页面解析与噪声过滤、直链媒体与纯文字类型、403 不绕过限制、通用 ContentSaver 媒体 + TXT、纯文字通用保存、HTML/Markdown 排版与中文折行、TXT 头部字段、平台注册与队列识别）；`ToolCatalogTest` 更新为 10 项。
 - 设备端（API 28 x86 无 KVM 模拟器）：新增 `MainActivityV70InstrumentedTest` 3/3 通过（64.054 s）：通用分享链接解析并保存 2 张图片 + `content.txt`（含标题/作者/平台/正文/不含导航噪声）、纯文字通用链接完成并输出 TXT、底部工具面板 10 项与「文档排版」入口 + 设备端排版 API 实测。工具数量断言更新为 10 项。
 - 发布：版本 `7.0`（versionCode 22）；GitHub Actions 工作流成功并发布 `v7.0` 与 `android-debug`，CI 资产 `douyin-image-extractor-7.0.apk` **1,051,994 字节（约 1.003 MiB / 1.052 MB）**，SHA-256 `2fad28cda273d3972aa814dfb07f97b9c1872eb8518b47849abd9d7735a49bc7`，证书 SHA-256 `89ecf15e6b46fc6a89c6ab9758fd8a2da453a7073ba337e61ff23ce41004b9c9`；Lint 0 error / 37 warning；详细报告见 `docs/UPGRADE_7.0_REPORT.md`。
@@ -57,21 +57,17 @@
 
 ### 新增与变更
 
-- **跨平台统一内容模型**：Python `media_core`（`MediaItem`/`ContentPage`/`Task`）与 Android `ContentItem`/`AccountPage` 字段对齐（platform、kind、title、author、author_id、source_url、cover_url、image_candidates、video_urls、audio_urls、music_title、music_author、duration_ms、stats、extra）；新增 `PlatformRegistry` 平台适配层，页面只消费统一模型；`docs/RESEARCH.md` 记录 GitHub 开源调研版本、许可证与实际借鉴，未引入新依赖。
-- **B 站支持**：`media_core/adapters/bilibili.py` 与 `BilibiliAdapter.java` 支持 BV/av/b23 公开视频基础信息（view）与公开 playurl DASH（优先 H.264、音频最高带宽、durl 兜底）、UP 主投稿分页；无公开码流时保留元数据并在 `extra.stream_error` 说明；canonical `source_url` 统一为 `https://www.bilibili.com/video/<bvid>`。
+- **跨平台统一内容模型**：Android `ContentItem`/`AccountPage` 统一内容模型（platform、kind、title、author、author_id、source_url、cover_url、image_candidates、video_urls、audio_urls、music_title、music_author、duration_ms、stats、extra）；新增 `PlatformRegistry` 平台适配层，页面只消费统一模型；`docs/RESEARCH.md` 记录 GitHub 开源调研版本、许可证与实际借鉴，未引入新依赖。
+- **B 站支持**：`BilibiliAdapter.java` 支持 BV/av/b23 公开视频基础信息（view）与公开 playurl DASH（优先 H.264、音频最高带宽、durl 兜底）、UP 主投稿分页；无公开码流时保留元数据并在 `extra.stream_error` 说明；canonical `source_url` 统一为 `https://www.bilibili.com/video/<bvid>`。
 - **抖音音乐原声与账号分页**：`Extractor` 解析 `music.title/author/play_url` 并保存原声 `music.mp3`/`music.m4a`；`info.json` 增加 platform/kind/author_id/music_*/duration_ms/audio_urls；`fetchAccountPage` 访问公开账号接口分页；Android `AccountBatchCollector` 负责翻页、跨页去重、页级重试、最大页数与停止检查。
-- **下载重构**：Python `network.py` 支持 Range 探测/分块续传 `.part`、流式回退、暂停/取消、候选切换、指数退避重试与进度回调；`manager.py` 队列支持暂停/继续/取消/重试、每任务并发上限 1–6、fingerprint 重复任务复用与持久化；Android 新增 `ResumableDownloader`、`ContentSaver`，`Extractor` 全部媒体下载改走 Range/流式下载器；`AppSettings` 新增 `download_music`、`concurrency_cap`（2/4/6，默认 4）、`account_max_pages`（1–10，默认 3）。
+- **下载重构**：Android 新增 `ResumableDownloader`、`ContentSaver`，`Extractor` 全部媒体下载改走 Range/流式下载器；`AppSettings` 新增 `download_music`、`concurrency_cap`（2/4/6，默认 4）、`account_max_pages`（1–10，默认 3）。
 - **Android 6.0 UI**：提取页新增平台能力提示条、「任务队列」卡片（平台徽标、状态/百分比进度、失败原因、最多 6 条、空闲「清理已完成」）、暂停/继续按钮与停止并排、「同时下载音乐原声」开关、设置页并发上限与账号页数按钮；`TaskQueue` 规范化去重、重复链接跳过并记录、账号占位条目展开为作品；队列渲染按快照签名去重，仅从空变非空时 180ms 淡入，避免进度回调导致逐帧重建。原有底部玻璃导航坞、资源中心（图库/视频库/文件合并）、9 项工具面板、B 站风格播放器、应用内分享、选择性下载与 5 秒 Mock 提取学习全部保留。
-- **后端 API 与网页版**：新增标准库 `server/app.py`（ThreadingHTTPServer）、`server/auth.py`（访客 / 本地账号 PBKDF2-SHA256 加盐哈希 / 会话 / 设置持久化）、`server/wechat.py`（未配置凭据 503 不伪造授权，配置后调用微信官方 jscode2session / oauth2 access_token）与 `web/` 响应式单页（原生 HTML/CSS/JS、桌面双栏/移动单栏、访客/账号登录、解析预览与多图勾选、批量/账号任务、队列、进度、暂停/继续/取消/重试、鉴权下载（后端支持 Range）、日志、错误提示、基础设置、`?from=wechat` 提示）。
-- **微信最小实现**：`docs/WECHAT_FEASIBILITY.md` 说明 APK 不能运行在公众号/小程序、H5/小程序 + 后端服务边界、成本/频率/版权/审核风险与可上线能力；`wechat-miniprogram/` 提供最小参考客户端（需自备 AppID、HTTPS 备案域名与开发者工具，不在 CI 构建/未做微信真机验证）。
-- **测试与性能**：新增 Python `tests/mock_media_server.py`、`tests/test_media_core.py` 13 项、`tests/test_server.py` 9 项；Android 新增 `MediaCoreV6Test` 15 项（JVM 合计 144 项）、`MainActivityV60InstrumentedTest` 8 项（设备端合计 117 项）；`tools/bench_download.py` 实测批量 10×128KB 耗时 739.9→452.0ms（1.64×）、失败率 10%→0%，断点续传耗时 -49.1%、服务端字节 -50.0%，结果保存于 `docs/PERFORMANCE.json` 与 `docs/PERFORMANCE.md`。
-- **发布**：版本 `6.0`（versionCode 21），CI 发布 `v6.0` 与 `android-debug`；Release APK 资产 `douyin-image-extractor-6.0.apk` 344,134 字节，证书 SHA-256 `3a0c461bc1638962d8b0009b98e7028bb824cb419d135691ef8b8c57f67fa862`，APK SHA-256 `ebd56a9efe9b79208fb9dbcc9596a1852ed241bcbcad3facd5f043cb201a46bc`；applicationId 与签名配置未改，未提交签名文件/API Key/AppSecret。README、android/README、THIRD_PARTY_NOTICES、工作流发布标题同步为 OmniMedia；新仓库名 `omnimedia-extractor` 的文档链接与本地 remote 已准备，但 GitHub OAuth 连接器无重命名接口，实际远端改名需用户在 GitHub 设置执行一次（详见 `docs/DELIVERY_REPORT.md`）。
+- **测试**：Android 新增 `MediaCoreV6Test` 15 项（JVM 合计 144 项）、`MainActivityV60InstrumentedTest` 8 项（设备端合计 117 项）。
+- **发布**：版本 `6.0`（versionCode 21），CI 发布 `v6.0` 与 `android-debug`；Release APK 资产 `douyin-image-extractor-6.0.apk` 344,134 字节，证书 SHA-256 `3a0c461bc1638962d8b0009b98e7028bb824cb419d135691ef8b8c57f67fa862`，APK SHA-256 `ebd56a9efe9b79208fb9dbcc9596a1852ed241bcbcad3facd5f043cb201a46bc`；applicationId 与签名配置未改，未提交签名文件/API Key。README、android/README、THIRD_PARTY_NOTICES、工作流发布标题同步为 OmniMedia；新仓库名 `omnimedia-extractor` 的文档链接与本地 remote 已准备，但 GitHub OAuth 连接器无重命名接口，实际远端改名需用户在 GitHub 设置执行一次。
 
 ### 验证
 
-- Python：`test_media_core.py` 13/13、`test_server.py` 9/9 通过；旧桌面版 `test_douyin_gui.py` 引擎/PDF/端到端线程用例通过，Tk GUI 冒烟在 Xvfb/XCB 环境崩溃（未改旧桌面代码）。
-- Android：JVM 144/144 通过，`lintDebug` 0 error / 34 warning，`assembleDebug` / `assembleDebugAndroidTest` 成功；`MainActivityV60InstrumentedTest` 8/8 通过（独立运行 145.033 s）；全量设备回归 **117/117 通过**（`OK (117 tests)`，1591.96 s，0 失败）；同 debug 密钥 5.4→6.0 覆盖升级成功且私有数据保留，CI 6.0 APK 全新安装成功；gfxinfo 软件模拟器采样与网页截图见 `docs/DELIVERY_REPORT.md`。
-- 网页版：Playwright Chromium 本地 Mock 端到端流程（访客→解析→创建 2 链接任务→队列完成→详情下载→移动端 `?from=wechat`）通过，控制台 0 error，截图存于 `docs/screenshots/`。
+- Android：JVM 144/144 通过，`lintDebug` 0 error / 34 warning，`assembleDebug` / `assembleDebugAndroidTest` 成功；`MainActivityV60InstrumentedTest` 8/8 通过（独立运行 145.033 s）；全量设备回归 **117/117 通过**（`OK (117 tests)`，1591.96 s，0 失败）；同 debug 密钥 5.4→6.0 覆盖升级成功且私有数据保留，CI 6.0 APK 全新安装成功；gfxinfo 软件模拟器采样见 [android/README.md](android/README.md)。
 
 ## 5.4 - 2027-01-01
 

@@ -81,16 +81,13 @@
 - [zhouteng0217/ShareExtend](https://github.com/zhouteng0217/ShareExtend)：
   多图、视频、文件及混合类型分享时的 MIME 归类与系统选择器说明。
 
-## 6.0 参考的公开实现（跨平台内容模型、下载队列与网页版）
+## 6.0 参考的公开实现（跨平台内容模型与下载队列）
 
-6.0 在 `docs/RESEARCH.md` 中记录了 2027-01-01 的 GitHub 调研结果（项目、版本、许可证与借鉴点）。总结如下：**只采用许可证兼容（MIT / Apache-2.0 / Unlicense）项目的设计思路与公开接口约定，GPL 项目仅做功能与字段调研、不复制代码；没有新增 Android 第三方二进制依赖，后端与网页版均使用标准库 / 原生技术自行实现。**
+6.0 在 `docs/RESEARCH.md` 中记录了 2027-01-01 的 GitHub 调研结果（项目、版本、许可证与借鉴点）。总结如下：**只采用许可证兼容（MIT / Apache-2.0 / Unlicense）项目的设计思路与公开接口约定，GPL 项目仅做功能与字段调研、不复制代码；没有新增 Android 第三方二进制依赖。**
 
-- [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp)（Unlicense，`2026.12.12`）：统一媒体信息模型、下载队列、Range 续传与重试/进度回调的设计思路；`media_core/models.py`、`media_core/network.py`、`ResumableDownloader.java` 为独立实现。
-- [Evil0ctal/Douyin_TikTok_Download_API](https://github.com/Evil0ctal/Douyin_TikTok_Download_API)（Apache-2.0，`v5.2.1`）：REST API 分层、解析与下载解耦、异步任务查询、统一 JSON 响应与网页控制台交互参考；`server/app.py` 与 `web/` 用 Python 标准库和原生 JS/CSS 自行实现。
-- [nilaoda/BBDown](https://github.com/nilaoda/BBDown)（MIT，归档）：B 站公开 view → cid → playurl 流程、无公开码流时保留元数据并明确提示的思路；`media_core/adapters/bilibili.py` 与 `BilibiliAdapter.java` 自行实现。
-- [just-a-FA-for-name/DSHgo](https://github.com/just-a-FA-for-name/DSHgo)（MIT，`v1.3`）：继续参考 4.0 起的动效节奏（三次贝塞尔缓出、位移淡入、错峰出现）；6.0 队列卡片、平台标签与网页过渡采用克制的 180–320ms 缓动，未复制代码，也未调用 DSH。
-- [fastapi/fastapi](https://github.com/fastapi/fastapi)（MIT，master）：仅作为 Python Web API 的路由分组、错误 JSON 格式结构参考；受离线依赖限制，实际使用 `http.server` + 线程实现等价 REST 接口，未引入依赖。
-- [picocss/pico](https://github.com/picocss/pico)（MIT，`v2.1.1`）：响应式、语义化 HTML 与深色模式设计原则参考；`web/styles.css` 自行编写 CSS 变量与响应式布局，不引入外部 CDN，保证离线可用。
+- [yt-dlp/yt-dlp](https://github.com/yt-dlp/yt-dlp)（Unlicense，`2026.12.12`）：统一媒体信息模型、下载队列、Range 续传与重试/进度回调的设计思路；`ResumableDownloader.java` 为独立实现。
+- [nilaoda/BBDown](https://github.com/nilaoda/BBDown)（MIT，归档）：B 站公开 view → cid → playurl 流程、无公开码流时保留元数据并明确提示的思路；`BilibiliAdapter.java` 自行实现。
+- [just-a-FA-for-name/DSHgo](https://github.com/just-a-FA-for-name/DSHgo)（MIT，`v1.3`）：继续参考 4.0 起的动效节奏（三次贝塞尔缓出、位移淡入、错峰出现）；6.0 队列卡片与平台标签采用克制的 180–320ms 缓动，未复制代码，也未调用 DSH。
 
 以下项目为 GPL 许可或未声明明确许可证，仅作功能边界、字段清单或竞品体验调研，**未采用其任何代码或二进制**：
 
@@ -98,8 +95,6 @@
 - [yutto-dev/yutto](https://github.com/yutto-dev/yutto)（GPL-3.0，`v2.3.1`）：队列进度 / 清晰度 / 音视频分离呈现方式体验调研。
 - [aria2/aria2](https://github.com/aria2/aria2)（GPL-2.0，`release-1.9.5`）：并发上限、`.part` 断点续传、重复任务判定等通用架构思路调研。
 - `SocialSisterYi/bilibili-API-collect`（仓库未声明明确许可证且已归档）：仅作背景了解，不作为代码来源。
-
-微信最小实现仅调用微信官方公开接口规范（`sns/jscode2session`、`sns/oauth2/access_token`），不包含微信官方 SDK 或受版权保护的素材；未配置 AppID/AppSecret 时如实返回 503。
 
 
 ## 7.0 引入的开源文档处理库与许可证

@@ -36,7 +36,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Mobile extraction engine ported from the desktop Python tool.
+ * Mobile extraction engine.
  *
  * The public Douyin share page only renders the aweme payload when the request
  * carries a visitor cookie issued by Douyin itself (ttwid). A bare

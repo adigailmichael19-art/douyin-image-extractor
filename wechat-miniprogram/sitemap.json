@@ -1,4 +1,0 @@
-{
-  "desc": "OmniMedia 最小小程序示例：仅访问已配置的 HTTPS 后端域名",
-  "rules": [{"action": "allow", "page": "*"}]
-}

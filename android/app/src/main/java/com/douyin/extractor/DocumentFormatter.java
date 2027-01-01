@@ -33,7 +33,7 @@ import java.util.Locale;
 /**
  * 7.0 文档处理核心：基于开源 jsoup（MIT）、commonmark-java（BSD-2-Clause）与
  * Apache Commons Text/Lang（Apache-2.0）实现 HTML/Markdown 清洗、正文抽取与
- * 中文按显示宽度折行的 TXT 排版。与 Python media_core/doc_processing.py 对齐。
+ * 中文按显示宽度折行的 TXT 排版。
  */
 final class DocumentFormatter {
 

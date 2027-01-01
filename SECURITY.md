@@ -10,9 +10,7 @@
 
 ## 覆盖范围
 
-- 桌面版 `src/douyin_gui.py`：链接解析、下载、文件名处理、PDF 生成
-- Android 版 6.0 `android/app`：跨平台适配层、提取链路、下载队列、文件导出、WebView 兜底
-- 6.0 后端 API 与网页版 `server/`、`web/`：访客/本地账号鉴权、任务隔离、文件下载、限流与安全响应头
+- Android 版 `android/app`：跨平台适配层、提取链路、下载队列、文件导出、WebView 兜底
 - CI 配置 `.github/workflows/android.yml` 与发布流程
 
 ## 不在范围
