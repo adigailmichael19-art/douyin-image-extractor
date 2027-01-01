@@ -57,14 +57,17 @@
 - 真实网络验证限制：本环境 `curl https://www.youtube.com/watch?v=...`、`https://youtu.be/...`、`https://www.youtube.com/youtubei/v1/player` 均返回 HTTP 503（`upstream connect error ... remote connection failure`）或空响应，无法完成真实 YouTube 网络实测；未尝试绕过网络出口限制。解析/下载行为以 `MockHttpServer` 单元与集成测试验证。
 - 设备端仪器测试：当前环境无可用 Android 模拟器/真机，未进行真机安装、权限申请、实际网络下载与界面流程验证。
 
-### 2.2 GitHub Actions 发布验证（待回填）
+### 2.2 GitHub Actions 发布验证（2027-01-02）
 
-- 触发提交：`（待 CI 回填）`
-- 工作流：`Android APK`，run id `（待 CI 回填）`，结论 `（待 CI 回填）`
-- Release：`v1.06` 与 `android-debug` 预发布 `（待 CI 回填）`
+- 触发提交：`9723079d16d00d31a8c9518be09b1a6d7ee50f6a`（`ci(1.06): trigger Android build and release`；其前为 bootstrap workflow 推送的 1.06 功能提交 `90b7f185f94569ebc5c7abe2a6747e3e2ff854a0`，bootstrap workflow run `53170076121` 耗时 `3m 28s` 成功并删除分支）
+- 工作流：`Android APK`，run id `53170569409`（run #60），耗时 `2m 7s`，结论成功
+- Release：`v1.06`（标题「Omni 提取器 1.06」）与 `android-debug` 预发布（标题「Omni 调试版 APK」，资产 `app-debug.apk` 同为 27,902,063 字节）均已刷新
 - 下载地址：`https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.06/douyin-image-extractor-1.06.apk`
-- CI APK：大小 `（待 CI 回填）`；SHA-256 `（待 CI 回填）`；签名证书 SHA-256 `（待 CI 回填）`
-- 应用标签校验：`（待 CI 回填）`
+- CI APK：**27,902,063 字节（约 27.90 MB / 26.61 MiB）**
+  - SHA-256：`1d9dba3124db0cc46bbedd3c7ed553eaa4d7aa795dd5b7b4a23d8e68f48fe90d`
+  - 签名证书 SHA-256：`8819ab708cee7fcaa183d1e3908608d50be895cc6af948e89c53a74a9043f1b8`（Android Debug，每次 CI 证书不同，升级前需先卸载旧版）
+- 应用标签校验：`aapt2 dump badging` 确认 `application-label:'Omni'`、`versionCode='30'`、`versionName='1.06'`、`package name='com.douyin.extractor'`
+- 本地验收 APK 与 CI APK 字节数一致（27,902,063 字节），因签名/构建时间戳不同 SHA-256 不同（本地 `ebb90ceb…`，CI `1d9dba31…`），应用代码内容一致
 
 ## 3. 已知限制与后续建议
 
