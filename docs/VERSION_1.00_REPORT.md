@@ -42,7 +42,7 @@
 
 ## 3. 发布与 APK
 
-@@CI_APK@@
+GitHub Actions `Android APK` 工作流成功（提交 `3e5dcd3e` 触发），发布 Release `v1.00` 与 `android-debug` 预发布。CI 资产 `douyin-image-extractor-1.00.apk` 大小 **1,053,042 字节（约 1.004 MiB / 1.053 MB）**，versionCode 23 / versionName 1.00，SHA-256 `bfa4a7940b936cd27c97f5d03ca8eee029f3f85f65604ab5faf0b9a7c5216a6f`，签名证书 SHA-256 `73290ba9c21d0be583153d8967a168dc42debad2e7b018696335c1aa7398a4e2`（CI debug 密钥）。下载地址：`https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.00/douyin-image-extractor-1.00.apk`（远端改名完成前使用旧仓库路径；改名后 GitHub 自动重定向到 `omnimedia-extractor`）。
 
 ## 4. 已知限制
 
