@@ -8,11 +8,13 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 
-/** 1.05 发布基线：版本号、轮盘图标/主题色、单一离线字体与 Tesseract OCR 语言数据。 */
-public class V105ReleaseTest {
+/** 1.051 发布基线：版本号、轮盘、单一字体与 OCR 数据、评论区返回按钮回归检查。 */
+public class V1051ReleaseTest {
 
     @Test
     public void wheelPlatformsHaveThemeColorsAndIcons() {
@@ -37,7 +39,6 @@ public class V105ReleaseTest {
         assertTrue("缺少唯一离线字体", font.isFile());
         assertTrue("字体资源异常", font.length() > 5_000_000L);
         assertTrue(new File("src/main/assets/fonts/OFL.txt").isFile());
-        // 1.05 起不再打包第二、第三套字体，APK 体积改由 OCR 原生代码与语言数据构成。
         assertFalse(new File("src/main/assets/fonts/NotoSerifSC-Regular.otf").exists());
         assertFalse(new File("src/main/assets/fonts/MaShanZheng-Regular.ttf").exists());
 
@@ -65,8 +66,21 @@ public class V105ReleaseTest {
     }
 
     @Test
-    public void releaseVersionIs105() {
-        assertEquals("1.05", BuildConfig.VERSION_NAME);
-        assertEquals(27, BuildConfig.VERSION_CODE);
+    public void commentHeaderBackButtonIsNotClipped() throws Exception {
+        File source = new File("src/main/java/com/douyin/extractor/CommentAnalysisActivity.java");
+        String code = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+        assertTrue(code.contains("private Button backButton()"));
+        assertTrue(code.contains("Button back = backButton();"));
+        assertTrue(code.contains("new LinearLayout.LayoutParams(dp(88), dp(44))"));
+        assertTrue(code.contains("back.setPadding(dp(10), 0, dp(10), 0)"));
+        assertTrue(code.contains("back.setMinHeight(dp(44))"));
+        assertTrue(code.contains("back.setIncludeFontPadding(false)"));
+        assertTrue(code.contains("back.setContentDescription(\"返回上一页\")"));
+    }
+
+    @Test
+    public void releaseVersionIs1051() {
+        assertEquals("1.051", BuildConfig.VERSION_NAME);
+        assertEquals(28, BuildConfig.VERSION_CODE);
     }
 }

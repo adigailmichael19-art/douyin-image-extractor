@@ -1,5 +1,18 @@
 # 更新记录
 
+## 1.051 - 2027-01-01
+
+> 版本 `1.051`（`versionCode 28`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容。
+
+### 修复
+
+- **评论区分析顶栏「← 返回」控件**：此前复用通用 `button()` 且顶栏固定 `76dp × 40dp`，默认 `Button` 自带较大内边距，叠加 NotoSansSC 字体度量后文字可用宽度不足，容易裁切/换行，触控高度也偏小。现新增专用 `backButton()`：左右内边距 10dp、`minWidth/minimumWidth=0`、最小高度 44dp、居中、单行、关闭字体额外留白、补充无障碍描述「返回上一页」，布局调整为 `88dp × 44dp`；点击仍调用 `finish()`，保留既有后台回调生命周期校验。
+- **回归检查**：`V1051ReleaseTest` 增加源码级断言，锁定 `backButton()`、88×44dp 布局、内边距、最小高度、单行与无障碍描述，避免后续改版回归。
+
+### 验证
+
+- JVM 单测 **178/178** 通过；Lint **0 error / 75 warning**；`assembleDebug` 通过；本地 APK **27,885,679 字节**，SHA-256 `9077a755a16ff8ed2f2c61ff90030271ccd5f24c08de153f74f03bd2abd1ebb6`，`application-label:'Omni'`、`versionCode='28'`、`versionName='1.051'`。
+
 ## 1.05 - 2027-01-01
 
 > 版本 `1.05`（`versionCode 27`）；`applicationId` 保持 `com.douyin.extractor`，签名配置与资产命名兼容。

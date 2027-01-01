@@ -102,6 +102,21 @@ public class CommentAnalysisActivity extends Activity {
         return button;
     }
 
+    /** 顶栏返回按钮：固定足够宽高与内边距，避免默认 Button 内边距 + 76dp×40dp 固定尺寸裁切文字或缩小点击区。 */
+    private Button backButton() {
+        Button back = button("← 返回", false, v -> finish());
+        back.setPadding(dp(10), 0, dp(10), 0);
+        back.setMinWidth(0);
+        back.setMinimumWidth(0);
+        back.setMinHeight(dp(44));
+        back.setMinimumHeight(dp(44));
+        back.setGravity(Gravity.CENTER);
+        back.setSingleLine(true);
+        back.setIncludeFontPadding(false);
+        back.setContentDescription("返回上一页");
+        return back;
+    }
+
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -113,8 +128,8 @@ public class CommentAnalysisActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(14), dp(12), dp(14), dp(10));
         header.setBackgroundColor(0xFF0F172A);
-        Button back = button("← 返回", false, v -> finish());
-        header.addView(back, new LinearLayout.LayoutParams(dp(76), dp(40)));
+        Button back = backButton();
+        header.addView(back, new LinearLayout.LayoutParams(dp(88), dp(44)));
         TextView title = new TextView(this);
         title.setText("评论区抓取分析");
         title.setTextColor(0xFFFFFFFF);
