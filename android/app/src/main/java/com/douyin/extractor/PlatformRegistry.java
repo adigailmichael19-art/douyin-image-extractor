@@ -32,7 +32,34 @@ final class PlatformRegistry {
         if (GENERIC.equals(platform)) {
             return "通用平台";
         }
+        if (platform != null) {
+            for (PlatformApp app : PlatformApp.ALL) {
+                if (app.id.equals(platform)) {
+                    return app.label;
+                }
+            }
+        }
         return "未知平台";
+    }
+
+    /** 1.02 统一提取入口：XGIF 走专用适配器，其余非抖音/非 B 站平台走公开网页适配器。 */
+    static ContentItem extractWebPlatform(String platform, String rawText,
+                                          Extractor.Logger logger) throws Exception {
+        if (ContentItem.PLATFORM_XGIF.equals(platform)) {
+            return XGifAdapter.extract(rawText, null, logger);
+        }
+        ContentItem item = GenericWebAdapter.extract(rawText, logger);
+        if (item != null && platform != null && !platform.isEmpty()
+                && !GENERIC.equals(platform)) {
+            // 保留分应用平台标识，便于队列显示、TXT 平台字段与保存策略一致。
+            item.platform = platform;
+            try {
+                item.extra.put("platform_name", PlatformApp.forId(platform).label);
+            } catch (Exception ignored) {
+                // extra is already initialized by the generic adapter
+            }
+        }
+        return item;
     }
 
     static ContentItem extractGeneric(String rawText, Extractor.Logger logger) throws Exception {

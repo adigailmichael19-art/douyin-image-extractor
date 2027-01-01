@@ -44,3 +44,28 @@
 - **实际引入的二进制依赖全部为宽松许可**：jsoup（MIT）、commonmark-java 及扩展（BSD-2-Clause）、Apache Commons Text/Lang（Apache-2.0）；许可证文本与署名已记录在 `THIRD_PARTY_NOTICES.md`，未引入 GPL/AGPL 代码或二进制。
 - **仅调研、未使用代码**：NewPipe、gallery-dl、Ghost-Downloader-3、yutto、TikTokDownloader、aria2（GPL/AGPL 系）。
 - **安全与合规边界**：通用适配器只抓取公开可访问页面；遇到 401/402/403/407/429/451、验证码、登录墙、付费墙时直接返回清晰错误，不绕过访问控制、DRM 或平台风控。
+
+
+## 1.02 补充调研：XGIF 动图、轮盘交互与 WPS 级离线文档能力
+
+检索时间：2027-01-01。1.02 的目标是：APK 体积提升至约 10MB、轮盘式平台布局、分应用解析国内外平台、X/Twitter 动图（XGIF）提取、独立文档处理工具箱、评论区分析与运行速度优化。以下为本轮 GitHub 调研记录；**只借鉴许可证兼容项目的设计思路，所有代码均为本项目独立实现**。
+
+| 项目 / 资源 | 链接 | 版本 | 许可证 | 借鉴与采用情况 |
+| --- | --- | --- | --- | --- |
+| TomRoush/PdfBox-Android | https://github.com/TomRoush/PdfBox-Android | `2.0.27.0`（Maven `com.tom-roush:pdfbox-android`） | Apache-2.0 | **实际集成（Maven 二进制依赖）**：Android 端 PDF 文本提取（`PdfBoxText`），文档工具箱打开 PDF 转文字/编辑。为避免 APK 过度膨胀，排除了仅用于加密/PKI 的 BouncyCastle 传递依赖；普通公开未加密 PDF 的文本提取不依赖它。 |
+| notofonts/noto-cjk | https://github.com/notofonts/noto-cjk | `main`（2027-01-01 获取） | SIL Open Font License 1.1（OFL.txt 随字体打包） | **实际集成资源**：`NotoSansSC-Regular.otf` 作为离线中文排版字体，用于文档工具箱与评论分析页；异步加载避免主线程阻塞。 |
+| SSalem00/XFetch | https://github.com/SSalem00/XFetch | 调研时 `main`（未获取到明确 release） | 调研时未能确认仓库许可证（未复制任何代码） | 仅了解 X/Twitter 媒体的公开抓取思路（公开 syndication/tweet-result 数据）。本项目 `XGifAdapter` 独立实现：只请求公开 `cdn.syndication.twimg.com/tweet-result`，解析 `animated_gif`、图片与 MP4 变体，不访问登录态接口、不绕过受保护账号。 |
+| Jaie55/XtoGIF | https://github.com/Jaie55/XtoGIF | 调研时 `main` | 调研时未能确认仓库许可证（未复制任何代码） | 参考「X GIF 实际是 MP4，需要先下载再本地转 GIF」的思路；`GifEncoder` 为纯 Java 自研 GIF89a 编码（216 色 Web 安全调色板 + LZW），`VideoToGif` 用 Android `MediaMetadataRetriever` 抽帧，不依赖 ffmpeg。 |
+| Matin-B/TwiGram | https://github.com/Matin-B/TwiGram | 调研时 `main` | 调研时未能确认仓库许可证（未复制任何代码） | 仅调研 Twitter 媒体展示与下载交互，未复用代码。 |
+| xgif.org | https://xgif.org/zh | 在线参考站点 | 仅产品形态参考，未复制资源 | 参考「X 动图在线转 GIF」的产品交互描述，用于验收场景设计。 |
+| gawwr4v/RadialMenu | https://github.com/gawwr4v/RadialMenu | 调研时 `main`（2026-03-28 推送） | Apache-2.0 | 参考圆形/径向菜单「中心枢纽 + 扇区选择 + 手势旋转」的交互；本项目自研轻量 `PlatformWheelView` + 纯 Java `WheelMath`（不引入 Kotlin/Compose/AndroidX 大依赖）。 |
+| kalinaji/WheelPicker | https://github.com/kalinaji/WheelPicker | 调研时 `main` | 调研时未能确认许可证（未复制代码） | 仅参考滚轮吸附与惯性手感，未复用代码。 |
+| BCsl/CursorWheelLayout | https://github.com/BCsl/CursorWheelLayout | 调研时 `main` | 调研时未能确认许可证（未复制代码） | 仅参考触摸角度到扇区索引的几何换算思路，`WheelMath` 独立推导实现。 |
+| caneryilmaz52/LuckyWheelView | https://github.com/caneryilmaz52/LuckyWheelView | 调研时 `main` | 调研时未能确认许可证（未复制代码） | 仅参考旋转动画的缓动与指针指示形态，未复制代码。 |
+| yt-dlp / gallery-dl（前期调研延续） | 见 6.0 / 7.0 章节 | — | Unlicense / GPL-2.0（仅调研） | 继续沿用统一内容模型与公开页面解析边界；未新增代码复用。 |
+
+### 1.02 许可与合规结论
+
+- **新增实际二进制/资源依赖仅两项**：`com.tom-roush:pdfbox-android:2.0.27.0`（Apache-2.0）与 Noto Sans SC 字体（SIL OFL 1.1，`assets/fonts/OFL.txt` 随包分发）。二者均与本项目 MIT 许可证兼容。
+- **其余项目仅作为交互/产品形态参考**：调研时未能确认许可证或明确为 GPL/其他许可证的项目一律不复制源代码、不引入二进制；轮盘、GIF 编码、XGIF 适配器、Office 文档内核与评论分析均为独立实现。
+- **平台合规**：所有平台仅访问公开页面/公开接口；X 受保护账号（401/403）、限流（429）、抖音/X 评论签名接口等均明确报错并停止，不绕过登录、付费、DRM、访问控制或平台风控；产物保留作者、来源平台与原始链接，并在 UI 中提示遵守平台规则与版权要求。

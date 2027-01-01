@@ -64,15 +64,20 @@ final class TaskQueue {
         if (text == null) {
             return "";
         }
-        String low = text.toLowerCase(Locale.ROOT);
+        String raw = text.trim();
+        if (raw.isEmpty()) {
+            return "";
+        }
+        String low = raw.toLowerCase(Locale.ROOT);
+        if (low.startsWith("http://") || low.startsWith("https://")) {
+            String detected = PlatformApp.detect(raw);
+            return detected == null || detected.isEmpty() ? ContentItem.PLATFORM_GENERIC : detected;
+        }
         if (BilibiliAdapter.matches(low)) {
             return ContentItem.PLATFORM_BILIBILI;
         }
         if (low.contains("douyin.com") || low.contains("iesdouyin.com")) {
             return ContentItem.PLATFORM_DOUYIN;
-        }
-        if (low.startsWith("http://") || low.startsWith("https://")) {
-            return ContentItem.PLATFORM_GENERIC;
         }
         return "";
     }
@@ -116,6 +121,12 @@ final class TaskQueue {
                 return "bilibili:av" + av.group(1);
             }
         }
+        if (ContentItem.PLATFORM_XGIF.equals(platform)) {
+            String tweetId = XGifAdapter.extractTweetId(raw);
+            if (tweetId != null && !tweetId.isEmpty()) {
+                return "xgif:" + tweetId;
+            }
+        }
         if (ContentItem.PLATFORM_DOUYIN.equals(platform)) {
             Matcher user = DOUYIN_USER.matcher(raw);
             if (user.find() && !raw.contains("/note/") && !raw.contains("/video/")) {
@@ -136,7 +147,10 @@ final class TaskQueue {
         if (link != null && (link.contains("/note/") || link.contains("/slides/"))) {
             return ContentItem.KIND_NOTE;
         }
-        if (ContentItem.PLATFORM_GENERIC.equals(detectPlatform(link))) {
+        String platform = detectPlatform(link);
+        if (ContentItem.PLATFORM_GENERIC.equals(platform)
+                || "wechat".equals(platform) || "zhihu".equals(platform)
+                || "toutiao".equals(platform)) {
             return ContentItem.KIND_TEXT;
         }
         return ContentItem.KIND_VIDEO;
@@ -156,6 +170,7 @@ final class TaskQueue {
                 ? detectPlatform(raw) : platform;
         Entry entry = new Entry(key, raw, actualPlatform, isAccountLink(raw));
         entry.id = key.startsWith("douyin:") || key.startsWith("bilibili:")
+                || key.startsWith("xgif:")
                 ? key.substring(key.indexOf(':') + 1) : "";
         entry.kind = detectKindFromLink(raw);
         entry.title = raw;

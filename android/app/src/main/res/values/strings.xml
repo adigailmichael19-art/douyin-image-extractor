@@ -426,4 +426,7 @@
     <string name="share_failed">无法分享该文件</string>
     <string name="share_target_failed">无法打开该分享目标</string>
     <string name="share_chooser_title">分享文件</string>
+    <string name="platform_wheel_desc">平台轮盘，旋转选择要解析的应用</string>
+    <string name="wps_tools_entry">WPS 文档工具箱</string>
+    <string name="comment_tools_entry">评论区分析</string>
 </resources>

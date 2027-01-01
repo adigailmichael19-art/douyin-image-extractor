@@ -67,6 +67,16 @@
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false" />
         <activity
+            android:name=".DocumentToolsActivity"
+            android:exported="false"
+            android:label="@string/wps_tools_entry"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".CommentAnalysisActivity"
+            android:exported="false"
+            android:label="@string/comment_tools_entry"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".TextEditorActivity"
             android:configChanges="orientation|keyboardHidden"
             android:exported="false"

@@ -34,6 +34,7 @@ final class ContentSaver {
         final List<File> videoFiles = Collections.synchronizedList(new ArrayList<>());
         final List<File> audioFiles = Collections.synchronizedList(new ArrayList<>());
         final List<File> imageFiles = Collections.synchronizedList(new ArrayList<>());
+        final List<File> gifFiles = Collections.synchronizedList(new ArrayList<>());
         int ok;
         int total;
         String error = "";
@@ -75,8 +76,8 @@ final class ContentSaver {
         } catch (IOException e) {
             logger.log("[警告] 写入 content.txt 失败: " + e.getMessage());
         }
-        boolean desktopUa = ContentItem.PLATFORM_BILIBILI.equals(item.platform)
-                || ContentItem.PLATFORM_GENERIC.equals(item.platform);
+        // 除抖音移动页外，其余公开网页 / 平台统一使用桌面 UA 获取完整页面与媒体。
+        boolean desktopUa = !ContentItem.PLATFORM_DOUYIN.equals(item.platform);
         String ua = desktopUa
                 ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                 + "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
@@ -162,7 +163,9 @@ final class ContentSaver {
             if (item.extra != null && !item.extra.optString("stream_error", "").isEmpty()) {
                 result.error = "未获取到公开视频流: " + item.extra.optString("stream_error", "");
             } else if (ContentItem.KIND_TEXT.equals(item.kind)
-                    || (result.textFile != null && ContentItem.PLATFORM_GENERIC.equals(item.platform))) {
+                    || (result.textFile != null
+                    && !ContentItem.PLATFORM_DOUYIN.equals(item.platform)
+                    && !ContentItem.PLATFORM_BILIBILI.equals(item.platform))) {
                 result.error = "";
             } else if (wantImages || wantVideo || wantAudio) {
                 result.error = "没有可下载的媒体";
@@ -194,8 +197,21 @@ final class ContentSaver {
         if (isStopped(gate)) {
             throw new InterruptedException("任务已停止");
         }
+        // 1.02 XGIF：animated_gif 的原始 MP4 下载完成后抽帧生成 GIF89a。
+        if (wantVideo && item.extra != null && item.extra.optBoolean("xgif_animated_gif", false)
+                && !result.videoFiles.isEmpty() && !isStopped(gate)) {
+            File gif = new File(dir, "animation.gif");
+            VideoToGif.Result converted = VideoToGif.convert(
+                    result.videoFiles.get(0), gif, 320, 80, 90);
+            if (converted.ok) {
+                result.gifFiles.add(converted.file);
+                logger.log("  XGIF 动图已转换: animation.gif（" + converted.frames + " 帧）");
+            } else {
+                logger.log("  XGIF GIF 转换失败（已保留原始 MP4）: " + converted.error);
+            }
+        }
         result.ok = result.imageFiles.size() + result.videoFiles.size()
-                + result.audioFiles.size();
+                + result.audioFiles.size() + result.gifFiles.size();
         if (result.ok == 0) {
             result.error = result.error.isEmpty() ? "全部媒体下载失败" : result.error;
         }

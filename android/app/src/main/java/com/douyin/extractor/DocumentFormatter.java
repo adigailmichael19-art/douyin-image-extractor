@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * 7.0 文档处理核心：基于开源 jsoup（MIT）、commonmark-java（BSD-2-Clause）与
@@ -38,6 +39,11 @@ import java.util.Locale;
 final class DocumentFormatter {
 
     static final int DEFAULT_WIDTH = 38;
+    // 1.02 性能优化：预编译热路径正则，避免每行/每次排版重复编译 Pattern。
+    private static final Pattern INLINE_SPACE = Pattern.compile("[ \\t\\f\\u000b]+");
+    private static final Pattern MULTI_NEWLINE = Pattern.compile("\\n{3,}");
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final Pattern PARAGRAPH_SPLIT = Pattern.compile("\\n\\s*\\n");
 
     private DocumentFormatter() {
     }
@@ -59,6 +65,16 @@ final class DocumentFormatter {
         if (ContentItem.PLATFORM_DOUYIN.equals(platform)) {
             return "抖音";
         }
+        if (ContentItem.PLATFORM_XGIF.equals(platform)) {
+            return "X / Twitter (XGIF)";
+        }
+        if (platform != null) {
+            for (PlatformApp app : PlatformApp.ALL) {
+                if (app.id.equals(platform) && app != PlatformApp.GENERIC) {
+                    return app.label;
+                }
+            }
+        }
         return StringUtils.defaultIfBlank(platform, "未知平台");
     }
 
@@ -68,26 +84,61 @@ final class DocumentFormatter {
             return "";
         }
         String text = StringEscapeUtils.unescapeHtml4(raw);
-        text = text.replace("\r\n", "\n").replace('\r', '\n').replace('\u00a0', ' ');
-        String[] lines = text.split("\n", -1);
-        StringBuilder out = new StringBuilder();
+        if (text.indexOf('\r') >= 0 || text.indexOf('\u00a0') >= 0) {
+            text = text.replace("\r\n", "\n").replace('\r', '\n').replace('\u00a0', ' ');
+        }
+        // 1.02 性能优化：单次字符扫描完成按行去空白、空行压缩与首尾裁剪，避免逐行正则与中间数组。
+        int n = text.length();
+        StringBuilder out = new StringBuilder(n);
         int blankRun = 0;
-        for (String line : lines) {
-            String normalized = line.replaceAll("[ \\t\\f\\u000b]+", " ").trim();
-            if (normalized.isEmpty()) {
+        int i = 0;
+        while (i <= n) {
+            int lineEnd = text.indexOf('\n', i);
+            if (lineEnd < 0) lineEnd = n;
+            int start = i;
+            int end = lineEnd;
+            while (start < end && text.charAt(start) <= ' ') start++;
+            while (end > start && text.charAt(end - 1) <= ' ') end--;
+            if (start >= end) {
                 blankRun++;
-                if (blankRun <= 2 && out.length() > 0) {
-                    out.append('\n');
-                }
+                if (blankRun <= 2 && out.length() > 0) out.append('\n');
             } else {
                 blankRun = 0;
-                if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') {
-                    out.append('\n');
+                if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') out.append('\n');
+                boolean lastSpace = false;
+                for (int k = start; k < end; k++) {
+                    char c = text.charAt(k);
+                    if (c == ' ' || c == '\t' || c == '\f' || c == '\u000b') {
+                        if (!lastSpace) out.append(' ');
+                        lastSpace = true;
+                    } else {
+                        out.append(c);
+                        lastSpace = false;
+                    }
                 }
-                out.append(normalized).append('\n');
+                out.append('\n');
+            }
+            if (lineEnd == n) break;
+            i = lineEnd + 1;
+        }
+        // 压缩 3 个及以上连续换行为 2 个，并裁剪首尾空白。
+        StringBuilder collapsed = new StringBuilder(out.length());
+        int newlineRun = 0;
+        for (int k = 0; k < out.length(); k++) {
+            char c = out.charAt(k);
+            if (c == '\n') {
+                newlineRun++;
+                if (newlineRun <= 2) collapsed.append('\n');
+            } else {
+                newlineRun = 0;
+                collapsed.append(c);
             }
         }
-        return out.toString().replaceAll("\n{3,}", "\n\n").trim();
+        int from = 0;
+        int to = collapsed.length();
+        while (from < to && collapsed.charAt(from) <= ' ') from++;
+        while (to > from && collapsed.charAt(to - 1) <= ' ') to--;
+        return collapsed.substring(from, to);
     }
 
     static String inlineText(String raw) {
@@ -153,7 +204,7 @@ final class DocumentFormatter {
         if (normalized.isEmpty()) {
             return "";
         }
-        String[] paragraphs = normalized.split("\n\\s*\n");
+        String[] paragraphs = PARAGRAPH_SPLIT.split(normalized);
         StringBuilder out = new StringBuilder();
         for (String paragraph : paragraphs) {
             String[] lines = paragraph.split("\n", -1);
@@ -218,7 +269,7 @@ final class DocumentFormatter {
             content = content.substring(0, 30000).trim() + "\n…（内容过长，已截断）";
         }
         String wrapped = wrapParagraphs(content, DEFAULT_WIDTH);
-        int words = content.replaceAll("\\s+", "").length();
+        int words = WHITESPACE.matcher(content).replaceAll("").length();
         String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT)
                 .format(new Date(timestamp));
         StringBuilder out = new StringBuilder();

@@ -90,6 +90,14 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
+                    <!-- 1.02 轮盘式平台选择：旋转轮盘选中平台，自动联动下方能力提示与链接解析 -->
+                    <com.douyin.extractor.PlatformWheelView
+                        android:id="@+id/platform_wheel"
+                        android:layout_width="match_parent"
+                        android:layout_height="286dp"
+                        android:layout_marginBottom="14dp"
+                        android:contentDescription="@string/platform_wheel_desc" />
+
                     <!-- 链接输入 -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -195,6 +203,43 @@
                             android:text="@string/platform_capability_hint"
                             android:textColor="@color/accent"
                             android:textSize="11sp" />
+
+                        <!-- 1.02 独立的文档处理与评论分析入口，与提取流程分离 -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/open_document_tools"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/button_chip"
+                                android:minWidth="0dp"
+                                android:paddingStart="8dp"
+                                android:paddingEnd="8dp"
+                                android:text="@string/wps_tools_entry"
+                                android:textAllCaps="false"
+                                android:textColor="@color/accent"
+                                android:textSize="12.5sp" />
+
+                            <Button
+                                android:id="@+id/open_comment_analysis"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/button_chip"
+                                android:minWidth="0dp"
+                                android:paddingStart="8dp"
+                                android:paddingEnd="8dp"
+                                android:text="@string/comment_tools_entry"
+                                android:textAllCaps="false"
+                                android:textColor="@color/accent"
+                                android:textSize="12.5sp" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- 最近提取（3.0） -->

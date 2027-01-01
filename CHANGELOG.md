@@ -1,5 +1,21 @@
 # 更新记录
 
+## 1.02 - 2027-01-01
+
+### 新增
+
+- **轮盘式平台布局**：提取页新增自绘 `PlatformWheelView`（14 个平台扇区 + 中央枢纽 + 指针 + 手势旋转/吸附，纯 Java `WheelMath`），输入链接时自动识别平台并旋转到对应扇区，能力提示随平台更新；平台描述统一在 `PlatformApp`，不把 host 判断散落在页面。
+- **分应用国内外平台链接解析**：新增 `PlatformApp` 目录与路由（抖音 / B 站 / XGIF / 小红书 / 微博 / 快手 / 公众号 / 知乎 / 头条 / YouTube / TikTok / Instagram / Facebook / Reddit / Pinterest / Vimeo / 通用），非抖音、非 B 站平台统一经 `PlatformRegistry.extractWebPlatform` + `ContentSaver` 保存，并在队列与 `content.txt` 保留平台名；`TaskQueue` 扩充平台识别与 XGIF 去重键（`xgif:<tweet_id>`）。
+- **XGIF（X/Twitter 动图）提取**：新增 `XGifAdapter`（公开 syndication 接口解析公开帖子图片、视频与 `animated_gif`，不绕过受保护账号/登录）、`GifEncoder`（纯 Java GIF89a 动画编码）、`VideoToGif`（设备端抽帧转 320px/80 帧/90ms 延迟 GIF）；`ContentSaver` 下载原始 MP4 后自动生成 `animation.gif` 并保留 MP4，公开接口 401/403/404/429 明确报错。
+- **独立 WPS 文档工具箱**：新增 `DocumentToolsActivity` 与离线文档内核 `OfficeDocumentToolkit`（DOCX / XLSX / PPTX 文本提取、DOCX / XLSX 最小 OOXML 生成、保留 Office zip 结构的查找替换、文本统计、TXT/MD/HTML 读取与排版输出）以及 `PdfBoxText`（`com.tom-roush:pdfbox-android:2.0.27.0` 提取公开未加密 PDF 文本）；集成 Noto Sans SC 离线字体并异步加载；提取页新增独立入口，与提取流程分离。
+- **评论区抓取分析**：新增 `CommentAnalysisActivity`、`CommentFetcher`、`CommentAnalyzer`、`CommentItem`：B 站公开 view + reply 接口分页抓取并去重（含每条前 3 条子回复，可填 Cookie），静态公开网页评论区启发式抓取，输出统计/热评 Top5/高频词/轻量情感倾向报告并可保存 TXT；抖音/X 评论因签名或登录要求明确拒绝，不绕过访问控制。
+- **APK 体积约 10MB**：通过真实引入 Noto Sans SC 字体（约 8MB OTF）与 PDFBox-Android（排除 BouncyCastle 传递依赖控制体积）使 APK 从 1.01 的约 1.05MB 提升至约 10.45MiB。
+
+### 性能与测试
+
+- `DocumentFormatter.cleanText` 改为单次字符扫描；`PlatformApp.detect` 使用预编译域名正则 + 64 项 LRU 缓存；文档/评论页字体异步加载。JVM 微基准（5 轮中位数）：`cleanText` 2.06×、平台识别 5.14×（多轮实测区间分别约 1.8–2.1× 与 5–8×），详见 `docs/PERFORMANCE_1.02.md`。
+- 新增 `V102FeaturesTest`（8 项：平台识别/轮盘目录、队列路由与 XGIF 去重、XGIF 解析与受限报错、GIF89a 编码与 LZW 解码校验、Office DOCX/XLSX 读写与保留格式替换、B 站评论分页/去重/分析、评论受限平台拒绝）与 `RuntimePerfV102Test`；JVM **169/169** 通过，Lint **0 error / 68 warning**，`assembleDebug` 与 `assembleDebugAndroidTest` 通过。
+- 版本号 1.02（versionCode 25），applicationId `com.douyin.extractor` 与签名配置未改。详细交付报告见 `docs/VERSION_1.02_REPORT.md`。
 ## 仓库清理 - 2027-01-01
 
 - 移除网页版（`server/`、`web/`）、微信小程序（`wechat-miniprogram/`）、Python 统一核心（`media_core/`）、Windows 桌面版（`src/douyin_gui.py`、`launch.vbs`）及其测试、工具脚本与相关文档（`docs/WECHAT_FEASIBILITY.md`、`docs/PERFORMANCE.md`、`docs/DELIVERY_REPORT.md`、`docs/UPGRADE_PLAN.md`、网页版截图）；仓库仅保留 Android 版，旧版本内容可查 Git 历史。

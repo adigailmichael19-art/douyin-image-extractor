@@ -1,0 +1,38 @@
+{
+  "version": "1.02",
+  "date": "2027-01-01",
+  "environment": "JVM microbenchmark on cloud Linux VM (JDK 17, unit test runtime), no Android emulator/device acceleration available",
+  "benchmarks": {
+    "clean_text": {
+      "description": "DocumentFormatter.cleanText: legacy per-line replaceAll + split vs 1.02 single-pass character scan",
+      "corpus_chars": 49090,
+      "iterations": 60,
+      "rounds": 5,
+      "statistic": "median",
+      "legacy_ms": 164.42,
+      "optimized_ms": 79.76,
+      "speedup": 2.06
+    },
+    "platform_detection": {
+      "description": "PlatformApp.detect with precompiled domain patterns + LRU cache vs legacy per-call Pattern.compile over domain list",
+      "calls": 12800,
+      "rounds": 5,
+      "statistic": "median",
+      "legacy_ms": 219.56,
+      "optimized_ms": 42.71,
+      "speedup": 5.14
+    }
+  },
+  "apk_size": {
+    "version_1_01_ci_bytes": 1053818,
+    "version_1_02_local_debug_bytes": 10959567,
+    "version_1_02_local_debug_mib": 10.45,
+    "drivers": ["NotoSansSC-Regular.otf (8,331,336 bytes uncompressed)", "pdfbox-android 2.0.27.0 (BouncyCastle excluded)"]
+  },
+  "optimizations": [
+    "Precompiled domain patterns and 64-entry LRU cache for platform detection",
+    "Single-pass cleanText replacing per-line regex and split arrays",
+    "Async Noto Sans SC font loading in document/comment activities",
+    "Wheel redraw kept to a single custom View canvas with ValueAnimator snap (no per-item view hierarchy)"
+  ]
+}

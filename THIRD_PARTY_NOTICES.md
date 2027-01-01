@@ -115,3 +115,15 @@
 - Apache-2.0：https://www.apache.org/licenses/LICENSE-2.0
 
 以上依赖仅作为未修改的 Maven 二进制库使用，未复制或改写其源码；本项目自有代码继续以 MIT 发布。调研但未集成/未采用代码的项目（yt-dlp、you-get、lux、streamlink、mediago、NewPipe、gallery-dl、Ghost-Downloader-3、Readability4J、PdfBox-Android 等）见 `docs/RESEARCH.md` 7.0 章节。
+
+
+## 1.02 新增开源组件与参考声明
+
+1.02 起实际集成以下与 MIT 兼容的组件（仅作为未修改依赖或字体资源使用）：
+
+| 组件 | 版本 | 许可证 | 用途与署名 |
+| --- | --- | --- | --- |
+| `com.tom-roush:pdfbox-android` | `2.0.27.0` | Apache-2.0 | Copyright Tom Roush / PDFBox-Android contributors；PDF 文本提取（`PdfBoxText`）。https://github.com/TomRoush/PdfBox-Android 。打包时排除 `org.bouncycastle` 传递依赖以控制 APK 体积。 |
+| Noto Sans SC（Noto CJK） | `main` 快照（2027-01-01） | SIL Open Font License 1.1 | Copyright Google / Adobe；`android/app/src/main/assets/fonts/NotoSansSC-Regular.otf`，许可证全文见同目录 `OFL.txt`。https://github.com/notofonts/noto-cjk |
+
+1.02 调研但**未复制代码、未引入二进制**的项目（仅设计/交互参考，许可证以调研记录为准）：SSalem00/XFetch、Jaie55/XtoGIF、Matin-B/TwiGram、xgif.org、gawwr4v/RadialMenu（Apache-2.0）、kalinaji/WheelPicker、BCsl/CursorWheelLayout、caneryilmaz52/LuckyWheelView。详见 `docs/RESEARCH.md` 1.02 章节。轮盘视图、GIF89a 编码、XGIF 适配器、Office 文档内核、评论抓取与分析均为本项目独立实现。

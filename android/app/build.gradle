@@ -19,8 +19,9 @@ android {
         applicationId "com.douyin.extractor"
         minSdk 24
         targetSdk 34
-        versionCode 24
-        versionName "1.01"
+        versionCode 25
+        versionName "1.02"
+        multiDexEnabled true
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
 
@@ -79,6 +80,11 @@ dependencies {
     implementation 'org.commonmark:commonmark-ext-heading-anchor:0.22.0'
     implementation 'org.commonmark:commonmark-ext-task-list-items:0.22.0'
     implementation 'org.apache.commons:commons-text:1.11.0'
+    // WPS 级文档能力：PDF 文本提取（Apache PDFBox Android 移植，Apache-2.0）
+    implementation('com.tom-roush:pdfbox-android:2.0.27.0') {
+        // 仅使用 PDF 文本提取，排除体积庞大的 BouncyCastle 加密套件（普通公开 PDF 不需要）。
+        exclude group: 'org.bouncycastle'
+    }
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'

@@ -17,7 +17,9 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -100,6 +102,10 @@ public class MainActivity extends Activity {
     private TextView advancedArrow;
     private TextView logView;
     private TextView statusView;
+    private TextView platformHint;
+    private PlatformWheelView platformWheel;
+    private String selectedPlatformId = ContentItem.PLATFORM_DOUYIN;
+    private boolean syncingWheelSelection;
     private TextView progressPercent;
     private ProgressBar progress;
 
@@ -258,6 +264,9 @@ public class MainActivity extends Activity {
         statusView = findViewById(R.id.status_view);
         progressPercent = findViewById(R.id.progress_percent);
         progress = findViewById(R.id.progress);
+        platformHint = findViewById(R.id.platform_capability_hint);
+        platformWheel = findViewById(R.id.platform_wheel);
+        bindPlatformWheel();
 
         panelExtract = findViewById(R.id.panel_extract);
         panelGallery = findViewById(R.id.panel_gallery);
@@ -335,6 +344,62 @@ public class MainActivity extends Activity {
         renderQueue();
         showTab(TAB_EXTRACT);
         handleIncomingIntent(getIntent());
+    }
+
+    /** 1.02 轮盘平台选择与链接自动识别联动：页面只监听统一 PlatformApp 模型。 */
+    private void bindPlatformWheel() {
+        if (platformWheel == null) return;
+        platformWheel.setPlatforms(PlatformApp.wheelApps());
+        platformWheel.setOnPlatformSelectedListener((app, byUser) -> {
+            if (app == null) return;
+            selectedPlatformId = app.id;
+            updatePlatformHint(app);
+        });
+        linksInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (syncingWheelSelection || s == null) return;
+                String text = s.toString().trim();
+                if (text.isEmpty()) return;
+                String detected = PlatformRegistry.detectPlatform(text);
+                if (detected == null || detected.isEmpty()) return;
+                PlatformApp app = PlatformApp.forId(detected);
+                if (!app.id.equals(selectedPlatformId)) {
+                    syncingWheelSelection = true;
+                    selectedPlatformId = app.id;
+                    platformWheel.selectPlatform(app.id, true);
+                    updatePlatformHint(app);
+                    syncingWheelSelection = false;
+                }
+            }
+        });
+        PlatformApp initial = PlatformApp.forId(selectedPlatformId);
+        platformWheel.selectPlatform(initial.id, false);
+        updatePlatformHint(initial);
+        View docTools = findViewById(R.id.open_document_tools);
+        if (docTools != null) {
+            docTools.setOnClickListener(v -> startActivity(
+                    new Intent(MainActivity.this, DocumentToolsActivity.class)));
+        }
+        View commentTools = findViewById(R.id.open_comment_analysis);
+        if (commentTools != null) {
+            commentTools.setOnClickListener(v -> startActivity(
+                    new Intent(MainActivity.this, CommentAnalysisActivity.class)));
+        }
+    }
+
+    private void updatePlatformHint(PlatformApp app) {
+        if (platformHint == null || app == null) return;
+        platformHint.setText(app.hint + "\n示例：" + app.example
+                + "\n仅处理你有权访问和保存的公开内容，保留作者与原始链接，请遵守平台规则与版权要求。");
     }
 
     private void bindSettings() {
@@ -1271,8 +1336,10 @@ public class MainActivity extends Activity {
             updateQueueRunning(entry.key, 0.12, "解析内容");
             renderQueueAsync();
             try {
-                if (PlatformRegistry.GENERIC.equals(entry.platform)) {
-                    ContentItem item = PlatformRegistry.extractGeneric(line, this::postLog);
+                if (!PlatformRegistry.BILIBILI.equals(entry.platform)
+                        && !PlatformRegistry.DOUYIN.equals(entry.platform)) {
+                    ContentItem item = PlatformRegistry.extractWebPlatform(
+                            entry.platform, line, this::postLog);
                     if (isStopRequested(instance)) {
                         throw new InterruptedException(getString(R.string.log_task_stopped));
                     }
