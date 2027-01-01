@@ -42,13 +42,17 @@
 - **真实网络验证（默认 Config）**：主接口对 NASA 公开视频帖 `x.com/NASA/status/2138687927471223073` 返回 HTTP 503，自动回退 `https://api.fxtwitter.com/status/2138687927471223073` 成功解析为视频，选中最高码率 1920×1080 MP4，时长 220,186 ms；`x.com/jack/status/20` 成功解析为纯文字帖子；日志明确记录「尝试 FxTwitter 公开备用接口」。
 - 设备端仪器测试：当前环境无可用 Android 模拟器，下载与界面流程未做真机验证；已通过 183 项单测、Lint、构建、aapt2 静态校验与真实网络接口验证。
 
-### 2.2 GitHub Actions 发布验证
+### 2.2 GitHub Actions 发布验证（2027-01-01）
 
-- 触发提交：待回填
-- 工作流：待回填
-- Release：待回填
-- CI APK 大小 / SHA-256 / 签名证书：待回填
-- 应用标签校验：待回填
+- 触发提交：`54e8fc885003a75f5b44d0baa12f90d653805dd0`（`ci(1.052): trigger Android build and release`，其前为 GitHub Actions bootstrap 提交的 1.052 修复提交）
+- 工作流：`Android APK`，run id `53128479781`（run #59），耗时 `2m 4s`，结论成功
+- Release：`v1.052`（标题「Omni 提取器 1.052」）与 `android-debug` 预发布（标题「Omni 调试版 APK」）均已刷新
+- 下载地址：`https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.052/douyin-image-extractor-1.052.apk`
+- CI APK：**27,889,779 字节（约 27.89 MB / 26.60 MiB）**
+  - SHA-256：`6492ca2f219b4398d4fce876449e4f089828553dae5ecd0a7536b804434489b0`
+  - 签名证书 SHA-256：`676fcba945a51043e8742c0ec07815fc17f701eb0efd3e1ad039e56a281988d8`（Android Debug，每次 CI 证书不同，升级前需先卸载旧版）
+- 应用标签校验：`aapt2 dump badging` 确认 `application-label:'Omni'`、`versionCode='29'`、`versionName='1.052'`
+- 本地验收 APK 与 CI APK 字节数一致（27,889,779 字节），因签名/构建时间戳不同 SHA-256 不同（本地 `78f59f73…`），应用内容一致。
 
 ## 3. 已知限制与后续建议
 
