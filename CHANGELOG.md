@@ -18,7 +18,7 @@
 - **JVM 单测**：**256/256** 通过（`V112ReleaseTest` 改写为 `V113ReleaseTest` 11 项：版本 `1.13 / 37`、顶部栏时序与单击上报、单 Activity 架构与旧类/旧转场移除、布局 `section_host`、220ms/140ms 预热、生命周期/返回/结果路由、两个 Section 继承 `ContextWrapper`，并保留 1.12 全部能力回归；`V1063CommentAnalysisTest` 路径更新为 `CommentAnalysisSection.java`）。
 - **Lint**：**0 error / 88 warning**；clean `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac` 通过（54 tasks，54s）。
 - **本地 debug APK**：56,662,321 字节（约 54.04 MiB / 56.66 MB），SHA-256 `382f86273e2f19aaf3f130694afe136c80bd197c683c9392eca338883b8702aa`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='37'`、`versionName='1.13'`、`application-label:'Omni'`；关键资产字体 / tessdata / `libomni_llm.so` 均未变。
-- **GitHub Actions 发布**：待 CI 完成后回填。
+- **GitHub Actions 发布**：`Android APK` run #67（2m 28s）成功，发布 `v1.13` 并刷新 `android-debug`；CI APK 56,662,321 字节（与本地 clean 构建一致）、SHA-256 `2817be13c4201c209980ff485a68be29cae5e43f6d00291cfbff615ab31e5939`、证书 SHA-256 `fb2fe9e6ea826082d07fd70b8bca8eb9d7d768ae98345bb84039661ca210e633`；资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.13/douyin-image-extractor-1.13.apk`。
 - **验证边界**：当前环境无 Android 模拟器 / 真机，未执行设备端仪器测试、真机截图/触控/帧率验收；旧 `androidTest` 中依赖旧 Activity / 旧顶部导航的运行时用例未运行。
 
 ## 1.12 - 2027-01-02

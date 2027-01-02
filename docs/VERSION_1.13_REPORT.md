@@ -78,7 +78,8 @@
 
 ## 四、GitHub Actions 发布
 
-（待 CI 完成后回填 run 编号、APK 哈希、证书与发行资产链接。）
+- **GitHub Actions 发布**：`Android APK` run #67（2m 28s）成功，发布 `v1.13` 并刷新 `android-debug`；CI APK 56,662,321 字节（与本地 clean 构建大小一致，证书/时间戳不同故哈希不同）、SHA-256 `2817be13c4201c209980ff485a68be29cae5e43f6d00291cfbff615ab31e5939`、debug 证书 SHA-256 `fb2fe9e6ea826082d07fd70b8bca8eb9d7d768ae98345bb84039661ca210e633`；`aapt2` 确认 `versionCode='37'`、`versionName='1.13'`、`application-label:'Omni'`；发行资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.13/douyin-image-extractor-1.13.apk`。
+- 发布提交：bootstrap workflow 推送 main 得到 `dee4f54`（树与本地 1.13 一致），随后 `5e980a41d4c9249ab4a09451e253721195f84585` 触发 CI run #67。
 
 ## 五、验证边界
 
