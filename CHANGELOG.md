@@ -25,7 +25,7 @@
 - **Lint**：**0 error / 88 warning**；clean `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac` 通过（54 tasks，1m 32s）。
 - **本地 debug APK**：56,666,413 字节（约 54.04 MiB / 56.67 MB），SHA-256 `38ac1a97d3490a3712bf78eadf1bff9e2a22d88431f1ae67f04f0c832b25262c`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='38'`、`versionName='1.14'`、`application-label:'Omni'`；关键资产 `NotoSansSC-Regular.otf` 8,331,336 B、`chi_sim.traineddata` 13,077,423 B、`eng.traineddata` 15,400,601 B、`lib/arm64-v8a/libomni_llm.so` 7,406,296 B 均未变。
 - **模型元数据核验**：通过 HuggingFace API（`tree/main?expand=true`）读取 6 个新增模型的精确字节数与 LFS SHA-256；对三路下载 URL（ModelScope / hf-mirror / HuggingFace）执行 HEAD 或 Range 0-7 请求，确认 HTTP 200/206、文件大小与 GGUF 魔数 `47475546...` 一致。
-- **GitHub Actions 发布**：待 CI 完成后回填 run 编号、CI APK 哈希、证书与资产链接。
+- **GitHub Actions 发布**：`Android APK` run #68（2m 31s）成功，发布 `v1.14` 并刷新 `android-debug`；CI APK 56,666,413 字节（与本地 clean 构建一致）、SHA-256 `e3efb284fa933741efc6a985d73e713773cc22bb33573551c207fee7027ab664`、证书 SHA-256 `89e0bc0c059bb662f200e80df55b0b52a8fdfd9ddce2d728e97363f7b9d6f3b0`；资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.14/douyin-image-extractor-1.14.apk`。
 - **验证边界**：当前环境无 Android 模拟器 / 真机，未执行设备端仪器测试、真机截图/触控与 GB 级模型实际下载/推理验收；旧 `androidTest` 中依赖旧顶部栏 / 旧 Activity 的运行时用例未运行（仅确认编译通过）。
 
 ## 1.13 - 2027-01-02
