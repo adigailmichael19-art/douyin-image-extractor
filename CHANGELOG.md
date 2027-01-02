@@ -1,5 +1,33 @@
 # 更新记录
 
+## 1.14 - 2027-01-02
+
+> 版本 `1.14`（`versionCode 38`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体；无新增依赖、字体或原生库，APK 仍不内置 GGUF 模型，本地 clean APK 56,666,413 字节（较 1.13 +4,092 字节，约 +0.007%）。
+
+### 本地大模型下载目录扩展到 8 个
+
+- 在原有 Qwen3 1.7B Q3_K_M（推荐，896 MB）与 Qwen3 0.6B Q4_K_M（极速，378 MB）基础上，新增 6 个可下载 GGUF 模型：
+  - **Qwen3 4B Q3_K_M**（`qwen3-4b-q3km`，约 1.93 GB，8GB+ 内存建议）
+  - **Qwen3 4B Q4_K_M**（`qwen3-4b-q4km`，约 2.33 GB，高精度，8GB+ 内存建议）
+  - **Qwen3 8B Q3_K_M**（`qwen3-8b-q3km`，约 3.84 GB，旗舰，12GB+ 内存建议）
+  - **Qwen2.5 3B Q4_K_M**（`qwen2.5-3b-q4km`，约 1.96 GB，均衡）
+  - **Qwen2.5 1.5B Q4_K_M**（`qwen2.5-1.5b-q4km`，约 1.04 GB，兼容备选）
+  - **Qwen2.5 0.5B Q4_K_M**（`qwen2.5-0.5b-q4km`，约 469 MB，极轻尝鲜）
+- 每个模型均配置 **ModelScope → hf-mirror → HuggingFace** 三路下载源、固定文件大小、HuggingFace LFS SHA-256 校验与 GGUF 魔数校验，继续使用断点续传与来源自动回退。
+- `LocalModelCatalog.ModelSpec.sizeLabel()` 在 ≥1 GiB 时改为 `GB` 两位小数展示（如 `1.93 GB` / `3.84 GB`），原有 `896 MB` / `378 MB` 保持不变。
+- `LocalModelActivity` 顶部说明改为动态读取 `LocalModelCatalog.all().size()`（当前 8 个），补充 4B / 8B 内存与存储提示；导入本地模型说明补充 Qwen2.5。
+- 提示词兼容性：Qwen3 仍自动追加空 `<think>` 非思考模式；Qwen2.5 不追加空思考块，直接按 ChatML 输出 JSON（`LocalPromptBuilder.isQwen3Model` 按文件名判断，单测覆盖）。
+- 说明：4B / 8B / 3B 新模型未纳入 1.10 的 2 核主机基准实测；Qwen2.5 1.5B / 0.5B 的 1.10 综合分分别约 62.5 / 62.8，低于 Qwen3 1.7B 的 78.0，已在模型卡片描述与 README 中如实标明。
+
+### 测试、APK 与发布
+
+- **JVM 单测**：**261/261** 通过（`V113ReleaseTest` 重命名为 `V114ReleaseTest` 11 项并更新版本断言；新增 `LocalModelCatalogTest` 5 项：8 个唯一模型与推荐/极速 ID、每个模型固定元数据与三路 HTTPS 源、GB/MB 尺寸显示、6 个新模型精确大小与 SHA-256、Qwen3 / Qwen2.5 提示词模式；`V110LocalModelTest` 等既有测试保留）。
+- **Lint**：**0 error / 88 warning**；clean `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac` 通过（54 tasks，1m 32s）。
+- **本地 debug APK**：56,666,413 字节（约 54.04 MiB / 56.67 MB），SHA-256 `38ac1a97d3490a3712bf78eadf1bff9e2a22d88431f1ae67f04f0c832b25262c`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='38'`、`versionName='1.14'`、`application-label:'Omni'`；关键资产 `NotoSansSC-Regular.otf` 8,331,336 B、`chi_sim.traineddata` 13,077,423 B、`eng.traineddata` 15,400,601 B、`lib/arm64-v8a/libomni_llm.so` 7,406,296 B 均未变。
+- **模型元数据核验**：通过 HuggingFace API（`tree/main?expand=true`）读取 6 个新增模型的精确字节数与 LFS SHA-256；对三路下载 URL（ModelScope / hf-mirror / HuggingFace）执行 HEAD 或 Range 0-7 请求，确认 HTTP 200/206、文件大小与 GGUF 魔数 `47475546...` 一致。
+- **GitHub Actions 发布**：待 CI 完成后回填 run 编号、CI APK 哈希、证书与资产链接。
+- **验证边界**：当前环境无 Android 模拟器 / 真机，未执行设备端仪器测试、真机截图/触控与 GB 级模型实际下载/推理验收；旧 `androidTest` 中依赖旧顶部栏 / 旧 Activity 的运行时用例未运行（仅确认编译通过）。
+
 ## 1.13 - 2027-01-02
 
 > 版本 `1.13`（`versionCode 37`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体；无新增依赖、字体或原生库，本地 clean APK 56,662,321 字节（较 1.12 -2,056 B，约 -0.004%）。

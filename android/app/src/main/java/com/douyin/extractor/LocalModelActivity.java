@@ -193,7 +193,7 @@ public class LocalModelActivity extends Activity implements LocalModelManager.Li
         body.setPadding(dp(14), dp(12), dp(14), dp(28));
         scroll.addView(body);
 
-        TextView intro = text("独立文字分析大模型完全在手机本地运行（llama.cpp + GGUF），下载完成后分析评论区不需要联网、不上传评论。APK 不内置近 1GB 的模型文件，保持安装包精简；推荐 Qwen3 1.7B Q3_K_M（约 896 MB），低内存机型可选 Qwen3 0.6B Q4_K_M（约 378 MB）。下载源按 ModelScope → hf-mirror → HuggingFace 自动回退，支持断点续传与 SHA-256 校验。", 12.5f, COLOR_MUTED, false);
+        TextView intro = text("独立文字分析大模型完全在手机本地运行（llama.cpp + GGUF），下载完成后分析评论区不需要联网、不上传评论。APK 不内置模型文件，保持安装包精简；当前提供 " + LocalModelCatalog.all().size() + " 个可下载模型（Qwen3 0.6B / 1.7B / 4B / 8B 与 Qwen2.5 0.5B / 1.5B / 3B，约 378 MB–3.84 GB）。推荐 Qwen3 1.7B Q3_K_M（约 896 MB）；低内存机型可选 Qwen3 0.6B Q4_K_M（约 378 MB），高配机型可尝试 4B / 8B，下载前请预留比模型大 1GB 以上的可用空间。下载源按 ModelScope → hf-mirror → HuggingFace 自动回退，支持断点续传与 SHA-256 校验。", 12.5f, COLOR_MUTED, false);
         body.addView(intro);
 
         LinearLayout statusCard = new LinearLayout(this);
@@ -383,7 +383,7 @@ public class LocalModelActivity extends Activity implements LocalModelManager.Li
             detail = "已导入：" + LocalModelStore.humanSize(f.length()) + " · " + f.getName()
                     + "\n建议使用 Qwen3 系列 GGUF（文件名含 qwen3 时自动启用非思考模式）。";
         } else {
-            detail = "从手机文件选择器导入已有的 .gguf 模型（需自备文件，应用会复制到私有目录并校验 GGUF 文件头）。建议 Qwen3 1.7B / 0.6B 的 Q4/Q3 量化版本。";
+            detail = "从手机文件选择器导入已有的 .gguf 模型（需自备文件，应用会复制到私有目录并校验 GGUF 文件头）。建议使用 Qwen3 / Qwen2.5 系列 GGUF（Qwen3 文件名含 qwen3 时自动启用非思考模式）。";
         }
         TextView desc = text(detail, 12.5f, COLOR_MUTED, false);
         desc.setPadding(0, dp(6), 0, 0);
