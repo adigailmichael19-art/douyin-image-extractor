@@ -36,7 +36,7 @@
 - **JVM 单测**：**256/256** 通过（新增 `V112ReleaseTest` 11 项、`BrowserUrlTest` 5 项、`FilePreviewRendererTest` 5 项；`ToolCatalogTest` 更新为 11 项；删除 `V111ReleaseTest`）。
 - **Lint**：**0 error / 85 warning**；clean `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac` 通过（54 tasks，1m 2s）。
 - **本地 debug APK**：56,664,377 字节（约 54.04 MiB / 56.66 MB），SHA-256 `d70c9964ce66245326e5697164e04f7563cd5522b933c9c6b4545237b216e616`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='36'`、`versionName='1.12'`、`application-label:'Omni'`；关键资产字体 / tessdata / `libomni_llm.so` 均未变。
-- **GitHub Actions 发布**：待 CI 完成后回填 run 编号、CI APK 哈希、证书与资产链接。
+- **GitHub Actions 发布**：`Android APK` run #66（2m 4s）成功，发布 `v1.12` 并刷新 `android-debug`；CI APK 56,664,377 字节（与本地 clean 构建一致）、SHA-256 `592748849ab0018241be987bee895e650bd880c43771eb3849931f05b640e973`、证书 SHA-256 `a3bb3b2741f8b36193fd95176d814491cdecc3b6968db3fa4674c9bdd33066c8`；资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.12/douyin-image-extractor-1.12.apk`。
 - **验证边界**：当前环境无 Android 模拟器 / 真机，未执行设备端仪器测试、真机截图/触控与真实网页渲染下载验收；旧 `androidTest` 中依赖旧浮钮 / 弹层的运行时用例未运行。
 
 ## 1.11 - 2027-01-02

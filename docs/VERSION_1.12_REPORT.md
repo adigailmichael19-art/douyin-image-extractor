@@ -71,7 +71,7 @@
   - debug 证书 SHA-256：`6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`
   - `aapt2 dump badging`：`versionCode='36'`、`versionName='1.12'`、`application-label:'Omni'`、`minSdk 24`、`targetSdk 34`。
   - APK 内关键资产未变：`NotoSansSC-Regular.otf` 8,331,336 B、`chi_sim.traineddata` 13,077,423 B、`eng.traineddata` 15,400,601 B、`lib/arm64-v8a/libomni_llm.so` 7,406,296 B。
-- **GitHub Actions 发布**：待 CI 完成后回填 run 编号、CI APK 哈希、证书与资产链接。
+- **GitHub Actions 发布**：`Android APK` run #66（2m 4s）成功，发布 `v1.12` 并刷新 `android-debug`；CI APK 56,664,377 字节（与本地 clean 构建大小一致，证书/时间戳不同故哈希不同）、SHA-256 `592748849ab0018241be987bee895e650bd880c43771eb3849931f05b640e973`、debug 证书 SHA-256 `a3bb3b2741f8b36193fd95176d814491cdecc3b6968db3fa4674c9bdd33066c8`；`aapt2` 确认 `versionCode='36'`、`versionName='1.12'`、`application-label:'Omni'`；发行资产 `https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.12/douyin-image-extractor-1.12.apk`。
 
 ## 四、验证边界
 
