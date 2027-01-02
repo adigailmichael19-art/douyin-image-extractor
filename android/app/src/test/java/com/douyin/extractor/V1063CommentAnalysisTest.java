@@ -39,7 +39,7 @@ public class V1063CommentAnalysisTest {
 
     @Test
     public void commentUiMakesInputAndReportTextExplicitlyVisible() throws Exception {
-        File source = new File("src/main/java/com/douyin/extractor/CommentAnalysisActivity.java");
+        File source = new File("src/main/java/com/douyin/extractor/CommentAnalysisSection.java");
         String code = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
         // 输入框与报告区都必须显式设置深色文字与可见提示色（修复输入链接后看不到文字）。
         assertTrue(code.contains("input.setTextColor(COLOR_INK)"));

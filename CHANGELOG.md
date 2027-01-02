@@ -1,5 +1,26 @@
 # 更新记录
 
+## 1.13 - 2027-01-02
+
+> 版本 `1.13`（`versionCode 37`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体；无新增依赖、字体或原生库，本地 clean APK 56,662,321 字节（较 1.12 -2,056 B，约 -0.004%）。
+
+### 顶部切换改为单 Activity 内嵌（解决仍卡顿的根因）
+
+- 1.12 顶部切换仍是三个独立 Activity，`startActivity + overridePendingTransition` 会打断源 Activity 上的指示条动画，目标 Activity 首次 `onCreate/buildUi` 又在主线程造成掉帧。
+- 1.13 `MainActivity` 成为唯一宿主：共享一个 `TopSectionBar`，在同一窗口的 `section_host` 内切换 `content_root`（提取器）/ `section_documents` / `section_comments`；三个页面状态常驻内存，不再重建。
+- 删除 `TopSectionNav.java` 与 `res/anim/section_{enter,exit}_{forward,backward}.xml`；`AndroidManifest` 移除 `DocumentToolsActivity` / `CommentAnalysisActivity` 并给 `MainActivity` 加 `windowSoftInputMode="adjustResize"`。
+- `DocumentToolsActivity` → `DocumentToolsSection`、`CommentAnalysisActivity` → `CommentAnalysisSection`，均改为 `ContextWrapper` Section：`createView()` 只返回内容根视图，不再自建 `TopSectionBar`、不再 `setContentView()`；文档 Section 的生命周期/返回/结果路由由主 Activity 转发，评论区切回时刷新模型与引擎信息。
+- 首帧后 `sectionHost.postDelayed(this::prewarmSections, 220L)` 预热文档首页，评论区再延后 140ms 预热；点击早于预热时同步创建；目标页 `alpha 0.35→1` + 10dp 方向位移、110ms 减速短淡入；非提取器页隐藏底部导航坞。
+- `TopSectionBar`：指示条 220ms → 160ms、选中缩放 150ms → 110ms、1.05x → 1.04x；点击只上报宿主，由 `switchTopSection()` 统一调用一次 `setActiveSection(section, animate)`，同项直接返回，避免第二次调用硬对齐打断动画。
+
+### 测试、APK 与发布
+
+- **JVM 单测**：**256/256** 通过（`V112ReleaseTest` 改写为 `V113ReleaseTest` 11 项：版本 `1.13 / 37`、顶部栏时序与单击上报、单 Activity 架构与旧类/旧转场移除、布局 `section_host`、220ms/140ms 预热、生命周期/返回/结果路由、两个 Section 继承 `ContextWrapper`，并保留 1.12 全部能力回归；`V1063CommentAnalysisTest` 路径更新为 `CommentAnalysisSection.java`）。
+- **Lint**：**0 error / 88 warning**；clean `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac` 通过（54 tasks，54s）。
+- **本地 debug APK**：56,662,321 字节（约 54.04 MiB / 56.66 MB），SHA-256 `382f86273e2f19aaf3f130694afe136c80bd197c683c9392eca338883b8702aa`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='37'`、`versionName='1.13'`、`application-label:'Omni'`；关键资产字体 / tessdata / `libomni_llm.so` 均未变。
+- **GitHub Actions 发布**：待 CI 完成后回填。
+- **验证边界**：当前环境无 Android 模拟器 / 真机，未执行设备端仪器测试、真机截图/触控/帧率验收；旧 `androidTest` 中依赖旧 Activity / 旧顶部导航的运行时用例未运行。
+
 ## 1.12 - 2027-01-02
 
 > 版本 `1.12`（`versionCode 36`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体；无新增依赖、字体或原生库，APK 56,664,377 字节（较 1.11 +28,172 B，约 +0.05%）。

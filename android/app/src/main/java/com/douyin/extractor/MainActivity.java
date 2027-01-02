@@ -152,6 +152,18 @@ public class MainActivity extends Activity {
     private View contentRoot;
     private View bottomDock;
     private View tabIndicator;
+    /** 1.13：顶部三页内嵌于同一 Activity，同一个顶栏 + 同一个窗口内直接切换内容视图。 */
+    static final long SECTION_FADE_MS = 110L;
+    private TopSectionBar topBar;
+    private FrameLayout sectionHost;
+    private FrameLayout sectionDocumentsHost;
+    private FrameLayout sectionCommentsHost;
+    private DocumentToolsSection documentsSection;
+    private CommentAnalysisSection commentsSection;
+    private View documentsView;
+    private View commentsView;
+    private int activeSection = TopSectionBar.SECTION_EXTRACT;
+    private boolean sectionsPrewarmed;
     private ValueAnimator tabIndicatorAnimator;
     private float tabIndicatorTargetX = Float.NaN;
 
@@ -230,18 +242,17 @@ public class MainActivity extends Activity {
         settings = AppSettings.from(this);
         contentRoot = findViewById(R.id.content_root);
         bottomDock = findViewById(R.id.bottom_dock);
-        TopSectionBar topBar = findViewById(R.id.top_section_bar);
+        sectionHost = findViewById(R.id.section_host);
+        sectionDocumentsHost = findViewById(R.id.section_documents);
+        sectionCommentsHost = findViewById(R.id.section_comments);
+        topBar = findViewById(R.id.top_section_bar);
         if (topBar != null) {
             topBar.setActiveSection(TopSectionBar.SECTION_EXTRACT);
-            topBar.setOnSectionClickListener(section -> {
-                if (section == TopSectionBar.SECTION_EXTRACT) {
-                    if (currentTab != TAB_EXTRACT) {
-                        showTab(TAB_EXTRACT);
-                    }
-                } else {
-                    TopSectionNav.open(this, section);
-                }
-            });
+            topBar.setOnSectionClickListener(this::onTopSectionClicked);
+        }
+        if (sectionHost != null) {
+            // 首帧完成后再预热另外两页，避开启动帧；用户点得更快时 onTopSectionClicked 会立即构建。
+            sectionHost.postDelayed(this::prewarmSections, 220L);
         }
         tabIndicator = findViewById(R.id.tab_indicator);
         applyRoundOutline(bottomDock, 24f);
@@ -477,6 +488,112 @@ public class MainActivity extends Activity {
                         radiusDp * getResources().getDisplayMetrics().density);
             }
         });
+    }
+
+    // ------------------------------------------------------------ 1.13 顶部三页：单 Activity 内嵌切换
+    private void onTopSectionClicked(int section) {
+        if (section == activeSection) {
+            if (section == TopSectionBar.SECTION_EXTRACT) {
+                if (currentTab != TAB_EXTRACT) showTab(TAB_EXTRACT);
+            } else if (section == TopSectionBar.SECTION_DOCUMENTS && documentsSection != null) {
+                documentsSection.handleTopReselect();
+            }
+            return;
+        }
+        switchTopSection(section, true);
+    }
+
+    /** 首帧后的空闲预热：文档工具先建，评论区隔一帧再建，两次都只占用很短的 UI 线程时间。 */
+    void prewarmSections() {
+        if (sectionsPrewarmed || isFinishing() || isDestroyed()) return;
+        sectionsPrewarmed = true;
+        ensureDocumentsSection();
+        if (sectionHost != null) {
+            sectionHost.postDelayed(this::ensureCommentsSection, 140L);
+        } else {
+            ensureCommentsSection();
+        }
+    }
+
+    private void ensureDocumentsSection() {
+        if (documentsSection != null || sectionDocumentsHost == null) return;
+        documentsSection = new DocumentToolsSection(this,
+                () -> switchTopSection(TopSectionBar.SECTION_EXTRACT, true));
+        documentsView = documentsSection.createView();
+        sectionDocumentsHost.addView(documentsView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void ensureCommentsSection() {
+        if (commentsSection != null || sectionCommentsHost == null) return;
+        commentsSection = new CommentAnalysisSection(this,
+                () -> switchTopSection(TopSectionBar.SECTION_EXTRACT, true));
+        commentsView = commentsSection.createView();
+        sectionCommentsHost.addView(commentsView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** 在同一个 Activity / 同一个顶栏下切换三页：零 Activity 启动、零窗口转场、零页面重建。 */
+    void switchTopSection(int section, boolean animate) {
+        if (section < 0 || section >= TopSectionBar.SECTION_COUNT) {
+            section = TopSectionBar.SECTION_EXTRACT;
+        }
+        if (section == activeSection) {
+            if (topBar != null) topBar.setActiveSection(section, false);
+            return;
+        }
+        int previous = activeSection;
+        activeSection = section;
+        if (previous == TopSectionBar.SECTION_DOCUMENTS && documentsSection != null) {
+            documentsSection.onHostPause();
+        } else if (previous == TopSectionBar.SECTION_COMMENTS && commentsSection != null) {
+            commentsSection.onHostPause();
+        }
+        if (section == TopSectionBar.SECTION_DOCUMENTS) {
+            ensureDocumentsSection();
+        } else if (section == TopSectionBar.SECTION_COMMENTS) {
+            ensureCommentsSection();
+        }
+        if (topBar != null) topBar.setActiveSection(section, animate);
+        if (bottomDock != null) {
+            bottomDock.setVisibility(section == TopSectionBar.SECTION_EXTRACT ? View.VISIBLE : View.GONE);
+        }
+        View target = sectionView(section);
+        View current = sectionView(previous);
+        showSectionView(current, target, section > previous, animate);
+        if (section == TopSectionBar.SECTION_COMMENTS && commentsSection != null) {
+            commentsSection.onHostResume();
+        }
+    }
+
+    private View sectionView(int section) {
+        if (section == TopSectionBar.SECTION_DOCUMENTS) return sectionDocumentsHost;
+        if (section == TopSectionBar.SECTION_COMMENTS) return sectionCommentsHost;
+        return contentRoot;
+    }
+
+    private void showSectionView(View current, View target, boolean forward, boolean animate) {
+        if (target == null) return;
+        target.animate().cancel();
+        if (current != null && current != target) {
+            current.animate().cancel();
+            current.setVisibility(View.GONE);
+        }
+        target.setVisibility(View.VISIBLE);
+        if (!animate) {
+            target.setAlpha(1f);
+            target.setTranslationX(0f);
+            return;
+        }
+        float offset = (forward ? 1f : -1f) * getResources().getDisplayMetrics().density * 10f;
+        target.setAlpha(0.35f);
+        target.setTranslationX(offset);
+        target.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .setDuration(SECTION_FADE_MS)
+                .setInterpolator(new DecelerateInterpolator(1.8f))
+                .start();
     }
 
     void showTab(int index) {
@@ -1003,6 +1120,20 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        // 1.13：文档工具/评论区在同一个 Activity 内，返回时先交给当前内嵌页处理，否则切回提取器。
+        if (activeSection == TopSectionBar.SECTION_DOCUMENTS) {
+            if (documentsSection != null && documentsSection.handleBack()) return;
+            switchTopSection(TopSectionBar.SECTION_EXTRACT, true);
+            return;
+        }
+        if (activeSection == TopSectionBar.SECTION_COMMENTS) {
+            switchTopSection(TopSectionBar.SECTION_EXTRACT, true);
+            return;
+        }
+        if (activeSection != TopSectionBar.SECTION_EXTRACT) {
+            switchTopSection(TopSectionBar.SECTION_EXTRACT, true);
+            return;
+        }
         if (currentTab == TAB_GALLERY && gallery.isWorkOpen()) {
             gallery.closeWork();
             return;
@@ -1096,8 +1227,9 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        // 1.13：新的分享/启动意图总是回到提取器页。
+        switchTopSection(TopSectionBar.SECTION_EXTRACT, false);
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) {
-            // 1.11：从文档工具 / 大模型评论区顶部切回「提取器」时回到提取首页。
             showTab(TAB_EXTRACT);
         }
         handleIncomingIntent(intent);
@@ -1786,8 +1918,21 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (activeSection == TopSectionBar.SECTION_COMMENTS && commentsSection != null) {
+            commentsSection.onHostResume();
+        }
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        if (activeSection == TopSectionBar.SECTION_DOCUMENTS && documentsSection != null) {
+            documentsSection.onHostPause();
+        } else if (activeSection == TopSectionBar.SECTION_COMMENTS && commentsSection != null) {
+            commentsSection.onHostPause();
+        }
         if (shareSheet != null) {
             shareSheet.dismiss();
         }
@@ -1795,6 +1940,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (documentsSection != null) documentsSection.onHostDestroy();
+        if (commentsSection != null) commentsSection.onHostDestroy();
         if (shareSheet != null) {
             shareSheet.dismiss();
             shareSheet = null;
@@ -2130,6 +2277,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (documentsSection != null && documentsSection.onActivityResult(requestCode, resultCode, data)) {
+            return;
+        }
         if (requestCode == REQUEST_DELETE_MEDIA) {
             files.onMediaDeleteRequestResult(resultCode == RESULT_OK);
             return;

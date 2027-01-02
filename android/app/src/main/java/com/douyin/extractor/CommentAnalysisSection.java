@@ -4,9 +4,9 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -36,7 +36,10 @@ import java.util.Locale;
  * - 支持 B 站公开评论（含 b23.tv 短链）、Reddit 公开评论 JSON、静态公开网页评论区；
  *   抖音/X 等需要签名或登录的评论接口不绕过。
  */
-public class CommentAnalysisActivity extends Activity {
+public class CommentAnalysisSection extends ContextWrapper {
+    private final Activity host;
+    private final Runnable onExit;
+
     private static final int COLOR_BG = 0xFFF4F6FB;
     private static final int COLOR_INK = 0xFF0F172A;
     private static final int COLOR_MUTED = 0xFF475569;
@@ -67,19 +70,50 @@ public class CommentAnalysisActivity extends Activity {
     private boolean working;
     private boolean hasReport;
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    public CommentAnalysisSection(Activity host, Runnable onExit) {
+        super(host);
+        this.host = host;
+        this.onExit = onExit;
+    }
+
+    View createView() {
         font = OmniFonts.cached() != null ? OmniFonts.cached() : Typeface.DEFAULT;
         LocalTextAnalysisBackend.install(getApplicationContext());
         buildUi();
         loadFontAsync();
+        return rootView;
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
+    void onHostResume() {
         refreshEngineInfo();
+    }
+
+    void onHostPause() {
+        // 评论区无自动保存任务，保留输入与报告在内存中。
+    }
+
+    void onHostDestroy() {
+        // 无 WebView / 定时任务需要释放。
+    }
+
+    private void runOnUiThread(Runnable action) {
+        host.runOnUiThread(action);
+    }
+
+    private boolean isFinishing() {
+        return host.isFinishing();
+    }
+
+    private boolean isDestroyed() {
+        return host.isDestroyed();
+    }
+
+    private void goBack() {
+        if (onExit != null) onExit.run();
+    }
+
+    boolean handleBack() {
+        return false;
     }
 
     /** 8MB 中文字体：优先复用主界面预加载的共享缓存，切换页面时无需再次解析。 */
@@ -151,7 +185,7 @@ public class CommentAnalysisActivity extends Activity {
 
     /** 顶栏返回按钮：固定足够宽高与内边距，避免默认 Button 内边距 + 76dp×40dp 固定尺寸裁切文字或缩小点击区。 */
     private Button backButton() {
-        Button back = button("← 返回", false, v -> finish());
+        Button back = button("← 返回", false, v -> goBack());
         back.setPadding(dp(10), 0, dp(10), 0);
         back.setMinWidth(0);
         back.setMinimumWidth(0);
@@ -182,13 +216,6 @@ public class CommentAnalysisActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(COLOR_BG);
-        root.setFitsSystemWindows(true);
-
-        // 1.11 统一顶部三段切换栏，大模型评论区页高亮右侧项；点击可横切提取器/文档工具。
-        TopSectionBar topBar = new TopSectionBar(this);
-        TopSectionNav.attach(this, topBar, TopSectionBar.SECTION_COMMENTS);
-        root.addView(topBar, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(TopSectionBar.BAR_HEIGHT_DP)));
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -346,13 +373,6 @@ public class CommentAnalysisActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         rootView = root;
-        setContentView(root);
-    }
-
-    @Override
-    public void onBackPressed() {
-        // 1.11：评论区分析返回统一回到顶部「提取器」主页面。
-        TopSectionNav.open(this, TopSectionBar.SECTION_EXTRACT);
     }
 
     private void refreshEngineInfo() {

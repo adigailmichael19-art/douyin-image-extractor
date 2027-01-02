@@ -19,11 +19,17 @@
             android:layout_width="match_parent"
             android:layout_height="52dp" />
 
+        <!-- 1.13 单 Activity 内嵌三页：同一个顶部栏下直接切换内容视图，不再启动 Activity -->
         <FrameLayout
-            android:id="@+id/content_root"
+            android:id="@+id/section_host"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1">
+
+            <FrameLayout
+                android:id="@+id/content_root"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
 
         <!-- ============================ 提取 ============================ -->
         <LinearLayout
@@ -1727,6 +1733,20 @@
                     android:orientation="vertical" />
             </LinearLayout>
         </ScrollView>
+        </FrameLayout>
+
+            <!-- 文档工具与大模型评论区在同一个 Activity 内预构建，GONE 仅占位不绘制 -->
+            <FrameLayout
+                android:id="@+id/section_documents"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <FrameLayout
+                android:id="@+id/section_comments"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
 

@@ -16,10 +16,11 @@ import android.widget.TextView;
 
 /**
  * 1.11 顶部三段切换栏（参考抖音顶部页签）：提取器 / 文档工具 / 大模型评论区。
- * 1.12 流畅性优化：
+ * 1.12 流畅性优化 + 1.13 单 Activity 直切：
  * - 选中态用 setFakeBoldText + 轻量缩放动画，避免每次切换重建 Typeface 触发整栏重新测量；
- * - 指示条滑动改为 220ms 减速动画，仅在栏宽真正变化时回位，不再被普通 onLayout 打断；
- * - 点击时先在当前页平滑移动指示条，再触发宿主切换页面，避免硬切造成的闪跳。
+ * - 1.13 三个页面内嵌在同一 Activity，顶栏只构建一次，指示条动画不再被 Activity 启动/转场打断；
+ * - 指示条 160ms、缩放 110ms、1.04 倍，仅栏宽真正变化时回位，普通 onLayout 不打断动画；
+ * - 点击后宿主同步切换内容视图，指示条与内容过渡在同一个窗口/同一帧循环中完成。
  */
 public class TopSectionBar extends FrameLayout {
 
@@ -28,9 +29,9 @@ public class TopSectionBar extends FrameLayout {
     public static final int SECTION_COMMENTS = 2;
     public static final int SECTION_COUNT = 3;
     public static final int BAR_HEIGHT_DP = 52;
-    static final long INDICATOR_DURATION_MS = 220L;
-    static final long TAB_SCALE_DURATION_MS = 150L;
-    static final float ACTIVE_SCALE = 1.05f;
+    static final long INDICATOR_DURATION_MS = 160L;
+    static final long TAB_SCALE_DURATION_MS = 110L;
+    static final float ACTIVE_SCALE = 1.04f;
 
     private static final int COLOR_ACTIVE = 0xFFFFFFFF;
     private static final int COLOR_INACTIVE = 0xFF94A7A3;
@@ -84,10 +85,13 @@ public class TopSectionBar extends FrameLayout {
             tab.setBackground(new RippleDrawable(
                     ColorStateList.valueOf(0x33FFFFFF), null, null));
             tab.setOnClickListener(v -> {
-                if (activeSection != section) {
+                // 1.13：选中态与指示条动画统一由宿主切换流程调用 setActiveSection(section, true)，
+                // 这里只上报点击，避免同一次点击把指示条先动画再硬对齐。
+                if (listener != null) {
+                    listener.onSectionClick(section);
+                } else if (activeSection != section) {
                     setActiveSection(section, true);
                 }
-                if (listener != null) listener.onSectionClick(section);
             });
             labels[i] = tab;
             tabs.addView(tab, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
@@ -151,8 +155,9 @@ public class TopSectionBar extends FrameLayout {
         if (section < 0 || section >= SECTION_COUNT) section = SECTION_EXTRACT;
         final int targetSection = section;
         boolean changed = activeSection != targetSection;
+        if (!changed) return;
         activeSection = targetSection;
-        boolean animated = changed && animate;
+        boolean animated = animate;
         styleTabs(animated);
         if (animated && tabs.getWidth() > 0) {
             moveIndicator(targetSection, true);

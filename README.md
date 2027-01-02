@@ -4,7 +4,7 @@
 
 ## 安装与运行
 
-- Android 7.0+：[v1.12 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.12/douyin-image-extractor-1.12.apk)（versionCode 36，约 54.04 MiB / 56.66 MB；1.12 让顶部三段切换更流畅（伪加粗不换字重、220ms 指示条、170ms 方向转场、全局字体缓存与文档编辑器延迟构建），把右下角浮钮整合为底部四栏「工具箱」，新增实时文件预览与文档分屏实时预览，并内置基于系统 Android System WebView（Chromium）的浏览器；1.10 的评论区本地文字分析大模型保持可用：llama.cpp + GGUF 在手机端完全离线运行，应用内「本地模型管理」按需下载 Qwen3 1.7B Q3_K_M（推荐）/ Qwen3 0.6B Q4_K_M（极速）或导入本地 GGUF，模型不打包进 APK，未下载模型或 32 位设备自动回退离线规则；仅保留 Noto Sans SC 一套离线字体，不内置任何 API Key）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
+- Android 7.0+：[v1.13 APK](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/download/v1.13/douyin-image-extractor-1.13.apk)（versionCode 37，约 54.04 MiB / 56.66 MB；1.13 把顶部三段切换改为同一 Activity 内嵌三页：零 Activity 启动、零窗口转场，顶栏指示条 160ms、选中缩放 110ms，内容视图 110ms 短淡入，首帧后分段预热文档首页与评论区；1.12 的底部四栏工具箱、实时文件预览、文档分屏预览与系统 Android System WebView（Chromium）内置浏览器保持可用；1.10 评论区本地文字分析大模型（llama.cpp + GGUF，完全离线，按需下载或导入）保持可用，不内置任何 API Key）· [android-debug 预发布](https://github.com/adigailmichael19-art/douyin-image-extractor/releases/tag/android-debug)
 
 Android 自行构建（JDK 17、Android SDK 34、Gradle 8.7）：
 
@@ -18,7 +18,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 
 ## 用法
 
-- **顶部三段切换（1.12 流畅化，参考抖音顶部页签）**：提取器 / 文档工具 / 大模型评论区三个核心入口固定在软件上方，所有页面都能直接横切：选中页签以伪加粗 + 1.05 倍缩放呈现，底部 20×3dp 粉色短条 220ms 滑动，页签切换用 170ms 方向转场而非硬切；字体已全局缓存，文档编辑器按需构建，避免切页时重新解析字体与布局。从二级页切回「提取器」回到提取首页，文档工具与大模型评论区复用实例保留输入与报告。
+- **顶部三段切换（1.13 单 Activity 内嵌，参考抖音顶部页签）**：提取器 / 文档工具 / 大模型评论区三个核心入口固定在软件上方。1.13 不再为切换启动两个独立 Activity：`MainActivity` 成为唯一宿主，在同一个顶部栏下的 `section_host` 中切换三个 Section，零 Activity 启动、零窗口转场；选中页签以伪加粗 + 1.04 倍缩放呈现，20×3dp 粉色短条 160ms 滑动（缩放 110ms），新页内容 110ms 短淡入；文档首页与评论区在启动首帧后分段预热（220ms / 再延后 140ms），切走再切回不重建、不丢输入与编辑状态；按返回先由文档编辑器回首页，再回提取器。
 - **底部工具箱与实时预览（1.12）**：右下角悬浮工具按钮移除，底部导航改为「提取 / 资源库 / 设置 / 工具箱」；工具箱包含图片转 PDF、合并 / 拆分 PDF、页面编辑、水印、PDF 转图片、压缩、文本编辑、**实时预览文件**、**文档工具**、**内置浏览器**。实时预览支持 PDF 逐页位图（最多 30 页）、图片、TXT / MD / HTML / DOCX / XLSX / PPTX / CSV（表格最多 500 行）；本地文件每秒检测变化自动重载，`content://` 文件为选中时的快照；文档工作台与文本编辑器提供编辑区分屏实时预览（240ms 防抖、可全屏、预览禁用 JS），最近文档可一键预览。
 - **内置浏览器（1.12）**：工具箱「内置浏览器」、设置页仓库链接与更新弹窗均在内置浏览器打开；地址栏支持 `http/https`、裸域名补 `https://`、其它输入走百度搜索，提供后退 / 前进 / 刷新 / 主页 / 下载，下载交给系统 `DownloadManager`，其余协议拦截或交外部处理，禁止权限与地理位置请求。**内核为系统 Android System WebView（Chromium），未随 APK 重复打包**，标题栏显示实际内核版本。
 - 轮盘包含 14 个平台入口：抖音、B站、XGIF、小红书、微博、快手、公众号、知乎、头条、YouTube、TikTok、Instagram、Reddit、通用；每个扇区使用平台主题色与应用图标，选中扇区常驻放大并在切换时回弹放大，输入链接自动旋转到对应平台。
@@ -32,15 +32,16 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
 ## 已知限制
 
 - 仅支持公开可访问的内容；通用链接遇到登录墙、付费墙、验证码、401/403/429 或 DRM 时会直接报错，不绕过限制；HLS/DASH（`.m3u8`/`.mpd`）只记录地址，不下载分片流。
-- 1.12 未执行真机 / 模拟器仪器测试，顶部切换流畅度、底部工具箱、实时文件预览、文档分屏预览与内置浏览器网页渲染 / 下载均基于源码实现、JVM 单测（256/256）、Lint（0 error / 85 warning）、clean 构建与 `aapt2` / `apksigner` 静态校验，未做真机截图/触控/实际网页验收；旧 `androidTest` 中依赖已移除浮钮 / 弹层的运行时用例未运行（仅确认编译通过）。内置浏览器使用设备系统 Android System WebView，WebView 过旧或缺失时不可用，未实现多标签、书签历史、无痕模式与自定义 UA；`content://` 预览是选中时快照；PDF 预览上限 30 页，表格预览上限 500 行。1.10 的本地文字大模型 JNI 仅打包 `arm64-v8a`，32 位或 x86 设备/模拟器上自动回退离线规则；模型质量与耗时数据来自 2 核 Linux 主机 llama.cpp CLI + 真实 Java 后处理器（非手机实测）：6 模型 × 3 场景原始综合分 Qwen3 1.7B Q3_K_M 最高（78.0），后处理后 79.8；18 份输出平均分 67.4 → 77.7；详见 `docs/VERSION_1.10_REPORT.md` 与 `docs/model_bench_1.10/`。OCR 原生库仅打包 `arm64-v8a` 与 `armeabi-v7a`，x86 设备或模拟器上 OCR 不可用；YouTube 解析/下载以 MockHttpServer 单测验证。
+- 1.13 未执行真机 / 模拟器仪器测试，顶部切换速度、共享顶栏下的文档/评论区排版、输入法缩放、返回与草稿保存均基于源码实现、JVM 单测（256/256）、Lint（0 error / 88 warning）、clean 构建与 `aapt2` / `apksigner` 静态校验，未做真机截图/触控/帧率验收；旧 `androidTest` 中依赖旧 Activity / 旧顶部导航的运行时用例未运行（仅确认编译通过）。内置浏览器使用设备系统 Android System WebView，WebView 过旧或缺失时不可用，未实现多标签、书签历史、无痕模式与自定义 UA；`content://` 预览是选中时快照；PDF 预览上限 30 页，表格预览上限 500 行。1.10 的本地文字大模型 JNI 仅打包 `arm64-v8a`，32 位或 x86 设备/模拟器上自动回退离线规则；模型质量与耗时数据来自 2 核 Linux 主机 llama.cpp CLI + 真实 Java 后处理器（非手机实测）：6 模型 × 3 场景原始综合分 Qwen3 1.7B Q3_K_M 最高（78.0），后处理后 79.8；18 份输出平均分 67.4 → 77.7；详见 `docs/VERSION_1.10_REPORT.md` 与 `docs/model_bench_1.10/`。OCR 原生库仅打包 `arm64-v8a` 与 `armeabi-v7a`，x86 设备或模拟器上 OCR 不可用；YouTube 解析/下载以 MockHttpServer 单测验证。
 - CI 每次都用新的 Android debug 密钥签名，APK 证书每次不同；从旧版升级前需先卸载旧版（包名 `com.douyin.extractor` 与现有签名配置未改动，本地同一 debug key 构建可覆盖升级）。**不要提交签名文件、API Key 或其他密钥。**
 - Android 的 PDF 编辑 / 水印 / 压缩基于 `PdfRenderer` 栅格重渲染，输出文字不可再编辑，原文件保留；文本编辑支持 `.txt` / `.md`，文档排版工具额外支持 `.html` / `.htm` 与粘贴文本。
-- APK 约 54.04 MiB（56.66 MB，1.12 本地 clean 构建 56,664,377 字节，较 1.11 +28,172 字节，约 +0.05%）：只保留一套 Noto Sans SC 字体（压缩后约 7.2 MB），其余体积来自 `tessdata_best` 中英文模型（压缩后约 25.0 MB）、Tesseract4Android 4.9.0 原生库、llama.cpp 最小 JNI `libomni_llm.so`（arm64-v8a，已 strip，7,406,296 字节，约 7.4 MB）及 PDFBox-Android / 文档解析库与代码；**不包含 GGUF 模型文件，也不包含 GeckoView 等第三方浏览器内核**（浏览器使用系统 Android System WebView；Qwen3 模型由用户按需下载到应用私有目录），不是空文件或字体填充。
+- APK 约 54.04 MiB（56.66 MB，1.13 本地 clean 构建 56,662,321 字节，较 1.12 -2,056 字节，约 -0.004%）：只保留一套 Noto Sans SC 字体（压缩后约 7.2 MB），其余体积来自 `tessdata_best` 中英文模型（压缩后约 25.0 MB）、Tesseract4Android 4.9.0 原生库、llama.cpp 最小 JNI `libomni_llm.so`（arm64-v8a，已 strip，7,406,296 字节，约 7.4 MB）及 PDFBox-Android / 文档解析库与代码；**不包含 GGUF 模型文件，也不包含 GeckoView 等第三方浏览器内核**（浏览器使用系统 Android System WebView；Qwen3 模型由用户按需下载到应用私有目录），不是空文件或字体填充。
 - 平台图标来自 Simple Icons 16.42.0（CC0-1.0）与 Material Icons（Apache-2.0）；仅用于标识对应平台入口，商标归各自权利人所有。
 - YouTube 仅处理公开可访问内容，不下载无音轨分离流、不绕过登录/付费/DRM/签名/风控；产物保留作者、频道与原始链接，请遵守 YouTube 服务条款与版权要求。
 
 ## 文档
 
+- [1.13 交付报告（顶部三页单 Activity 内嵌切换、零窗口转场）](docs/VERSION_1.13_REPORT.md)
 - [1.12 交付报告（顶部流畅化、底部工具箱、实时文件预览与内置浏览器）](docs/VERSION_1.12_REPORT.md)
 - [1.11 交付报告（顶部三段切换，参考抖音顶部页签）](docs/VERSION_1.11_REPORT.md)
 - [1.10 交付报告（独立文字分析大模型接入与多轮模型对比）](docs/VERSION_1.10_REPORT.md) · [评测数据](docs/model_bench_1.10/methodology.md)

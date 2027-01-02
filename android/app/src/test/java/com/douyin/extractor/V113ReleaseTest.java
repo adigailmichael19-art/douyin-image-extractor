@@ -5,25 +5,23 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import android.content.Intent;
-
 import org.junit.Test;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
-/** 1.12 发布基线：顶部切换流畅化、右下角工具整合为工具箱、实时预览文件、内置 Chromium WebView 浏览器。 */
-public class V112ReleaseTest {
+/** 1.13 发布基线：顶部三页改为单 Activity 内嵌切换，零 Activity 启动/零窗口转场，并保留 1.12 全部能力。 */
+public class V113ReleaseTest {
 
     private static String read(String path) throws Exception {
         return new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
     }
 
     @Test
-    public void releaseVersionIs112() {
-        assertEquals("1.12", BuildConfig.VERSION_NAME);
-        assertEquals(36, BuildConfig.VERSION_CODE);
+    public void releaseVersionIs113() {
+        assertEquals("1.13", BuildConfig.VERSION_NAME);
+        assertEquals(37, BuildConfig.VERSION_CODE);
     }
 
     @Test
@@ -31,9 +29,13 @@ public class V112ReleaseTest {
         String bar = read("src/main/java/com/douyin/extractor/TopSectionBar.java");
         assertTrue("轻量加粗，不重建 Typeface", bar.contains("setFakeBoldText(selected)"));
         assertFalse("切换时不再 setTypeface 触发整栏重排", bar.contains("tab.setTypeface("));
-        assertTrue("指示条滑动 220ms", bar.contains("INDICATOR_DURATION_MS = 220L"));
-        assertTrue("选中缩放动画", bar.contains("ACTIVE_SCALE = 1.05f")
-                && bar.contains("TAB_SCALE_DURATION_MS = 150L"));
+        assertTrue("指示条滑动收紧到 160ms", bar.contains("INDICATOR_DURATION_MS = 160L"));
+        assertTrue("选中缩放收紧到 110ms / 1.04x", bar.contains("ACTIVE_SCALE = 1.04f")
+                && bar.contains("TAB_SCALE_DURATION_MS = 110L"));
+        assertTrue("同一选中项不重复触发动画/硬对齐", bar.contains("if (!changed) return;"));
+        assertTrue("点击仅上报宿主，由宿主统一执行一次选中动画",
+                bar.contains("if (listener != null) {")
+                        && bar.contains("} else if (activeSection != section) {"));
         assertTrue("仅栏宽变化才硬重置，避免 onLayout 打断动画",
                 bar.contains("width != lastTabsWidth") && bar.contains("lastTabsWidth = width"));
         assertTrue("已有宽度时点击立即开始滑动，不再等 post 延迟",
@@ -51,33 +53,88 @@ public class V112ReleaseTest {
     }
 
     @Test
-    public void topSwitchUsesFastDirectionalTransitionAndKeepsFlags() throws Exception {
-        assertEquals(MainActivity.class, TopSectionNav.targetFor(TopSectionBar.SECTION_EXTRACT));
-        assertEquals(DocumentToolsActivity.class, TopSectionNav.targetFor(TopSectionBar.SECTION_DOCUMENTS));
-        assertEquals(CommentAnalysisActivity.class, TopSectionNav.targetFor(TopSectionBar.SECTION_COMMENTS));
-        int extractFlags = TopSectionNav.flagsFor(TopSectionBar.SECTION_EXTRACT);
-        assertTrue((extractFlags & Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0);
-        assertTrue((extractFlags & Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0);
-        assertEquals(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
-                TopSectionNav.flagsFor(TopSectionBar.SECTION_DOCUMENTS));
-        assertEquals(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
-                TopSectionNav.flagsFor(TopSectionBar.SECTION_COMMENTS));
-        assertTrue(TopSectionNav.isForward(new MainActivity(), TopSectionBar.SECTION_DOCUMENTS));
-        assertTrue(TopSectionNav.isForward(new DocumentToolsActivity(), TopSectionBar.SECTION_COMMENTS));
-        assertFalse(TopSectionNav.isForward(new CommentAnalysisActivity(), TopSectionBar.SECTION_EXTRACT));
-
-        String nav = read("src/main/java/com/douyin/extractor/TopSectionNav.java");
-        assertTrue("170ms 方向性转场", nav.contains("TRANSITION_DURATION_MS = 170L")
-                && nav.contains("R.anim.section_enter_forward")
-                && nav.contains("R.anim.section_enter_backward")
-                && nav.contains("overridePendingTransition("));
-        assertFalse("不再使用 0 动画硬切", nav.contains("overridePendingTransition(0, 0)"));
+    public void topSwitchStaysInsideSingleActivity() throws Exception {
+        // 旧的三 Activity 方案与转场资源必须全部移除。
+        assertFalse(new File("src/main/java/com/douyin/extractor/TopSectionNav.java").exists());
+        assertFalse(new File("src/main/java/com/douyin/extractor/DocumentToolsActivity.java").exists());
+        assertFalse(new File("src/main/java/com/douyin/extractor/CommentAnalysisActivity.java").exists());
         for (String name : new String[]{"section_enter_forward", "section_exit_forward",
                 "section_enter_backward", "section_exit_backward"}) {
-            String anim = read("src/main/res/anim/" + name + ".xml");
-            assertTrue(name + " 应包含 alpha/translate",
-                    anim.contains("<alpha") && anim.contains("<translate"));
+            assertFalse("旧 Activity 转场动画应移除: " + name,
+                    new File("src/main/res/anim/" + name + ".xml").exists());
         }
+        String manifest = read("src/main/AndroidManifest.xml");
+        assertFalse(manifest.contains(".DocumentToolsActivity"));
+        assertFalse(manifest.contains(".CommentAnalysisActivity"));
+        assertTrue("主窗口接管两个内嵌页的输入法 adjustResize",
+                manifest.contains("android:windowSoftInputMode=\"adjustResize\""));
+        assertTrue(new File("src/main/java/com/douyin/extractor/DocumentToolsSection.java").isFile());
+        assertTrue(new File("src/main/java/com/douyin/extractor/CommentAnalysisSection.java").isFile());
+
+        // 布局：一个 section_host 内含提取器 content_root 与两个 GONE 的 Section 容器。
+        String xml = read("src/main/res/layout/activity_main.xml");
+        int host = xml.indexOf("@+id/section_host");
+        int content = xml.indexOf("@+id/content_root");
+        int docsHost = xml.indexOf("@+id/section_documents");
+        int commentsHost = xml.indexOf("@+id/section_comments");
+        assertTrue("section_host 包裹 content_root 与两个 Section 容器",
+                host > 0 && host < content && content < docsHost && docsHost < commentsHost);
+        assertTrue(xml.contains("@+id/section_host"));
+        assertTrue("共享顶部栏仍然只有一份", xml.indexOf("@+id/top_section_bar") < host);
+
+        String main = read("src/main/java/com/douyin/extractor/MainActivity.java");
+        assertFalse("主界面不再走 TopSectionNav 启动别的 Activity", main.contains("TopSectionNav"));
+        assertFalse("主界面不再使用 Activity 转场动画", main.contains("overridePendingTransition"));
+        assertTrue("110ms 内嵌内容短淡入", main.contains("SECTION_FADE_MS = 110L"));
+        assertTrue("首帧后 220ms 预热文档页，避免启动帧掉帧",
+                main.contains("sectionHost.postDelayed(this::prewarmSections, 220L)"));
+        assertTrue("评论区再延后 140ms 预热",
+                main.contains("sectionHost.postDelayed(this::ensureCommentsSection, 140L)"));
+        assertTrue(main.contains("topBar.setOnSectionClickListener(this::onTopSectionClicked)"));
+        assertTrue(main.contains("private void ensureDocumentsSection()"));
+        assertTrue(main.contains("private void ensureCommentsSection()"));
+        assertTrue(main.contains("void prewarmSections()"));
+        assertTrue("非提取器页隐藏底部导航坞",
+                main.contains("bottomDock.setVisibility(section == TopSectionBar.SECTION_EXTRACT ? View.VISIBLE : View.GONE)"));
+        assertTrue("内容切换按方向做 10dp 短位移",
+                main.contains("float offset = (forward ? 1f : -1f)"));
+        assertTrue("文档页生命周期与结果路由交给宿主",
+                main.contains("documentsSection.onHostPause()")
+                        && main.contains("documentsSection.onHostDestroy()")
+                        && main.contains("documentsSection.handleBack()")
+                        && main.contains("documentsSection.onActivityResult(requestCode, resultCode, data)"));
+        assertTrue("评论区恢复时刷新本地模型与引擎信息",
+                main.contains("commentsSection.onHostResume()")
+                        && main.contains("commentsSection.onHostPause()")
+                        && main.contains("commentsSection.onHostDestroy()"));
+
+        int sw = main.indexOf("void switchTopSection(");
+        int next = main.indexOf("private View sectionView(", sw);
+        assertTrue(sw > 0 && next > sw);
+        String switchBody = main.substring(sw, next);
+        assertFalse("切换路径中不得启动任何 Activity", switchBody.contains("startActivity"));
+        assertFalse("切换路径中不得使用 Intent/窗口转场", switchBody.contains("Intent")
+                || switchBody.contains("overridePendingTransition"));
+        assertTrue(switchBody.contains("ensureDocumentsSection()")
+                && switchBody.contains("ensureCommentsSection()")
+                && switchBody.contains("topBar.setActiveSection(section, animate)")
+                && switchBody.contains("showSectionView(current, target, section > previous, animate)"));
+
+        // 两个旧 Activity 已转为 ContextWrapper Section：不再自己建顶栏、不再 setContentView()。
+        String docs = read("src/main/java/com/douyin/extractor/DocumentToolsSection.java");
+        assertTrue(docs.contains("public class DocumentToolsSection extends ContextWrapper"));
+        assertTrue(docs.contains("View createView()"));
+        assertTrue(main.contains("new DocumentToolsSection(this,"));
+        assertFalse("文档 Section 不重复创建顶部栏", docs.contains("TopSectionBar"));
+        assertFalse("文档 Section 不再 setContentView", docs.contains("setContentView"));
+        assertFalse("文档 Section 不再重写 Activity 生命周期", docs.contains("protected void onCreate("));
+        String comments = read("src/main/java/com/douyin/extractor/CommentAnalysisSection.java");
+        assertTrue(comments.contains("public class CommentAnalysisSection extends ContextWrapper"));
+        assertTrue(comments.contains("View createView()"));
+        assertTrue(main.contains("new CommentAnalysisSection(this,"));
+        assertFalse("评论区 Section 不重复创建顶部栏", comments.contains("TopSectionBar"));
+        assertFalse("评论区 Section 不再 setContentView", comments.contains("setContentView"));
+        assertFalse("评论区 Section 不再重写 Activity 生命周期", comments.contains("protected void onCreate("));
     }
 
     @Test
@@ -86,16 +143,17 @@ public class V112ReleaseTest {
         assertTrue(font.contains("NotoSansSC-Regular.otf") && font.contains("volatile Typeface cached"));
         String main = read("src/main/java/com/douyin/extractor/MainActivity.java");
         assertTrue("主界面启动后后台预加载字体", main.contains("OmniFonts.preload(getApplicationContext())"));
-        String docs = read("src/main/java/com/douyin/extractor/DocumentToolsActivity.java");
+        String docs = read("src/main/java/com/douyin/extractor/DocumentToolsSection.java");
         assertTrue(docs.contains("private void ensureEditorView()"));
         assertTrue(docs.contains("OmniFonts.cached()") && docs.contains("OmniFonts.load(this"));
         int buildUi = docs.indexOf("private void buildUi()");
         int ensure = docs.indexOf("private void ensureEditorView()");
-        String buildBody = docs.substring(buildUi, docs.indexOf("private void ensureEditorView()", buildUi));
+        assertTrue(buildUi > 0 && ensure > buildUi);
+        String buildBody = docs.substring(buildUi, ensure);
         assertFalse("buildUi 里不再立即构建编辑器/WebView", buildBody.contains("buildEditorView()"));
         assertTrue("buildUi 只添加首页", buildBody.contains("homeView = buildHomeView()")
-                && buildBody.contains("host.addView(homeView"));
-        String comments = read("src/main/java/com/douyin/extractor/CommentAnalysisActivity.java");
+                && buildBody.contains("content.addView(homeView"));
+        String comments = read("src/main/java/com/douyin/extractor/CommentAnalysisSection.java");
         assertTrue(comments.contains("OmniFonts.cached()") && comments.contains("OmniFonts.load(this"));
     }
 
@@ -133,7 +191,7 @@ public class V112ReleaseTest {
 
     @Test
     public void documentEditorHasLiveSplitPreviewAndRecentPreviewButton() throws Exception {
-        String docs = read("src/main/java/com/douyin/extractor/DocumentToolsActivity.java");
+        String docs = read("src/main/java/com/douyin/extractor/DocumentToolsSection.java");
         assertTrue("输入后 240ms 防抖实时刷新", docs.contains("livePreviewTask")
                 && docs.contains("postDelayed(livePreviewTask, 240L)"));
         assertTrue("分屏与全屏实时预览", docs.contains("toggleFullPreview()")
@@ -145,10 +203,9 @@ public class V112ReleaseTest {
         assertTrue("预览 WebView 禁用 JS", docs.contains("setJavaScriptEnabled(false)"));
         assertTrue("最近文件列表提供直接预览按钮",
                 docs.contains("previewBtn.setText(\"预览\")")
-                        && docs.contains("FilePreviewActivity.openLocal(this, file)"));
-        String layout = read("src/main/java/com/douyin/extractor/DocumentToolsActivity.java");
+                        && docs.contains("FilePreviewActivity.openLocal(host, file)"));
         assertTrue("实时预览与导出共用 RichTextMarkup 排版",
-                layout.contains("RichTextMarkup.toStandaloneHtml(title, markup)"));
+                docs.contains("RichTextMarkup.toStandaloneHtml(title, markup)"));
     }
 
     @Test
@@ -220,11 +277,11 @@ public class V112ReleaseTest {
     public void existingCapabilitiesAndAssetBudgetsRemain() throws Exception {
         assertEquals(11, ToolCatalog.ALL.length);
         assertEquals(3, TopSectionBar.SECTION_COUNT);
-        String docs = read("src/main/java/com/douyin/extractor/DocumentToolsActivity.java");
+        String docs = read("src/main/java/com/douyin/extractor/DocumentToolsSection.java");
         assertTrue("保留 WPS 风格功能", docs.contains("WPS") || docs.contains("样式")
                 || docs.contains("导出"));
         assertTrue("保留 OCR 入口", docs.contains("OcrEngine"));
-        String comments = read("src/main/java/com/douyin/extractor/CommentAnalysisActivity.java");
+        String comments = read("src/main/java/com/douyin/extractor/CommentAnalysisSection.java");
         assertTrue("保留本地模型接线", comments.contains("LocalTextAnalysisBackend.install"));
         assertTrue("保留 1.051 固定返回按钮", comments.contains("backButton()"));
 

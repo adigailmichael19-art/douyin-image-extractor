@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
@@ -11,7 +12,6 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
-import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -54,7 +54,10 @@ import java.util.Locale;
  * 实时 HTML 预览、字号调节、一键排版、查找替换、DOCX/XLSX/PDF/HTML/TXT/CSV 导出）。
  * 使用唯一离线 Noto Sans SC 字体与离线 tessdata_best OCR 模型，全程不上传文件。
  */
-public class DocumentToolsActivity extends Activity {
+public class DocumentToolsSection extends ContextWrapper {
+    private final Activity host;
+    private final Runnable onExit;
+
     private static final int REQUEST_OPEN = 4101;
     private static final int REQUEST_IMAGES = 4102;
     private static final int REQUEST_PDF = 4103;
@@ -114,14 +117,77 @@ public class DocumentToolsActivity extends Activity {
     private long lastEditAt;
     private int editorFontSize = 15;
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    public DocumentToolsSection(Activity host, Runnable onExit) {
+        super(host);
+        this.host = host;
+        this.onExit = onExit;
+    }
+
+    View createView() {
         PdfBoxText.init(this);
         docFont = OmniFonts.cached() != null ? OmniFonts.cached() : Typeface.DEFAULT;
         buildUi();
         loadFontAsync();
         refreshHome();
+        return rootView;
+    }
+
+    private void runOnUiThread(Runnable action) {
+        host.runOnUiThread(action);
+    }
+
+    private boolean isFinishing() {
+        return host.isFinishing();
+    }
+
+    private boolean isDestroyed() {
+        return host.isDestroyed();
+    }
+
+    private void startActivityForResult(Intent intent, int requestCode) {
+        host.startActivityForResult(intent, requestCode);
+    }
+
+    /** 顶部/页面返回：编辑器先回文档首页，否则回到提取器。 */
+    void goBack() {
+        if (editorView != null && editorView.getVisibility() == View.VISIBLE && !busy) {
+            showHome();
+            return;
+        }
+        if (onExit != null) onExit.run();
+    }
+
+    /** 返回 true 表示已处理（编辑器回首页）；false 交给宿主回到提取器。 */
+    boolean handleBack() {
+        if (editorView != null && editorView.getVisibility() == View.VISIBLE && !busy) {
+            showHome();
+            return true;
+        }
+        return false;
+    }
+
+    /** 再次点击顶部「文档工具」：若在编辑器则回到文档首页。 */
+    void handleTopReselect() {
+        if (editorView != null && editorView.getVisibility() == View.VISIBLE && !busy) {
+            showHome();
+        }
+    }
+
+    void onHostPause() {
+        mainHandler.removeCallbacks(autosaveTask);
+        saveDraft();
+    }
+
+    void onHostDestroy() {
+        mainHandler.removeCallbacks(autosaveTask);
+        mainHandler.removeCallbacks(livePreviewTask);
+        if (previewWeb != null) {
+            previewWeb.stopLoading();
+            ViewGroup parent = (ViewGroup) previewWeb.getParent();
+            if (parent != null) parent.removeView(previewWeb);
+            previewWeb.destroy();
+            previewWeb = null;
+        }
     }
 
     /** 唯一离线字体（约 8MB Noto Sans SC）：优先复用主界面后台预加载的全局缓存。 */
@@ -219,29 +285,14 @@ public class DocumentToolsActivity extends Activity {
 
     // ------------------------------------------------------------ UI build
     private void buildUi() {
-        LinearLayout shell = new LinearLayout(this);
-        shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setBackgroundColor(COLOR_BG);
-        shell.setFitsSystemWindows(true);
-
-        // 1.11 统一顶部三段切换栏，文档工具页高亮中间项；点击可横切提取器/大模型评论区。
-        TopSectionBar topBar = new TopSectionBar(this);
-        TopSectionNav.attach(this, topBar, TopSectionBar.SECTION_DOCUMENTS);
-        shell.addView(topBar, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(TopSectionBar.BAR_HEIGHT_DP)));
-
-        FrameLayout host = new FrameLayout(this);
-        host.setBackgroundColor(COLOR_BG);
+        FrameLayout content = new FrameLayout(this);
+        content.setBackgroundColor(COLOR_BG);
         homeView = buildHomeView();
-        // 1.12：编辑器（含 WebView 预览）延迟到首次打开/新建文档时再构建，
-        // 顶部切到「文档工具」时只构建首页，避免首帧卡顿。
-        host.addView(homeView, new FrameLayout.LayoutParams(
+        // 编辑器和预览 WebView 仍延迟到首次打开/新建文档时再构建，预热只构建首页。
+        content.addView(homeView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        contentHost = host;
-        shell.addView(host, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        rootView = shell;
-        setContentView(shell);
+        contentHost = content;
+        rootView = content;
     }
 
     private LinearLayout buildHomeView() {
@@ -255,7 +306,7 @@ public class DocumentToolsActivity extends Activity {
         header.setPadding(dp(12), dp(10), dp(12), dp(10));
         header.setBackgroundColor(COLOR_SURFACE);
         header.setElevation(dp(2));
-        Button back = actionButton("← 返回", false, v -> finish());
+        Button back = actionButton("← 返回", false, v -> goBack());
         header.addView(back, new LinearLayout.LayoutParams(dp(80), dp(40)));
         TextView title = new TextView(this);
         title.setText("WPS 文档工具箱");
@@ -789,7 +840,7 @@ public class DocumentToolsActivity extends Activity {
         previewBtn.setTextColor(COLOR_TEAL);
         previewBtn.setPadding(dp(8), dp(4), dp(4), dp(4));
         previewBtn.setContentDescription("实时预览 " + file.getName());
-        previewBtn.setOnClickListener(v -> FilePreviewActivity.openLocal(this, file));
+        previewBtn.setOnClickListener(v -> FilePreviewActivity.openLocal(host, file));
         row.addView(previewBtn);
         TextView open = new TextView(this);
         open.setText("打开");
@@ -941,13 +992,12 @@ public class DocumentToolsActivity extends Activity {
         }
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null) return;
+    boolean onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (resultCode != Activity.RESULT_OK || data == null) return false;
         if (requestCode == REQUEST_OPEN && data.getData() != null) {
             Uri uri = data.getData();
             openFromUri(uri, displayName(uri));
+            return true;
         } else if (requestCode == REQUEST_IMAGES) {
             List<Uri> uris = new ArrayList<>();
             ClipData clip = data.getClipData();
@@ -960,10 +1010,13 @@ public class DocumentToolsActivity extends Activity {
                 uris.add(data.getData());
             }
             if (!uris.isEmpty()) openImagesOcr(uris);
+            return true;
         } else if (requestCode == REQUEST_PDF && data.getData() != null) {
             Uri uri = data.getData();
             openPdfOcr(uri, displayName(uri));
+            return true;
         }
+        return false;
     }
 
     private String displayName(Uri uri) {
@@ -1251,21 +1304,7 @@ public class DocumentToolsActivity extends Activity {
         }
     }
 
-    @Override
-    protected void onPause() {
-        super.onPause();
-        saveDraft();
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (editorView != null && editorView.getVisibility() == View.VISIBLE && !busy) {
-            showHome();
-            return;
-        }
-        // 1.11：文档工具首页返回统一回到顶部「提取器」主页面。
-        TopSectionNav.open(this, TopSectionBar.SECTION_EXTRACT);
-    }
+    // 生命周期由宿主 MainActivity 调用：onHostPause / onHostDestroy / handleBack。
 
     // ------------------------------------------------------------ Editor history & formatting
     private void applyEditorText(String text, boolean pushHistory) {
