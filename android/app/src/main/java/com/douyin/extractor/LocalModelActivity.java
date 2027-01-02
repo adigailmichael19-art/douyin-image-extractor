@@ -193,7 +193,7 @@ public class LocalModelActivity extends Activity implements LocalModelManager.Li
         body.setPadding(dp(14), dp(12), dp(14), dp(28));
         scroll.addView(body);
 
-        TextView intro = text("独立文字分析大模型完全在手机本地运行（llama.cpp + GGUF），下载完成后分析评论区不需要联网、不上传评论。APK 不内置模型文件，保持安装包精简；当前提供 " + LocalModelCatalog.all().size() + " 个可下载模型（Qwen3 0.6B / 1.7B / 4B / 8B 与 Qwen2.5 0.5B / 1.5B / 3B，约 378 MB–3.84 GB）。推荐 Qwen3 1.7B Q3_K_M（约 896 MB）；低内存机型可选 Qwen3 0.6B Q4_K_M（约 378 MB），高配机型可尝试 4B / 8B，下载前请预留比模型大 1GB 以上的可用空间。下载源按 ModelScope → hf-mirror → HuggingFace 自动回退，支持断点续传与 SHA-256 校验。", 12.5f, COLOR_MUTED, false);
+        TextView intro = text("独立文字分析大模型完全在手机本地运行（llama.cpp + GGUF），下载完成后分析评论区不需要联网、不上传评论。APK 不内置模型文件，保持安装包精简；当前提供 " + LocalModelCatalog.all().size() + " 个可下载模型（Qwen3 / Qwen2.5、Gemma 3、Llama 3.2、SmolLM2、Phi-3.5、Mistral，约 378 MB–4.07 GB，非千问模型会按各自对话模板构造提示词）。推荐 Qwen3 1.7B Q3_K_M（约 896 MB）；低内存机型可选 Qwen3 0.6B Q4_K_M（约 378 MB），高配机型可尝试 4B / 8B 或 Gemma 3 4B / Phi-3.5 / Mistral 7B，下载前请预留比模型大 1GB 以上的可用空间。下载源按 ModelScope → hf-mirror → HuggingFace 自动回退，支持断点续传与 SHA-256 校验。", 12.5f, COLOR_MUTED, false);
         body.addView(intro);
 
         LinearLayout statusCard = new LinearLayout(this);
@@ -381,9 +381,9 @@ public class LocalModelActivity extends Activity implements LocalModelManager.Li
         if (hasImported) {
             File f = LocalModelStore.importedFile(manager.root());
             detail = "已导入：" + LocalModelStore.humanSize(f.length()) + " · " + f.getName()
-                    + "\n建议使用 Qwen3 系列 GGUF（文件名含 qwen3 时自动启用非思考模式）。";
+                    + "\n支持 Qwen / Gemma / Llama 3 / Phi-3.5 / Mistral 等按文件名自动匹配对话模板；Qwen3 文件名含 qwen3 时自动启用非思考模式。";
         } else {
-            detail = "从手机文件选择器导入已有的 .gguf 模型（需自备文件，应用会复制到私有目录并校验 GGUF 文件头）。建议使用 Qwen3 / Qwen2.5 系列 GGUF（Qwen3 文件名含 qwen3 时自动启用非思考模式）。";
+            detail = "从手机文件选择器导入已有的 .gguf 模型（需自备文件，应用会复制到私有目录并校验 GGUF 文件头）。建议使用 Qwen3 / Qwen2.5 / Gemma 3 / Llama 3.2 / Phi-3.5 / Mistral 等 GGUF（按文件名自动匹配对话模板，Qwen3 自动启用非思考模式）。";
         }
         TextView desc = text(detail, 12.5f, COLOR_MUTED, false);
         desc.setPadding(0, dp(6), 0, 0);

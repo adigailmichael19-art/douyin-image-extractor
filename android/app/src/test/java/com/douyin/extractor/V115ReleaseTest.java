@@ -11,17 +11,17 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
-/** 1.14 发布基线：本地大模型目录扩展为 8 个可下载 GGUF 模型，并保留 1.13 单 Activity 内嵌切换与全部既有能力。 */
-public class V114ReleaseTest {
+/** 1.15 发布基线：本地大模型目录扩展为 15 个（含 7 个非千问模型与各自对话模板），并保留 1.14 / 1.13 全部能力。 */
+public class V115ReleaseTest {
 
     private static String read(String path) throws Exception {
         return new String(Files.readAllBytes(new File(path).toPath()), StandardCharsets.UTF_8);
     }
 
     @Test
-    public void releaseVersionIs114() {
-        assertEquals("1.14", BuildConfig.VERSION_NAME);
-        assertEquals(38, BuildConfig.VERSION_CODE);
+    public void releaseVersionIs115() {
+        assertEquals("1.15", BuildConfig.VERSION_NAME);
+        assertEquals(39, BuildConfig.VERSION_CODE);
     }
 
     @Test

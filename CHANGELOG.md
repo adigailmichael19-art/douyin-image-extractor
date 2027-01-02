@@ -1,5 +1,44 @@
 # 更新记录
 
+## 1.15 - 2027-01-02
+
+> 版本 `1.15`（`versionCode 39`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体；无新增依赖、字体或原生库，APK 仍不内置 GGUF 模型，本地 clean APK 56,670,513 字节（较 1.14 +4,100 字节，约 +0.007%）。
+
+### 新增 7 个非千问模型（目录共 15 个）
+
+在 1.14 的 8 个 Qwen 模型基础上，新增 5 个非千问系列共 7 个可下载 GGUF 模型：
+
+- **Google Gemma 3 1B**（`gemma3-1b-q4km`，Q4_K_M，约 769 MB，4GB+ 内存尝鲜）
+- **Google Gemma 3 4B**（`gemma3-4b-q4km`，Q4_K_M，约 2.32 GB，8GB+ 内存）
+- **Meta Llama 3.2 1B**（`llama3.2-1b-q4km`，Q4_K_M，约 770 MB，4GB+ 内存）
+- **Meta Llama 3.2 3B**（`llama3.2-3b-q4km`，Q4_K_M，约 1.88 GB，6GB+ 内存）
+- **Hugging Face SmolLM2 1.7B**（`smollm2-1.7b-q4km`，Q4_K_M，约 0.98 GB，4GB+ 内存极速对话）
+- **Microsoft Phi-3.5-mini 3.8B**（`phi3.5-mini-q4km`，Q4_K_M，约 2.23 GB，8GB+ 内存，MIT）
+- **Mistral 7B Instruct v0.3**（`mistral-7b-v0.3-q4km`，Q4_K_M，约 4.07 GB，12GB+ 内存旗舰尝鲜）
+
+每个新增模型均配置 **ModelScope → hf-mirror → HuggingFace** 三路下载源、固定字节数、HuggingFace LFS SHA-256 与 GGUF 魔数校验，继续使用断点续传与失败源自动回退；APK 不内置任何模型。
+
+### 非千问模型对话模板适配
+
+- `LocalPromptBuilder` 新增 `PromptFamily`（`CHATML` / `QWEN3` / `GEMMA` / `LLAMA3` / `PHI3` / `MISTRAL`）与 `promptFamilyFor(String fileName)`，按模型文件名自动选择模板：
+  - **Gemma 3**：`<start_of_turn>user` + system 指令并入首个 user turn（两个换行分隔）+ `<end_of_turn>` + `<start_of_turn>model`；
+  - **Llama 3.2**：`<|start_header_id|>system<|end_header_id|>` / `user` / `assistant` + `<|eot_id|>`，BOS 由 `llama_tokenize` 自动添加；
+  - **Phi-3.5**：`<|system|>` / `<|user|>` / `<|assistant|>` + `<|end|>`；
+  - **Mistral v0.3**：首个 `[INST] … [/INST]` 段内合并 system 与 user；
+  - **SmolLM2 / Qwen2.5**：保持 ChatML；**Qwen3** 继续追加空 `<think>` 非思考块。
+- `PROMPT_VERSION` 更新为 `omni-local-text-v1.15`；`LocalModelActivity` 顶部说明动态显示 15 个模型与 6 个系列（Qwen3/Qwen2.5、Gemma 3、Llama 3.2、SmolLM2、Phi-3.5、Mistral），导入说明补充按文件名自动匹配对话模板。
+- `sizeLabel()` 阈值调整为 ≥1000 MiB 显示 `GB`（SmolLM2 1.7B 显示 `0.98 GB`），原有 `896 MB` / `378 MB` 等保持 `MB`。
+- 说明：新增 7 个非千问模型均未纳入 1.10 主机基准或手机实测，中文输出质量、JSON 遵循度与速度尚未验证；界面与 README 已如实标注系列定位、内存建议与“未纳入基准”。非千问模型受各自许可约束（Gemma Terms、Llama 3.2 Community License、MIT、Apache-2.0 等），应用只提供下载入口。
+
+### 测试、APK 与发布
+
+- **JVM 单测**：**266/266** 通过（`V114ReleaseTest` 重命名为 `V115ReleaseTest` 11 项并更新版本断言 `1.15/39`；`LocalModelCatalogTest` 扩展为 15 个模型，校验唯一 ID、三路源、GB/MB 标签、全部新增模型精确大小与 SHA-256、每个模型对应的 PromptFamily；新增 `LocalPromptFamilyTest` 5 项，校验 Gemma 3 / Llama 3.2 / Phi-3.5 / Mistral 的模板特征与 system 合并、ChatML / Qwen3 空思考块不变）。
+- **Lint**：**0 error / 88 warning**；clean `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:compileDebugAndroidTestJavaWithJavac` 通过（54 tasks，1m 33s）。
+- **本地 debug APK**：56,670,513 字节（约 54.04 MiB / 56.67 MB），SHA-256 `e1ae0097131651e733ee16935eeba6ae258f9144764ed7436b5019ad8030c028`，debug 证书 SHA-256 `6db5d44d0c4ba6bc92be4e8ace4b434b51f7e8623d13c54e9a48c6a817dc8750`；`aapt2` 确认 `versionCode='39'`、`versionName='1.15'`、`application-label:'Omni'`；关键资产 `NotoSansSC-Regular.otf` 8,331,336 B、`chi_sim.traineddata` 13,077,423 B、`eng.traineddata` 15,400,601 B、`lib/arm64-v8a/libomni_llm.so` 7,406,296 B 均未变。
+- **模型元数据核验**：HuggingFace API `tree/main?expand=true` 读取 7 个新增模型精确字节数与 LFS SHA-256；对三路 URL 执行 HEAD / Range 0-7，确认 ModelScope 返回 206 且 `Content-Range` 字节数与 HF 一致、文件头为 `GGUF` 魔数 `4747554603000000`，hf-mirror / HuggingFace 返回相同 `Content-Length`。
+- **GitHub Actions 发布**：待 CI 完成后回填 run 编号、CI APK 哈希、证书与资产链接。
+- **验证边界**：当前环境无 Android 模拟器 / 真机，未执行设备端仪器测试、真机截图/触控与新增模型实际下载/推理验收；旧 `androidTest` 中依赖旧顶部栏 / 旧 Activity 的运行时用例未运行（仅确认编译通过）。
+
 ## 1.14 - 2027-01-02
 
 > 版本 `1.14`（`versionCode 38`）；`applicationId` 保持 `com.douyin.extractor`，显示名 `Omni`；仅保留一套 Noto Sans SC 字体；无新增依赖、字体或原生库，APK 仍不内置 GGUF 模型，本地 clean APK 56,666,413 字节（较 1.13 +4,092 字节，约 +0.007%）。

@@ -7,12 +7,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 1.14：本地文字分析大模型目录（8 个可下载 GGUF 模型）。
+ * 1.15：本地文字分析大模型目录（15 个可下载 GGUF 模型，含 7 个非千问系列）。
  *
  * 模型不直接打进 APK（保持安装包最小），由用户在「本地模型」页面按需下载到应用私有目录。
  * 推荐 Qwen3-1.7B-Q3_K_M（939,539,008 字节，3-bit 量化）：1.10 多轮实测中质量最好、体积小于
- * 1.5B-Q4_K_M；Qwen3-0.6B-Q4_K_M（396,705,472 字节）作为极速轻量备选；另提供 Qwen3 4B（Q3_K_M /
- * Q4_K_M）、Qwen3 8B Q3_K_M 与 Qwen2.5 0.5B / 1.5B / 3B Q4_K_M，覆盖约 378 MB 到 3.84 GB。
+ * 1.5B-Q4_K_M；Qwen3-0.6B-Q4_K_M（396,705,472 字节）作为极速轻量备选；1.14 增加 Qwen3 4B / 8B 与
+ * Qwen2.5 0.5B / 1.5B / 3B；1.15 增加 Gemma 3 1B/4B、Llama 3.2 1B/3B、SmolLM2 1.7B、Phi-3.5-mini、
+ * Mistral 7B，覆盖约 378 MB 到 4.07 GB。
  * 下载源按 国内 ModelScope → hf-mirror → HuggingFace 顺序容错，三个源均校验同一 SHA-256。
  */
 final class LocalModelCatalog {
@@ -49,7 +50,7 @@ final class LocalModelCatalog {
 
         String sizeLabel() {
             double mb = sizeBytes / (1024.0 * 1024.0);
-            if (mb >= 1024.0) return String.format(Locale.ROOT, "%.2f GB", mb / 1024.0);
+            if (mb >= 1000.0) return String.format(Locale.ROOT, "%.2f GB", mb / 1024.0);
             return String.format(Locale.ROOT, "%.0f MB", mb);
         }
 
@@ -170,6 +171,104 @@ final class LocalModelCatalog {
                             "https://modelscope.cn/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/master/qwen2.5-0.5b-instruct-q4_k_m.gguf",
                             "https://hf-mirror.com/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
                             "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"),
+                    false),
+            new ModelSpec(
+                    "gemma3-1b-q4km",
+                    "Gemma 3 1B · Q4_K_M（谷歌轻量）",
+                    "Gemma 3 1B Q4_K_M",
+                    "Q4_K_M",
+                    "Google Gemma 3 1B 指令版：约 769 MB，使用 Gemma 对话模板并支持中文，响应快；适合 4GB+ 内存尝鲜非千问风格，未纳入 1.10 主机基准。",
+                    "gemma-3-1b-it-Q4_K_M.gguf",
+                    806058272L,
+                    "8270790f3ab69fdfe860b7b64008d9a19986d8df7e407bb018184caa08798ebd",
+                    Arrays.asList(
+                            "https://modelscope.cn/models/unsloth/gemma-3-1b-it-GGUF/resolve/master/gemma-3-1b-it-Q4_K_M.gguf",
+                            "https://hf-mirror.com/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
+                            "https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf"),
+                    false),
+            new ModelSpec(
+                    "gemma3-4b-q4km",
+                    "Gemma 3 4B · Q4_K_M（谷歌中量）",
+                    "Gemma 3 4B Q4_K_M",
+                    "Q4_K_M",
+                    "Google Gemma 3 4B 指令版：约 2.32 GB，理解与表达潜力高于 1B；建议 8GB+ 内存，加载与生成较慢，未纳入 1.10 主机基准。",
+                    "gemma-3-4b-it-Q4_K_M.gguf",
+                    2489894016L,
+                    "04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19",
+                    Arrays.asList(
+                            "https://modelscope.cn/models/unsloth/gemma-3-4b-it-GGUF/resolve/master/gemma-3-4b-it-Q4_K_M.gguf",
+                            "https://hf-mirror.com/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf",
+                            "https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf"),
+                    false),
+            new ModelSpec(
+                    "llama3.2-1b-q4km",
+                    "Llama 3.2 1B · Q4_K_M（Meta 轻量）",
+                    "Llama 3.2 1B Q4_K_M",
+                    "Q4_K_M",
+                    "Meta Llama 3.2 1B 指令版：约 770 MB，使用 Llama 3 对话模板，轻量快速；中文与 JSON 能力未在本项目实测，适合 4GB+ 内存尝鲜。",
+                    "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+                    807694368L,
+                    "3f5a22426976ab26cfe84dba63c1d08391717abb1af893e10f1b2968d862dcc1",
+                    Arrays.asList(
+                            "https://modelscope.cn/models/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/master/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+                            "https://hf-mirror.com/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+                            "https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf"),
+                    false),
+            new ModelSpec(
+                    "llama3.2-3b-q4km",
+                    "Llama 3.2 3B · Q4_K_M（Meta 均衡）",
+                    "Llama 3.2 3B Q4_K_M",
+                    "Q4_K_M",
+                    "Meta Llama 3.2 3B 指令版：约 1.88 GB，使用 Llama 3 对话模板；建议 6GB+ 内存，质量潜力高于 1B，未纳入 1.10 主机基准。",
+                    "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+                    2019377600L,
+                    "6c99cc00ae910f6a532a80022cb4bc1939094527a089c29294b841c0bd87f74d",
+                    Arrays.asList(
+                            "https://modelscope.cn/models/unsloth/Llama-3.2-3B-Instruct-GGUF/resolve/master/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+                            "https://hf-mirror.com/unsloth/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+                            "https://huggingface.co/unsloth/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf"),
+                    false),
+            new ModelSpec(
+                    "smollm2-1.7b-q4km",
+                    "SmolLM2 1.7B · Q4_K_M（极速对话）",
+                    "SmolLM2 1.7B Q4_K_M",
+                    "Q4_K_M",
+                    "Hugging Face SmolLM2 1.7B 指令版：约 0.98 GB，ChatML 模板、非千问系列，生成较快；适合 4GB+ 内存尝鲜，中文能力未在本项目实测。",
+                    "smollm2-1.7b-instruct-q4_k_m.gguf",
+                    1055609536L,
+                    "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+                    Arrays.asList(
+                            "https://modelscope.cn/models/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/master/smollm2-1.7b-instruct-q4_k_m.gguf",
+                            "https://hf-mirror.com/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf",
+                            "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf"),
+                    false),
+            new ModelSpec(
+                    "phi3.5-mini-q4km",
+                    "Phi-3.5 mini 3.8B · Q4_K_M（微软）",
+                    "Phi-3.5 mini 3.8B Q4_K_M",
+                    "Q4_K_M",
+                    "Microsoft Phi-3.5-mini 3.8B 指令版（MIT）：约 2.23 GB，使用 <|system|>/<|user|>/<|assistant|> 模板；建议 8GB+ 内存，推理潜力较好，未纳入 1.10 主机基准。",
+                    "Phi-3.5-mini-instruct-Q4_K_M.gguf",
+                    2393232672L,
+                    "e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5",
+                    Arrays.asList(
+                            "https://modelscope.cn/models/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/master/Phi-3.5-mini-instruct-Q4_K_M.gguf",
+                            "https://hf-mirror.com/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/main/Phi-3.5-mini-instruct-Q4_K_M.gguf",
+                            "https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/main/Phi-3.5-mini-instruct-Q4_K_M.gguf"),
+                    false),
+            new ModelSpec(
+                    "mistral-7b-v0.3-q4km",
+                    "Mistral 7B · Q4_K_M（Mistral 旗舰）",
+                    "Mistral 7B Instruct v0.3 Q4_K_M",
+                    "Q4_K_M",
+                    "Mistral 7B Instruct v0.3：约 4.07 GB，使用 [INST] 模板；建议 12GB+ 内存与充足存储，生成最慢，仅适合高配机型尝鲜，未纳入 1.10 主机基准。",
+                    "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+                    4372812000L,
+                    "1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6",
+                    Arrays.asList(
+                            "https://modelscope.cn/models/bartowski/Mistral-7B-Instruct-v0.3-GGUF/resolve/master/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+                            "https://hf-mirror.com/bartowski/Mistral-7B-Instruct-v0.3-GGUF/resolve/main/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+                            "https://huggingface.co/bartowski/Mistral-7B-Instruct-v0.3-GGUF/resolve/main/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf"),
                     false)));
 
     private LocalModelCatalog() {

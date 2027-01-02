@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 1.10：为 Qwen3 等本地指令小模型构建紧凑 ChatML 提示词与 GBNF 语法。
+ * 1.15：为本地指令小模型构建紧凑提示词与 GBNF 语法，支持 Qwen2.5 / Qwen3（ChatML）、Gemma 3、
+ * Llama 3.2、Phi-3.5、Mistral 与 SmolLM2（ChatML）等模型家族。
  * 只取点赞最高的 24 条评论（单条 140 字、总计 1400 字），保证 2048 上下文内可容纳提示词与 720 token 输出。
  */
 final class LocalPromptBuilder {
@@ -15,7 +16,11 @@ final class LocalPromptBuilder {
     static final int MAX_TITLE_CHARS = 80;
     static final int CONTEXT_SIZE = 2048;
     static final int MAX_OUTPUT_TOKENS = 720;
-    static final String PROMPT_VERSION = "omni-local-text-v1.10";
+    static final String PROMPT_VERSION = "omni-local-text-v1.15";
+
+    enum PromptFamily {
+        CHATML, QWEN3, GEMMA, LLAMA3, PHI3, MISTRAL
+    }
 
     static final class Built {
         final String prompt;
@@ -101,12 +106,39 @@ final class LocalPromptBuilder {
                     .append(author).append('：').append(s.text).append('\n');
         }
         StringBuilder prompt = new StringBuilder();
-        prompt.append("<|im_start|>system\n").append(system).append("\n<|im_end|>\n");
-        prompt.append("<|im_start|>user\n").append(user).append("<|im_end|>\n");
-        prompt.append("<|im_start|>assistant\n");
-        if (isQwen3Model(modelFileName)) {
-            // Qwen3 非思考模式：追加空 think 块，避免把输出预算花在推理过程上。
-            prompt.append("<think>\n\n</think>\n\n");
+        PromptFamily family = promptFamilyFor(modelFileName);
+        switch (family) {
+            case GEMMA:
+                // Gemma 3 模板：system 指令并入首个 user turn，以两个换行分隔。
+                prompt.append("<start_of_turn>user\n").append(system).append("\n\n").append(user)
+                        .append("<end_of_turn>\n<start_of_turn>model\n");
+                break;
+            case LLAMA3:
+                // Llama 3.2 Instruct 模板（BOS 由 llama_tokenize 自动添加）。
+                prompt.append("<|start_header_id|>system<|end_header_id|>\n\n").append(system)
+                        .append("<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n").append(user)
+                        .append("<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n");
+                break;
+            case PHI3:
+                // Phi-3.5-mini-instruct 模板。
+                prompt.append("<|system|>\n").append(system).append("<|end|>\n<|user|>\n")
+                        .append(user).append("<|end|>\n<|assistant|>\n");
+                break;
+            case MISTRAL:
+                // Mistral v0.3 模板：system 指令放入首个 [INST] 段，BOS 由分词器自动添加。
+                prompt.append("[INST] ").append(system).append("\n\n").append(user).append("[/INST]");
+                break;
+            case QWEN3:
+            case CHATML:
+            default:
+                prompt.append("<|im_start|>system\n").append(system).append("\n<|im_end|>\n");
+                prompt.append("<|im_start|>user\n").append(user).append("<|im_end|>\n");
+                prompt.append("<|im_start|>assistant\n");
+                if (family == PromptFamily.QWEN3) {
+                    // Qwen3 非思考模式：追加空 think 块，避免把输出预算花在推理过程上。
+                    prompt.append("<think>\n\n</think>\n\n");
+                }
+                break;
         }
         String grammar = LocalGrammar.build(topicMin, topicMax, highlightMin, highlightMax,
                 suggestionMin, suggestionMax, requireQuestions);
@@ -134,9 +166,21 @@ final class LocalPromptBuilder {
     }
 
     static boolean isQwen3Model(String fileName) {
-        if (fileName == null) return false;
+        return promptFamilyFor(fileName) == PromptFamily.QWEN3;
+    }
+
+    /** 根据模型文件名识别对话模板；未知模型默认 ChatML（与 Qwen2.5 / SmolLM2 兼容）。 */
+    static PromptFamily promptFamilyFor(String fileName) {
+        if (fileName == null) return PromptFamily.CHATML;
         String lower = fileName.toLowerCase(Locale.ROOT);
-        return lower.contains("qwen3") || lower.contains("qwen-3");
+        if (lower.contains("qwen3") || lower.contains("qwen-3")) return PromptFamily.QWEN3;
+        if (lower.contains("gemma")) return PromptFamily.GEMMA;
+        if (lower.contains("llama-3") || lower.contains("llama3") || lower.contains("llama_3")) {
+            return PromptFamily.LLAMA3;
+        }
+        if (lower.contains("phi-3") || lower.contains("phi3")) return PromptFamily.PHI3;
+        if (lower.contains("mistral")) return PromptFamily.MISTRAL;
+        return PromptFamily.CHATML;
     }
 
     static boolean looksLikeQuestion(String text) {
